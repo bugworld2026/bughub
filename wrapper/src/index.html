@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>DBUG IPO Installer</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <h1><span class="ball" aria-hidden="true"></span> DBUG IPO Installer</h1>
+  <p class="sub">Set up your own tenancy — free, no paid plan, no card. DBUG without the e.</p>
+  <p class="sub">This runs the BUGWORLD IPO installer. It makes two folders on your PC: <code>C:\dbug</code> and <code>C:\.bughub</code>.</p>
+
+  <section id="hashes">
+    <h2>1. Check the files first</h2>
+    <p>Before anything runs, the app checks the fingerprints of both scripts. If either one has changed, it will not run.</p>
+    <button id="btn-hashes">Check hashes</button>
+    <div id="hash-results" class="mono"></div>
+  </section>
+
+  <section id="delete">
+    <h2>2. Delete first (clean start)</h2>
+    <p>This deletes exactly <code>C:\dbug</code> and <code>C:\.bughub</code> — nothing else. Type the exact words to go ahead:</p>
+    <label>Confirmation <input id="delete-confirm" type="text" placeholder="DELETE IPO REGIME" autocomplete="off"></label>
+    <button id="btn-delete">Run delete script</button>
+  </section>
+
+  <section id="install">
+    <h2>3. Run the installer</h2>
+    <label>Your user name <input id="user-name" type="text" value="douglas" autocomplete="off"></label>
+    <p><label><input id="yes-tick" type="checkbox"> Yes — make the main control folder with my tenancy folders (Step 1)</label></p>
+    <label>Confirmation <input id="install-confirm" type="text" placeholder="INITIALIZE IPO REGIME" autocomplete="off"></label>
+    <button id="btn-install">Run installer</button>
+    <p class="hint">Six steps, in order. The installer will ask for nothing else — the two answers above are fed to it.</p>
+  </section>
+
+  <section id="log">
+    <h2>Live log</h2>
+    <pre id="log-box">Nothing run yet.</pre>
+    <button id="btn-clear-log">Clear log</button>
+  </section>
+
+  <section id="health">
+    <h2>4. Check it is running</h2>
+    <button id="btn-health">Check health</button>
+    <div id="health-results" class="mono"></div>
+    <div id="guid-results" class="mono"></div>
+  </section>
+
+  <footer>
+    <p>Free tier only. Bugs are free. If anything asks you to pay, stop and tell Douglas — that is not part of this installer.</p>
+  </footer>
+</main>
+<script src="main.js"></script>
+</body>
+</html>
