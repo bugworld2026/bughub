@@ -1,0 +1,188 @@
+Bugworld structure as it exists now
+Generated: 2026-12-16T13:50:52Z
+Root: /home/hatch/bugworld_project_0
+
+Counts:
+Directories: 90
+Files: 86
+Total size: 3.4M
+
+Tree (folders and files; names only, no file contents):
+bugworld_project_0
+|-- .bughub
+|   |-- .archive
+|   |   `-- downloads
+|   |-- config
+|   |   |-- bughub.json
+|   |   `-- port-binding.json
+|   |-- db
+|   |   |-- bugbase.db
+|   |   |-- bugbase.db-shm
+|   |   `-- bugbase.db-wal
+|   |-- logs
+|   |   `-- orchestrator.log
+|   |-- runtime
+|   |   |-- bugbase-schema.sql
+|   |   |-- initialize-bugbase.js
+|   |   |-- initialize-bugbase.json
+|   |   |-- orchestrator.pid
+|   |   |-- record-pts.js
+|   |   |-- record-pts.json
+|   |   |-- seed-ipo-bootstrap-lease.js
+|   |   |-- seed-ipo-bootstrap-lease.json
+|   |   `-- ubi-server.pid
+|   |-- src
+|   |   |-- .archive
+|   |   |-- config
+|   |   |   `-- defaults.json
+|   |   |-- routes
+|   |   |   |-- healthRoutes.js
+|   |   |   |-- instanceRoutes.js
+|   |   |   |-- leaseRoutes.js
+|   |   |   |-- machineRoutes.js
+|   |   |   `-- reservationRoutes.js
+|   |   |-- config.js
+|   |   |-- database.js
+|   |   |-- logger.js
+|   |   |-- main.js
+|   |   |-- package-lock.json
+|   |   |-- package.json
+|   |   |-- portAllocator.js
+|   |   |-- service.manifest.json
+|   |   `-- serviceFactory.js
+|   `-- config.json
+|-- bugworld_project_1
+|   |-- .bughub
+|   |   |-- .archive
+|   |   |   `-- downloads
+|   |   |-- config
+|   |   |   |-- bughub.json
+|   |   |   `-- port-binding.json
+|   |   |-- db
+|   |   |   |-- bugbase.db
+|   |   |   |-- bugbase.db-shm
+|   |   |   `-- bugbase.db-wal
+|   |   |-- logs
+|   |   |   `-- orchestrator.log
+|   |   |-- runtime
+|   |   |   |-- bugbase-schema.sql
+|   |   |   |-- initialize-bugbase.js
+|   |   |   |-- initialize-bugbase.json
+|   |   |   |-- orchestrator.pid
+|   |   |   |-- record-pts.js
+|   |   |   |-- record-pts.json
+|   |   |   |-- seed-ipo-bootstrap-lease.js
+|   |   |   |-- seed-ipo-bootstrap-lease.json
+|   |   |   `-- ubi-server.pid
+|   |   |-- src
+|   |   |   |-- .archive
+|   |   |   |-- config
+|   |   |   |   `-- defaults.json
+|   |   |   |-- routes
+|   |   |   |   |-- healthRoutes.js
+|   |   |   |   |-- instanceRoutes.js
+|   |   |   |   |-- leaseRoutes.js
+|   |   |   |   |-- machineRoutes.js
+|   |   |   |   `-- reservationRoutes.js
+|   |   |   |-- config.js
+|   |   |   |-- database.js
+|   |   |   |-- logger.js
+|   |   |   |-- main.js
+|   |   |   |-- package-lock.json
+|   |   |   |-- package.json
+|   |   |   |-- portAllocator.js
+|   |   |   |-- service.manifest.json
+|   |   |   `-- serviceFactory.js
+|   |   `-- config.json
+|   `-- dbug
+|       |-- superid
+|       |   `-- 5UvrNSG0a7r
+|       |       `-- 0
+|       |           `-- 5
+|       |               `-- U
+|       |                   `-- v
+|       |                       `-- r
+|       |                           `-- N
+|       |                               `-- S
+|       |                                   `-- G
+|       |                                       `-- 0
+|       |                                           `-- a
+|       |                                               `-- 7
+|       |                                                   `-- r
+|       |                                                       `-- -
+|       |                                                           `-- r-
+|       |                                                               `-- mcp
+|       |                                                                   |-- __pycache__
+|       |                                                                   |   `-- server.cpython-312.pyc
+|       |                                                                   `-- server.py
+|       `-- workspace
+|           |-- .secrets
+|           |   |-- .archive
+|           |   |   `-- ipo-regime-journal-261216-134931-056073.json
+|           |   |-- bugworld_session_261216-134931-056073.json
+|           |   `-- bugworld_session_vault.json
+|           `-- sessions
+|               |-- 5UvrNSG0a7r
+|               |   `-- 0
+|               |       |-- config
+|               |       |   |-- ata_state.json
+|               |       |   |-- guid_ca.json
+|               |       |   `-- identity.json
+|               |       |-- db
+|               |       |   `-- bugbase.db
+|               |       `-- logs
+|               |           `-- ubi-server.log
+|               `-- qImMsi41ayh
+|                   `-- 0
+|                       |-- config
+|                       |   |-- ata_state.json
+|                       |   `-- client_profile.json
+|                       |-- db
+|                       `-- logs
+`-- dbug
+    |-- superid
+    |   `-- Cvsdx23zf5i
+    |       `-- 0
+    |           `-- C
+    |               `-- v
+    |                   `-- s
+    |                       `-- d
+    |                           `-- x
+    |                               `-- 2
+    |                                   `-- 3
+    |                                       `-- z
+    |                                           `-- f
+    |                                               `-- 5
+    |                                                   `-- i
+    |                                                       `-- -
+    |                                                           `-- i-
+    |                                                               `-- mcp
+    |                                                                   |-- __pycache__
+    |                                                                   |   `-- server.cpython-312.pyc
+    |                                                                   `-- server.py
+    `-- workspace
+        |-- .secrets
+        |   |-- .archive
+        |   |   `-- ipo-regime-journal-261216-134924-882576.json
+        |   |-- bugworld_session_261216-134924-882576.json
+        |   `-- bugworld_session_vault.json
+        `-- sessions
+            |-- Cvsdx23zf5i
+            |   `-- 0
+            |       |-- config
+            |       |   |-- ata_state.json
+            |       |   |-- guid_ca.json
+            |       |   `-- identity.json
+            |       |-- db
+            |       |   `-- bugbase.db
+            |       `-- logs
+            |           `-- ubi-server.log
+            `-- m-JUzStF7LB
+                `-- 0
+                    |-- config
+                    |   |-- ata_state.json
+                    |   `-- client_profile.json
+                    |-- db
+                    `-- logs
+
+90 directories, 86 files

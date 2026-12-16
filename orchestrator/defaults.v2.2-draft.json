@@ -1,0 +1,23 @@
+{
+    "_comment": "DRAFT v2.2 pre-foundation, Bugworld 2026, not locked, hard-lock 2026-12-22. Pair 1 defaults shown; listen_port is derived from pair_index by config.v2.2-draft.js. The old secondary lease range 5000-5999 is removed: the whole series is reserved for the ten sibling pairs and their downward cells.",
+    "allocation_modes": {
+        "6x9": 54
+    },
+    "api_prefix": "/bughub/v1",
+    "cell_tens_digits_downward": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4
+    ],
+    "listen_host": "127.0.0.1",
+    "max_cells_per_instance": 6,
+    "max_pairs": 10,
+    "orchestrator_port": 5026,
+    "pair_index": 1,
+    "seniority": "root",
+    "unelevated_ubi_port": 5005,
+    "usable_ports_per_cell": 9
+}
