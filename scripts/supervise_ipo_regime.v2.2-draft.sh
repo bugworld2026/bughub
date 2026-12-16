@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# supervise_ipo_regime.v2.2-draft.sh — VM-restart resilience (v2.2 draft)
+#
+# Puts an existing Bugworld install under systemd supervision so its
+# services come back after a process death or a machine/VM restart,
+# in hierarchy order: dominant Orchestrator first, then subsidiary
+# Orchestrators, then each pair's unelevated UBI server.
+#
+# Usage: supervise_ipo_regime.v2.2-draft.sh <top-pair-dir> [--ensure]
+#   <top-pair-dir>  folder holding the top sibling pair (.bughub + dbug),
+#                   e.g. /home/hatch/bugworld_project_0. Nested pairs are
+#                   found by walking bugworld_project_* children.
+#   --ensure        idempotent recovery mode: re-link units into
+#                   /etc/systemd/system if missing (e.g. after VM
+#                   replacement, where /etc does not persist), reload,
+#                   enable and start whatever is not running. Safe to
+#                   run repeatedly; a no-op when everything is healthy.
+#
+# Canonical unit files live under persistent storage at
+# <top-pair-dir>/.bughub/systemd/; /etc/systemd/system holds symlinks.
+# Units are WantedBy=default.target (the target this guest reaches).
+# This script never deletes or reinstalls a tenancy and never reads
+# secret vault contents. It stops unmanaged (nohup) copies recorded
+# in the pairs' runtime pid files before starting supervised ones.
+set -euo pipefail
+
+TOP="${1:?usage: $0 <top-pair-dir> [--ensure]}"
+TOP="$(cd "$TOP" && pwd)"
+UNIT_DIR="$TOP/.bughub/systemd"
+mkdir -p "$UNIT_DIR"
+NODE_BIN="$(command -v node)"
+PY_BIN="$(command -v python3)"
+
+# Collect pair dirs top-first (hierarchy order).
+PAIRS=("$TOP")
+cur="$TOP"
+while :; do
+  nxt=""
+  for d in "$cur"/bugworld_project_*; do
+    [ -d "$d/.bughub" ] && [ -d "$d/dbug" ] && nxt="$d"
+  done
+  [ -n "$nxt" ] || break
+  PAIRS+=("$nxt"); cur="$nxt"
+done
+
+unit_for() { echo "bughub-pair$1-$2.service"; }
+
+write_units() {
+  local i=0 pair prev_orch=""
+  for pair in "${PAIRS[@]}"; do
+    i=$((i+1))
+    local server_py
+    server_py="$(find "$pair/dbug" -name server.py -path '*/mcp/server.py' | head -1)"
+    [ -n "$server_py" ] || { echo "no mcp/server.py under $pair/dbug" >&2; exit 1; }
+    local after="network.target" wants=""
+    if [ -n "$prev_orch" ]; then after="$after $prev_orch"; wants="Wants=$prev_orch"; fi
+    cat > "$UNIT_DIR/$(unit_for "$i" orchestrator)" <<EOF
+[Unit]
+Description=BUGHUB Orchestrator pair $i ($pair)
+After=$after
+$wants
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=$pair/.bughub/src
+Environment=BUGHUB_ROOT=$pair/.bughub
+ExecStart=$NODE_BIN $pair/.bughub/src/main.js
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+KillMode=control-group
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target
+EOF
+    cat > "$UNIT_DIR/$(unit_for "$i" ubi)" <<EOF
+[Unit]
+Description=Unelevated UBI server pair $i ($pair)
+After=$(unit_for "$i" orchestrator)
+Wants=$(unit_for "$i" orchestrator)
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=$(dirname "$server_py")
+ExecStart=$PY_BIN $server_py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+KillMode=control-group
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
+EOF
+    prev_orch="$(unit_for "$i" orchestrator)"
+  done
+}
+
+stop_unmanaged() {
+  # Pid files can name a wrapper subshell and the Orchestrator runs as
+  # plain "node main.js", so match by working directory / command line:
+  # any process serving this pair that systemd does not supervise is an
+  # unmanaged copy and must yield the port (otherwise the supervised
+  # copy DBPA-bumps to port+10000).
+  local supervised pair pid cwd
+  supervised="$(systemctl show -p MainPID 'bughub-pair*' 2>/dev/null | cut -d= -f2 | tr '\n' ' ')"
+  for pair in "${PAIRS[@]}"; do
+    for pid in $(pgrep -f 'node main.js' 2>/dev/null) \
+               $(pgrep -f "$pair/dbug/.*/mcp/server.py" 2>/dev/null); do
+      cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
+      if [ "$cwd" = "$pair/.bughub/src" ] || pgrep -f "$pair/dbug/.*/mcp/server.py" | grep -qx "$pid"; then
+        case " $supervised " in *" $pid "*) ;; *) kill "$pid" 2>/dev/null || true;; esac
+      fi
+    done
+  done
+  sleep 1
+}
+
+link_and_start() {
+  local u
+  for u in "$UNIT_DIR"/*.service; do
+    ln -sf "$u" "/etc/systemd/system/$(basename "$u")"
+  done
+  systemctl daemon-reload
+  local i=0
+  for pair in "${PAIRS[@]}"; do
+    i=$((i+1))
+    systemctl enable --quiet "$(unit_for "$i" orchestrator)" "$(unit_for "$i" ubi)"
+  done
+  i=0
+  for pair in "${PAIRS[@]}"; do
+    i=$((i+1))
+    systemctl start "$(unit_for "$i" orchestrator)"
+    systemctl start "$(unit_for "$i" ubi)"
+  done
+}
+
+write_units
+stop_unmanaged
+link_and_start
+echo "supervised: ${#PAIRS[@]} pair(s) under systemd, units in $UNIT_DIR"
+systemctl --no-pager --plain list-units 'bughub-pair*' | head -20

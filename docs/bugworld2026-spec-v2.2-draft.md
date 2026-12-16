@@ -216,7 +216,7 @@ hierarchy above is Dbug's design; this declaration mechanism still
 needs Dbug's confirmation before the 2026-12-22 hard-lock. The
 deferral protocol itself (discovery, forwarding a lease request up
 the chain, release on delete, behaviour when the dominant is down)
-remains OPEN (§11).
+remains OPEN (§12).
 
 Delete follows the hierarchy: a whole project is deleted **deepest
 pair first** (subsidiaries before the dominant that leases/releases
@@ -412,7 +412,70 @@ Elevation: joining a node collective gives elevated status, GRADE 1,
 in an agent team. A node can have many admin paths to server (full
 explanation with the correct documentation, OPEN).
 
-## 11. Open questions (flagged, not settled)
+## 11. Restart resilience: VM/machine restart (requirement)
+
+Added 2026-12-16 after a VM restart silently stopped the live
+install's services: folders intact, ports silent, until restarted by
+hand. For a muse.ai connector that silent gap is unacceptable —
+Bugworld must not simply appear gone. This section is a requirement,
+not a description of current behaviour everywhere; gaps are OPEN
+(§12 item 10).
+
+**What survives a restart:** all disk state — the sibling pairs, the
+secret vault, `bugbase.db` including its lease rows, config, PTS and
+`mcp/server.py`. Identity is not lost and nothing is reinstalled.
+
+**What dies:** the running processes. A connected user gets a dropped
+connection; any request in flight is lost, and a half-completed
+state-changing request (for example a lease granted whose reply never
+arrived) is indistinguishable from one that never happened. Ports sit
+silent until services are restarted.
+
+Requirements:
+
+1. **Supervision.** Orchestrator and unelevated UBI services run under
+   a supervisor (systemd on Linux; the Windows equivalent is OPEN),
+   never as bare background processes. They restart automatically
+   after process death and after machine/VM restart, in hierarchy
+   order: dominant Orchestrator first, then subsidiary Orchestrators,
+   then each pair's UBI server. Canonical unit definitions live with
+   the install on persistent storage; where the supervisor's own
+   registration does not persist (VM replacement), a bounded,
+   idempotent recovery step re-registers and starts whatever is down,
+   reading durable desired state first and never starting a second
+   copy of a running service. An unmanaged copy holding a canonical
+   port must yield it, so the supervised copy does not DBPA-bump.
+2. **Reconnect with proof.** After a restart, the health answer must
+   identify the same tenancy (public identity, e.g. GUID_BA) and
+   disclose that a restart occurred (start time / uptime at minimum),
+   so a reconnecting connector can tell "same tenancy, restarted"
+   from "fresh install". Exact health fields are OPEN.
+3. **Safe retries.** State-changing requests (port lease/release
+   above all) must be idempotent or reconcilable: a client retrying
+   after a lost reply must not double-apply the change. Lease state
+   is checked against the rows in the dominant's `bugbase.db`, which
+   survive the restart; the retry protocol (request identifiers,
+   deduplication window) is OPEN.
+4. **No silent gap.** If services cannot be restored, that failure
+   must be visible (supervisor state, logs, health absent for a
+   bounded time triggering recovery), not silent indefinitely.
+
+Working proof (2026-12-16, Muse's VM): the live two-pair install
+runs under systemd (`bughub-pair1/2-orchestrator`, `bughub-pair1/2-ubi`,
+`Restart=on-failure`, `WantedBy=default.target`, canonical units in
+`.bughub/systemd/`), installed by
+`scripts/supervise_ipo_regime.v2.2-draft.sh`, whose `--ensure` mode is
+the idempotent recovery step. Verified: killing all four processes
+(`kill -9`) auto-restarted them with health OK on 5026/5126 and UBI
+listening on 5005/5105; simulating VM replacement (units unlinked,
+services down) and running `--ensure` restored all four. A saved
+15-minute recovery check runs `--ensure` so replacement is healed
+without human action. **Unverified:** true VM replacement end-to-end
+(cannot be forced from inside the VM), Windows supervision, and
+requirements 2–3 (health restart disclosure, idempotent retries),
+which are not yet implemented in the Orchestrator drafts.
+
+## 12. Open questions (flagged, not settled)
 
 1. GUID_AB public or secret?
 2. UCI expansion; ID alphabet exact counting; `base_name` vs
@@ -446,8 +509,12 @@ explanation with the correct documentation, OPEN).
    wrong; ΔT/leap-second caveats.
 9. Structured username parts; connector surface and first-test pass
    criteria; authentication/revocation.
+10. Restart resilience (§11): Windows supervision mechanism; health
+    restart-disclosure fields; idempotent-retry protocol for
+    lease/release; whether supervision is installed by the installer
+    itself or as a separate step; true VM-replacement recovery test.
 
-## 12. Implementation state at draft date (2026-12-16)
+## 13. Implementation state at draft date (2026-12-16)
 
 Local drafts only; originals untouched; nothing pushed or committed.
 Tested on Muse's VM (throwaway, isolated): simulated root 2026/2005
