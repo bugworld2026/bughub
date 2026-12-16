@@ -21,3 +21,49 @@ Outputs under `src-tauri\target\release\bundle\`: an MSI and an NSIS setup execu
 - On a development machine, Smart App Control can block unsigned Cargo build-script binaries with no per-file bypass. Turning it off may be one-way without reinstalling Windows; decide with that consequence plain. Defender antivirus remains on.
 - `tauri.conf.json` must keep `"withGlobalTauri": true`, or all buttons are dead.
 - Build on the build machine; test installers only on a clean test machine. Never run installer/delete on a machine holding the live pair.
+
+## Sunday 2026-12-20 steps (BUGBASE-PC1/PC2) — redraft validation
+
+Windows cross-compile from the Linux VM was not feasible on
+2026-12-16 (only the `x86_64-unknown-linux-gnu` Rust target is
+installed; no MSVC/mingw, no WebView2), and there is no `pwsh` on
+the VM, so the PS1 pair and the Windows wrapper are **untested**.
+On BUGBASE-PC1/PC2, in order, on a clean test location only —
+never against a live pair:
+
+1. Parse-check both PS1 drafts:
+   `pwsh -NoProfile -Command "[void][System.Management.Automation.Language.Parser]::ParseFile('scripts\initialize_ipo_regime.v2.2-draft2.ps1',[ref]$null,[ref]$null)"`
+   and the same for `delete_ipo_regime.v2.2-draft2.ps1`; fix any
+   parse errors before running anything.
+2. Machine scan, report only:
+   `pwsh -File scripts\initialize_ipo_regime.v2.2-draft2.ps1 -MachineScan`
+   — expect the bounded whole-machine scan (drive roots; Windows /
+   Program Files etc. excluded) ending `SCAN_TOP_KIND=...`.
+3. Single-instance refusal:
+   `pwsh -File scripts\initialize_ipo_regime.v2.2-draft2.ps1 -NonRoot -Location <throwaway> -ProjectName single -Instances 1 -UserName Test -Environment 0`
+   — expect refusal (minimum TWO embedded instances), nothing created.
+4. Renamed-outer install, 2 instances, throwaway location:
+   `-NonRoot -Location <throwaway> -ProjectName "Renamed Skin" -Instances 2`
+   — expect scan first, outer + exactly `bugworld_project_1`,
+   pairs on 5005/5026 and 5105/5126 (or DBPA-bumped, recorded),
+   health answers, heartbeat rows advancing in each pair's
+   `.bughub\db\bugbase.db` (`mcp_activations`).
+5. Scan again (`-MachineScan`): expect
+   `SCAN_TOP_KIND=scenario_two_outer` naming the renamed outer
+   (contents + `bugworld_project_1` marker), unless a verified root
+   pair exists, which must outrank it (`SCAN_TOP_KIND=root_pair`).
+6. Delete scan extent, report only:
+   `pwsh -File scripts\delete_ipo_regime.v2.2-draft2.ps1 -Project <throwaway>\Renamed Skin -MachineScan`
+   — expect extent note, nothing deleted.
+7. Real delete of the throwaway project
+   (`-Project ...`, type `DELETE BUGWORLD PROJECT`): expect scan,
+   deepest-first, heartbeat before/after records per pair
+   (graceful stop recorded, or `presumed_stopped`), folders gone,
+   ports free.
+8. Build the wrapper: `cd wrapper; cargo tauri build` (Rust MSVC +
+   Tauri CLI v2 + WebView2). Run it: hash check OK (PS1 hashes in
+   `wrapper/src-tauri/src/main.rs`), instances field refuses below
+   2 (clamped 2-10), "Whole-machine scan" button reports the scan,
+   hierarchy/health checks behave. Record SmartScreen behaviour.
+9. Report back with logs before any merge to main: merge only after
+   this validation, after 2026-12-20 (Dbug).

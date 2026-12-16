@@ -27,7 +27,7 @@ function options() {
     envValue: document.getElementById('env-value').value,
     location: document.getElementById('location').value,
     projectName: document.getElementById('project-name').value,
-    instances: Math.max(1, Math.min(10, parseInt(document.getElementById('instances').value, 10) || 1)),
+    instances: Math.max(2, Math.min(10, parseInt(document.getElementById('instances').value, 10) || 2)), // scenario two minimum two embedded (2-10)
     projectPath: '',
   };
 }
@@ -115,6 +115,16 @@ document.getElementById('btn-hierarchy').addEventListener('click', async () => {
       `Hierarchy check for ${h.target}` +
       (h.exit_code === null ? '' : ` (exit ${h.exit_code})`) +
       `\n${h.report.trim()}\nDeclared at install (proposal, not yet confirmed by Dbug):\n${declared}`;
+  } catch (e) { box.textContent = 'Error: ' + e; }
+});
+
+document.getElementById('btn-machine-scan').addEventListener('click', async () => {
+  const box = document.getElementById('machine-scan-results');
+  box.textContent = 'Scanning (read-only, bounded)…';
+  try {
+    const r = await invoke('machine_scan');
+    box.textContent = r.report.trim() +
+      (r.exit_code === null ? '' : `\n(exit ${r.exit_code})`);
   } catch (e) { box.textContent = 'Error: ' + e; }
 });
 

@@ -4,6 +4,17 @@
 # ==============================================================================
 # Matching delete for initialize_ipo_regime.v2.2-draft2.sh (fork design,
 # Dbug 2026-12-16). LOCAL DRAFT ONLY; originals untouched.
+# REDRAFT (Dbug, 2026-12-16): whole-machine scan BEFORE delete for the
+# top of the hierarchy / port-leasing authority (root pair outranks;
+# else verified scenario-two outer, contents + exactly
+# bugworld_project_1 marker; bounded, documented exclusions — see
+# machine_scan). Scenario two minimum two embedded instances.
+# Heartbeat consistency: before stopping a pair, report its unelevated
+# UBI activation/heartbeat state from bugbase.db (never the secret
+# vault); after stopping, record graceful stop if the server recorded
+# it, otherwise mark presumed_stopped (last heartbeat preserved,
+# certainty never claimed) in bugbase.db and in this log before the
+# folders are removed.
 #   --project <folder>  delete a whole nested bugworld_project_0 tree
 #                       (all pairs, deepest first; one typed phrase
 #                       DELETE BUGWORLD PROJECT). Renamed first folder OK.
@@ -114,6 +125,9 @@ ROOT_MODE=false
 ROOT_PARENT="/"
 CONFIRMED=false
 HIERARCHY_CHECK=false
+MACHINE_SCAN_ONLY=false
+SCAN_TOP_KIND=""
+SCAN_TOP_PATH=""
 
 usage() {
     cat <<'EOF_USAGE'
@@ -125,7 +139,11 @@ Usage: delete_ipo_regime.v2.2-draft2.sh
 DRAFT v2.2 second draft. --project deletes the whole nested project
 tree (one phrase: DELETE BUGWORLD PROJECT). --root deletes the root
 pair. Named roots delete one pair. Ports are read from the pair's own
-config. Exactly one typed phrase per run. --hierarchy-check (with
+config. Exactly one typed phrase per run. A bounded whole-machine
+scan runs before any delete (root pair outranks; else verified
+scenario-two outer by contents + bugworld_project_1 marker) and
+reports the top / port-leasing authority and the delete extent.
+--machine-scan reports the scan only. --hierarchy-check (with
 --project, --root or named roots) reports the dominant/subsidiary
 chain and deletes nothing.
 EOF_USAGE
@@ -138,6 +156,8 @@ while [ $# -gt 0 ]; do
         --root-parent) ROOT_PARENT="$2"; ROOT_MODE=true; shift 2 ;;
         --confirmed)   CONFIRMED=true; shift ;;
         --hierarchy-check) HIERARCHY_CHECK=true; shift ;;
+        --machine-scan) MACHINE_SCAN_ONLY=true; shift ;;
+        --scan-root) BUGWORLD_SCAN_ROOTS="${BUGWORLD_SCAN_ROOTS:+$BUGWORLD_SCAN_ROOTS:}$2"; export BUGWORLD_SCAN_ROOTS; shift 2 ;;
         --dbug-root)   DBUG_ROOT="$2"; ALLOW_OUTSIDE_HOME=true; shift 2 ;;
         --bughub-root) BUGHUB_ROOT="$2"; shift 2 ;;
         --second-pair-parent) SECOND_PAIR_PARENT="$2"; shift 2 ;;
@@ -206,6 +226,280 @@ hierarchy_report() {
     fi
 }
 
+# ---------------------------------------------------------------------------
+# WHOLE-MACHINE SCAN (Dbug, 2026-12-16; redraft sequence stage 1).
+# Before install AND before delete, scan the machine for the top of
+# the hierarchy / port-leasing authority:
+#   1. a verified root pair (.bughub + dbug at a scan root, i.e. the
+#      filesystem root by default) outranks everything;
+#   2. otherwise a verified scenario-two outer folder (ANY name: the
+#      outer bugworld_project_0 is renameable) whose contents prove
+#      it: .bughub + dbug pair markers AND a child named exactly
+#      bugworld_project_1 holding its own verified pair. The inner
+#      bugworld_project_1 name is the marker and is never renamed;
+#      scenario two therefore has a minimum of TWO embedded
+#      instances (2-10), so the marker always exists.
+# Verification is by CONTENTS, never by the outer folder name: a pair
+# is verified only if .bughub holds config/bughub.json, config.json,
+# db/bugbase.db or src/main.js AND dbug holds workspace/ or a node
+# type directory (agent, alias, id, openid, superid). Secret vault
+# contents are never read; .secrets is never descended into.
+# Bounded scan, documented exclusions: system directories (/proc,
+# /sys, /dev, /run, /usr, /bin, /sbin, /lib, /lib64, /etc, /snap,
+# /boot), any node_modules/.git/target/.cache/__pycache__/.secrets,
+# symlinks are not followed, verified pair interiors are not
+# descended into, permission errors are counted and tolerated.
+# Bounds (overridable for throwaway tests): BUGWORLD_SCAN_ROOTS
+# (colon-separated, default /), BUGWORLD_SCAN_MAX_SECONDS (30),
+# BUGWORLD_SCAN_MAX_ENTRIES (200000), BUGWORLD_SCAN_MAX_DEPTH (12).
+# If a bound truncates the scan that is reported plainly: "no top
+# found" then means "none found within the bound", never proof of
+# absence. Child tenancy runs skip the scan (the parent scanned).
+# Output: human lines plus SCAN_TOP_KIND=/SCAN_TOP_PATH=/
+# SCAN_CANDIDATE=/SCAN_STATS= machine lines for the caller.
+# ---------------------------------------------------------------------------
+machine_scan() {
+    python3 - <<'EOF_MACHINE_SCAN'
+import os, sys, time
+roots = [r for r in os.environ.get("BUGWORLD_SCAN_ROOTS", "/").split(":") if r]
+max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
+max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
+max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+excluded_abs = {"/proc", "/sys", "/dev", "/run", "/usr", "/bin", "/sbin",
+                "/lib", "/lib64", "/etc", "/snap", "/boot"}
+excluded_names = {"node_modules", ".git", "target", ".cache",
+                  "__pycache__", ".secrets"}
+node_types = ("agent", "alias", "id", "openid", "superid")
+start = time.monotonic()
+visited = perm_errors = excluded = 0
+truncated = False
+candidates = []  # (kind, path); kind root_pair | scenario_two_outer | legacy_single_pair
+
+def is_dir(p):
+    try:
+        return os.path.isdir(p) and not os.path.islink(p)
+    except OSError:
+        return False
+
+def verified_pair(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if not (is_dir(hub) and is_dir(ten)):
+        return False
+    hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
+                 ("config/bughub.json", "config.json", "db/bugbase.db",
+                  "src/main.js"))
+    ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
+        is_dir(os.path.join(ten, t)) for t in node_types)
+    return hub_ok and ten_ok
+
+def classify(folder, is_scan_root):
+    """Return candidate kind for folder, or None. Contents, not name."""
+    if not verified_pair(folder):
+        return None
+    inner = os.path.join(folder, "bugworld_project_1")
+    if is_dir(inner) and verified_pair(inner):
+        return "root_pair" if is_scan_root else "scenario_two_outer"
+    if is_scan_root:
+        return "root_pair"
+    return "legacy_single_pair"
+
+for root in roots:
+    root = os.path.abspath(root)
+    print("Machine scan root: %s (bound %ss / %d entries / depth %d; "
+          "system dirs excluded, permission errors tolerated)"
+          % (root, max_seconds, max_entries, max_depth))
+    stack = [(root, 0, False)]
+    while stack:
+        if visited >= max_entries or time.monotonic() - start > max_seconds:
+            truncated = True
+            break
+        folder, depth, suppressed = stack.pop()
+        visited += 1
+        kind = classify(folder, folder == root)
+        if kind and not suppressed:
+            candidates.append((kind, folder))
+            # Pair interiors (incl. any secret vault) are never
+            # scanned (.bughub/dbug excluded below). Descend only
+            # to report other installs: descendants of a scenario-
+            # two outer are its subsidiary chain (suppressed as
+            # separate tops); descendants of a root pair are still
+            # candidates (root outranks, but extent is reported).
+            if kind != "root_pair":
+                suppressed = True
+        if depth >= max_depth:
+            continue
+        try:
+            with os.scandir(folder) as it:
+                entries = list(it)
+        except PermissionError:
+            perm_errors += 1
+            continue
+        except OSError:
+            perm_errors += 1
+            continue
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                perm_errors += 1
+                continue
+            path = os.path.join(folder, entry.name)
+            if path in excluded_abs or entry.name in excluded_names \
+                    or entry.name in (".bughub", "dbug"):
+                excluded += 1
+                continue
+            stack.append((path, depth + 1, suppressed))
+
+# De-duplicate, keep order; a candidate inside another candidate's
+# outer is subsidiary, not a separate top (scan does not descend
+# into verified outers, so this is belt-and-braces).
+seen, uniq = set(), []
+for kind, path in candidates:
+    if path not in seen:
+        seen.add(path); uniq.append((kind, path))
+candidates = uniq
+roots_found = [p for k, p in candidates if k == "root_pair"]
+outers = [p for k, p in candidates if k == "scenario_two_outer"]
+legacy = [p for k, p in candidates if k == "legacy_single_pair"]
+for kind, path in candidates:
+    print("SCAN_CANDIDATE=%s %s" % (kind, path))
+    if kind == "root_pair":
+        print("  scan found verified root pair at %s — top of the "
+              "hierarchy, port-leasing authority (outranks any "
+              "scenario-two outer)." % path)
+    elif kind == "scenario_two_outer":
+        print("  scan found verified scenario-two outer at %s "
+              "(contents verified; bugworld_project_1 marker present)."
+              % path)
+    else:
+        print("  scan found legacy single pair at %s (no "
+              "bugworld_project_1 marker; pre-minimum-two install, "
+              "not a scenario-two top)." % path)
+if roots_found:
+    top_kind, top_path = "root_pair", roots_found[0]
+elif len(outers) == 1:
+    top_kind, top_path = "scenario_two_outer", outers[0]
+elif len(outers) > 1:
+    top_kind, top_path = "ambiguous_multiple", ""
+else:
+    top_kind, top_path = "none", ""
+elapsed = time.monotonic() - start
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d "
+      "truncated=%s elapsed_seconds=%.2f"
+      % (visited, perm_errors, excluded,
+         "true" if truncated else "false", elapsed))
+if truncated:
+    print("  WARNING: scan hit its bound and was truncated; a top "
+          "outside the bound may exist undiscovered.")
+if top_kind == "ambiguous_multiple":
+    print("  WARNING: %d unrelated scenario-two outers found and no "
+          "root pair; port-leasing authority is ambiguous and needs "
+          "a ruling." % len(outers))
+print("SCAN_TOP_KIND=%s" % top_kind)
+print("SCAN_TOP_PATH=%s" % top_path)
+EOF_MACHINE_SCAN
+}
+
+run_machine_scan() {
+    if [ "${BUGWORLD_SCAN_DONE:-}" = "1" ]; then
+        echo "Machine scan: skipped in child delete run (parent scanned before delete)."
+        return 0
+    fi
+    echo ""
+    echo "WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY (before delete)"
+    local _scan_out
+    _scan_out="$(machine_scan)"
+    printf '%s\n' "$_scan_out"
+    SCAN_TOP_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_KIND=//p' | tail -1)"
+    SCAN_TOP_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_PATH=//p' | tail -1)"
+    case "$SCAN_TOP_KIND" in
+        root_pair) echo "Scan verdict: root pair at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
+        scenario_two_outer) echo "Scan verdict: scenario-two outer at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
+        ambiguous_multiple) echo "WARNING: scan verdict: multiple scenario-two outers, no root pair — authority ambiguous; deleting one top will not settle it." ;;
+        *) echo "Scan verdict: no existing top found within the scan bound." ;;
+    esac
+}
+
+# Report how the delete target $1 relates to the scanned top.
+scan_extent_note() {
+    local _target="${1%/}"
+    if [ "${BUGWORLD_SCAN_DONE:-}" = "1" ]; then
+        echo "Delete extent: child run under the parent delete, which scanned first; only $_target will be touched by this run."
+    elif [ -z "$SCAN_TOP_PATH" ]; then
+        echo "Delete extent: no scanned top to compare with; only $_target will be touched."
+    elif [ "$_target" = "$SCAN_TOP_PATH" ]; then
+        echo "Delete extent: $_target IS the scanned top / port-leasing authority. Deleting it removes that authority; any surviving installs will need a new top (no succession protocol yet — flagged)."
+    else
+        case "$_target" in
+            "$SCAN_TOP_PATH"/*) echo "Delete extent: $_target sits under the scanned top $SCAN_TOP_PATH, which will NOT be touched (its leases/manifest for this target will be stale — flagged)." ;;
+            *) echo "Delete extent: $_target is separate from the scanned top $SCAN_TOP_PATH, which will NOT be touched." ;;
+        esac
+    fi
+}
+
+# Heartbeat consistency (spec section 11.1). $1 = pair parent folder,
+# $2 = before|after. Reads/updates only mcp_activations in
+# .bughub/db/bugbase.db; never reads secret vault contents. Before:
+# report the latest activation state and heartbeat age. After the
+# services have been stopped: if the server recorded its own graceful
+# stop, record that here; otherwise mark any still-open activation
+# presumed_stopped (stopped_at stays NULL, last heartbeat preserved)
+# and record that — certainty is never claimed for an ungraceful end.
+heartbeat_delete_record() {
+    local _pair="$1" _phase="$2"
+    python3 - "$_pair/.bughub/db/bugbase.db" "$_phase" <<'EOF_HBDELETE' || true
+import sqlite3, sys, datetime
+path, phase = sys.argv[1], sys.argv[2]
+try:
+    conn = sqlite3.connect(path, timeout=5)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(mcp_activations)")]
+    if not cols:
+        print("Heartbeat (%s): no mcp_activations table in %s (pre-heartbeat install)." % (phase, path))
+        raise SystemExit
+    for name in ("last_heartbeat_at", "stopped_at", "stop_kind", "state"):
+        if name not in cols:
+            conn.execute("ALTER TABLE mcp_activations ADD COLUMN %s TEXT" % name)
+    rows = conn.execute(
+        "SELECT state, stop_kind, started_at, last_heartbeat_at, stopped_at"
+        " FROM mcp_activations ORDER BY started_at").fetchall()
+    if not rows:
+        print("Heartbeat (%s): no UBI activation rows recorded." % phase)
+        raise SystemExit
+    state, stop_kind, started, hb, stopped = rows[-1]
+    if phase == "before":
+        print("Heartbeat (before delete): latest UBI activation state=%s "
+              "stop_kind=%s started_at=%s last_heartbeat_at=%s stopped_at=%s"
+              % (state, stop_kind, started, hb, stopped))
+        raise SystemExit
+    # after: services stopped by this script
+    if stop_kind == "graceful" and stopped:
+        print("Heartbeat (after stop): graceful stop recorded by the "
+              "server itself at %s (last heartbeat %s)." % (stopped, hb))
+        raise SystemExit
+    cur = conn.execute(
+        "UPDATE mcp_activations SET state='presumed_stopped',"
+        " health_state='unknown'"
+        " WHERE stopped_at IS NULL AND state='running'")
+    conn.commit()
+    if cur.rowcount:
+        print("Heartbeat (after stop): no graceful stop was recorded, so "
+              "%d open activation(s) marked presumed_stopped "
+              "(last heartbeat %s preserved; certainty not claimed)."
+              % (cur.rowcount, hb))
+    else:
+        print("Heartbeat (after stop): latest activation already closed "
+              "(state=%s stop_kind=%s stopped_at=%s last_heartbeat_at=%s)."
+              % (state, stop_kind, stopped, hb))
+    conn.close()
+except SystemExit:
+    pass
+except Exception as exc:
+    print("Heartbeat (%s) record failed for %s: %r (delete continues; "
+          "flagged)" % (phase, path, exc))
+EOF_HBDELETE
+}
+
 # Whole-project delete: discover nested pairs, confirm once, delete
 # deepest pair first via child runs, then remove emptied project folders.
 if [ -n "$PROJECT_ROOT" ]; then
@@ -227,6 +521,12 @@ if [ -n "$PROJECT_ROOT" ]; then
     if [ "${#_pairs[@]}" -eq 0 ]; then
         echo "STOPPED: no sibling pair found under $PROJECT_ROOT; this does not look like a Bugworld project. Nothing will be deleted."
         exit 1
+    fi
+    run_machine_scan
+    scan_extent_note "$PROJECT_ROOT"
+    if [ "$MACHINE_SCAN_ONLY" = "true" ]; then
+        echo "Machine scan complete. Nothing has been deleted."
+        exit 0
     fi
     hierarchy_report "$PROJECT_ROOT"
     if [ "$HIERARCHY_CHECK" = "true" ]; then
@@ -255,7 +555,7 @@ if [ -n "$PROJECT_ROOT" ]; then
         fi
     fi
     for (( _i=${#_pairs[@]}-1; _i>=0; _i-- )); do
-        bash "$0" --confirmed --allow-outside-home \
+        BUGWORLD_SCAN_DONE=1 bash "$0" --confirmed --allow-outside-home \
             --dbug-root "${_pairs[$_i]}/dbug" --bughub-root "${_pairs[$_i]}/.bughub"
     done
     rm -rf -- "$PROJECT_ROOT"
@@ -436,6 +736,12 @@ if [ "$DELETE_SECOND_PAIR" = "true" ] && [ "$SECOND_PAIR_ONLY" != "true" ]; then
     echo ""
 fi
 
+run_machine_scan
+scan_extent_note "$PARENT_DIR"
+if [ "$MACHINE_SCAN_ONLY" = "true" ]; then
+    echo "Machine scan complete. Nothing has been deleted."
+    exit 0
+fi
 hierarchy_report "$PARENT_DIR"
 if pair_at "$PARENT_DIR/bugworld_project_0"; then
     echo "  look-down: project at $PARENT_DIR/bugworld_project_0 sits below this pair and will NOT be deleted by this run."
@@ -510,8 +816,13 @@ if [ "${ARCHIVE:-0}" = "1" ]; then
 fi
 
 # 1. Stop the services first, only if their PIDs are really ours.
+# Heartbeat: report activation state first, then after stopping
+# record graceful stop or mark presumed_stopped (section 11.1).
+heartbeat_delete_record "$PARENT_DIR" before
 stop_by_pid_file "the control service" "$ORCHESTRATOR_PID_FILE"
 stop_by_pid_file "your server" "$UBI_PID_FILE"
+sleep 1
+heartbeat_delete_record "$PARENT_DIR" after
 
 # 2. If a port is still busy, look at who holds it. Kill only our own
 #    process; anything else stops the script so a human can look.

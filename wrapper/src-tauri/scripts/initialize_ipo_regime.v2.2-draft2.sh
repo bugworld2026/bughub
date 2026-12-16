@@ -21,11 +21,20 @@
 #     a digit). Inside it: .bughub, dbug, bugworld_project_1 (singular
 #     "project"). Nested chain bugworld_project_0..9, each level holding its
 #     sibling pair and the next project folder. The user determines how
-#     many instances, 1-10. bugworld_project_0 may also be installed at the
+#     many instances, 2-10 (minimum TWO embedded
+#     instances, so bugworld_project_1 always exists as the marker). bugworld_project_0 may also be installed at the
 #     root if the user so wishes (--non-root --location /).
 #   On Muse's VM /home/hatch is NOT the root: a directory beside hatch does
 #   not persist across VM replacement; only inside /home/hatch persists.
 #   That machine is therefore scenario two in practice.
+#
+# REDRAFT (Dbug, 2026-12-16, stages 1-7): scenario two minimum TWO
+#   embedded instances (2-10); outer folder renameable, inner exactly
+#   bugworld_project_1 (the marker). Whole-machine scan before install
+#   (and in the delete script, before delete) for the top of the
+#   hierarchy / port-leasing authority: verified root pair outranks;
+#   otherwise the verified scenario-two outer (contents, not name).
+#   Bounded scan with documented exclusions — see machine_scan below.
 #
 # SCRIPT TESTS (before creating anything):
 #   * Which Bugworld iteration it is: Orchestrator year port 2026 applies
@@ -61,7 +70,7 @@
 #   Chosen-location run (7): 1 fork [type NO] 2 username [Enter = $USER]
 #     3 ENV [Enter = 0] 4 location [Enter = $HOME]
 #     5 project name [Enter = bugworld_project_0]
-#     6 how many instances [Enter = 1] 7 confirmation phrase.
+#     6 how many instances [Enter = 2] 7 confirmation phrase.
 #   Any question supplied by option is not asked. Child tenancy runs
 #   (internal, one per pair) ask nothing.
 #
@@ -264,8 +273,9 @@
 #         its log and probes that port. The standalone server.py copy
 #         was updated to match, so the two stay identical.
 #   C-09  OPEN-15 (partial) — the materialized PTS is now recorded in
-#         node_pts. mcp_activations is NOT recorded (OPEN-28): the
-#         raw-TCP server has no health endpoint to record.
+#         node_pts. mcp_activations is recorded by server.py itself
+#         on bind, with heartbeat (OPEN-28 resolved 2026-12-16;
+#         health_endpoint is tcp://127.0.0.1:<port>, truthfully).
 #   C-10  Settled rulings now implemented, not just noted: the machine
 #         registry records UCI at 2004 (the settled post-swap value;
 #         the .ps1 wrote 2002), and the reservation reason says 2004.
@@ -586,7 +596,8 @@
 #         draft, PENDING LOCK). The reply carries the port actually
 #         bound. The standalone server.py copy was updated to match.
 #   A-15  The materialized PTS is recorded in node_pts (OPEN-15,
-#         partial). mcp_activations is not recorded (OPEN-28).
+#         partial). mcp_activations is recorded by server.py itself
+#         on bind, with heartbeat (OPEN-28 resolved 2026-12-16).
 #   A-16  bughub.json follows the live v1 layout (OPEN-04): year_port
 #         under orchestrator with the real rollover instant,
 #         primary_bugworld block, settled anchors in port_doctrine.
@@ -746,10 +757,11 @@
 #            (the ping-back handshake is NOT implemented).
 #   OPEN-15  (was OPEN-17) PARTLY RESOLVED IN V2. The materialized PTS
 #            is now recorded in node_pts (all values known, no
-#            invention). The activation is still NOT recorded in
-#            mcp_activations: the raw-TCP server has no health endpoint
-#            to record, and inventing one would be fabrication
-#            (OPEN-28).
+#            invention). The activation IS recorded in
+#            mcp_activations by server.py itself on bind, with a
+#            2-second heartbeat; health_endpoint is recorded
+#            truthfully as tcp://127.0.0.1:<port> -- no HTTP health
+#            endpoint is invented (OPEN-28 resolved 2026-12-16).
 #   OPEN-16  (was OPEN-18) Case collisions: one directory per character in
 #            a mixed-case alphabet works on Linux (case-sensitive) but A
 #            and a are the same directory on default Windows/macOS
@@ -833,10 +845,14 @@
 #            lease makes the cellular allocator skip cell 5000-5009
 #            anyway, so 5005 is protected in practice. The 5030
 #            reconciliation is still open.
-#   OPEN-28  mcp_activations not recorded (NEW in v2): the table
-#            requires a health_endpoint, and the raw-TCP server has no
-#            HTTP health endpoint. Recording one would invent it.
-#            The PTS itself IS recorded (OPEN-15).
+#   OPEN-28  RESOLVED 2026-12-16: mcp_activations is recorded by
+#            server.py itself on bind (port, process, started_at),
+#            heartbeating every 2 seconds into this pair's local
+#            bugbase.db; graceful stop records itself, a stale
+#            heartbeat (7 seconds) means presumed stopped, and the
+#            next activation reconciles the previous row as
+#            ended_without_graceful_stop. health_endpoint is
+#            tcp://127.0.0.1:<port>; no HTTP endpoint is invented.
 #   OPEN-29  /bootstrap/authorize gate (NEW in v2; Q5): the gate in the
 #            real main.js (implementation A) checks that the PRIMARY
 #            bugworld exists, that tiangan-core's manifest exists, and
@@ -906,7 +922,7 @@ ROOT_PARENT="/"
 CHOSEN_LOCATION=""
 PROJECT_NAME="bugworld_project_0"
 PROJECT_NAME_GIVEN=false
-INSTANCE_COUNT=1
+INSTANCE_COUNT=2
 INSTANCE_COUNT_GIVEN=false
 PAIR_INDEX=""
 SENIORITY=""
@@ -921,6 +937,9 @@ TOP_FOLDER_NAME=""
 TOTAL_INSTANCES=""
 PORT_OFFSET=0
 HIERARCHY_CHECK=false
+MACHINE_SCAN_ONLY=false
+SCAN_TOP_KIND=""
+SCAN_TOP_PATH=""
 CHECK_PROJECT_PATH=""
 CHILD_TENANCY=false
 CONFIRMED=false
@@ -993,7 +1012,7 @@ usage() {
 Usage: initialize_ipo_regime.v2.2-draft2.sh
        [--root [--root-parent <folder>] |
         --non-root [--location <folder>] [--project-name <name>]
-                   [--instances <1-10>]]
+                   [--instances <2-10>]]
        [--env <name>] [--user-name <display name>]
        [--protocol-version <version>] [--now-utc <ISO instant>]
 
@@ -1002,13 +1021,19 @@ The fork: scenario one installs the sibling pair at the root
 (Orchestrator on the year port, 2026 in Bugworld 2026; unelevated UBI
 straight to canonical 2005). Scenario two (--non-root, or answer NO to
 the fork question) installs bugworld_project_0 (renameable) at a chosen
-location, nested bugworld_project_1..9, 1-10 instances, 5000-series
+location, nested bugworld_project_1..9, 2-10 instances (minimum
+two embedded; outer renameable, inner exactly bugworld_project_1),
+5000-series
 ports (pair 1: 5005/5026 ... pair 10: 5905/5926, DBPA bump +10000).
 
 Questions (Enter accepts defaults): root run asks 4 — fork, username,
 ENV, confirmation phrase. Chosen-location run asks 7 — fork, username,
 ENV, location, project name, instance count, confirmation phrase.
 Options supplied are not asked. You must type INITIALIZE IPO REGIME.
+Whole-machine scan runs before install (root pair outranks; else
+verified scenario-two outer by contents + bugworld_project_1 marker;
+bounded, system dirs excluded). --machine-scan reports it only;
+--scan-root <folder> is a test hook bounding the scan roots.
 Hierarchy: root .bughub is the dominant central hub; otherwise the
 top project folder's Orchestrator is dominant and nested pairs are
 subsidiaries deferring up the chain. --hierarchy-check (with --root
@@ -1044,6 +1069,8 @@ while [ $# -gt 0 ]; do
         --total-instances)    TOTAL_INSTANCES="$2"; shift 2 ;;
         --port-offset)        PORT_OFFSET="$2"; shift 2 ;;
         --hierarchy-check)    HIERARCHY_CHECK=true; shift ;;
+        --machine-scan)       MACHINE_SCAN_ONLY=true; shift ;;
+        --scan-root)          BUGWORLD_SCAN_ROOTS="${BUGWORLD_SCAN_ROOTS:+$BUGWORLD_SCAN_ROOTS:}$2"; export BUGWORLD_SCAN_ROOTS; shift 2 ;;
         --check-project)      CHECK_PROJECT_PATH="$2"; HIERARCHY_CHECK=true; shift 2 ;;
         --orchestrator-port)  ORCHESTRATOR_PORT="$2"; REQUESTED_ORCHESTRATOR_PORT="$2"; shift 2 ;;
         --ubi-port)           UBI_PORT="$2"; REQUESTED_UBI_PORT="$2"; shift 2 ;;
@@ -1053,7 +1080,7 @@ while [ $# -gt 0 ]; do
         --quiet-tenancy)      QUIET_TENANCY=true; shift ;;
         --allow-outside-home) ALLOW_OUTSIDE_HOME=true; shift ;;
         --help|-h)            usage; exit 0 ;;
-        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version and --now-utc, or --help to see them. Nothing has been changed.";;
+        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version, --now-utc, --machine-scan and --scan-root, or --help to see them. Nothing has been changed.";;
     esac
 done
 
@@ -1254,12 +1281,213 @@ hierarchy_report() {
     fi
 }
 
+# ---------------------------------------------------------------------------
+# WHOLE-MACHINE SCAN (Dbug, 2026-12-16; redraft sequence stage 1).
+# Before install AND before delete, scan the machine for the top of
+# the hierarchy / port-leasing authority:
+#   1. a verified root pair (.bughub + dbug at a scan root, i.e. the
+#      filesystem root by default) outranks everything;
+#   2. otherwise a verified scenario-two outer folder (ANY name: the
+#      outer bugworld_project_0 is renameable) whose contents prove
+#      it: .bughub + dbug pair markers AND a child named exactly
+#      bugworld_project_1 holding its own verified pair. The inner
+#      bugworld_project_1 name is the marker and is never renamed;
+#      scenario two therefore has a minimum of TWO embedded
+#      instances (2-10), so the marker always exists.
+# Verification is by CONTENTS, never by the outer folder name: a pair
+# is verified only if .bughub holds config/bughub.json, config.json,
+# db/bugbase.db or src/main.js AND dbug holds workspace/ or a node
+# type directory (agent, alias, id, openid, superid). Secret vault
+# contents are never read; .secrets is never descended into.
+# Bounded scan, documented exclusions: system directories (/proc,
+# /sys, /dev, /run, /usr, /bin, /sbin, /lib, /lib64, /etc, /snap,
+# /boot), any node_modules/.git/target/.cache/__pycache__/.secrets,
+# symlinks are not followed, verified pair interiors are not
+# descended into, permission errors are counted and tolerated.
+# Bounds (overridable for throwaway tests): BUGWORLD_SCAN_ROOTS
+# (colon-separated, default /), BUGWORLD_SCAN_MAX_SECONDS (30),
+# BUGWORLD_SCAN_MAX_ENTRIES (200000), BUGWORLD_SCAN_MAX_DEPTH (12).
+# If a bound truncates the scan that is reported plainly: "no top
+# found" then means "none found within the bound", never proof of
+# absence. Child tenancy runs skip the scan (the parent scanned).
+# Output: human lines plus SCAN_TOP_KIND=/SCAN_TOP_PATH=/
+# SCAN_CANDIDATE=/SCAN_STATS= machine lines for the caller.
+# ---------------------------------------------------------------------------
+machine_scan() {
+    python3 - <<'EOF_MACHINE_SCAN'
+import os, sys, time
+roots = [r for r in os.environ.get("BUGWORLD_SCAN_ROOTS", "/").split(":") if r]
+max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
+max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
+max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+excluded_abs = {"/proc", "/sys", "/dev", "/run", "/usr", "/bin", "/sbin",
+                "/lib", "/lib64", "/etc", "/snap", "/boot"}
+excluded_names = {"node_modules", ".git", "target", ".cache",
+                  "__pycache__", ".secrets"}
+node_types = ("agent", "alias", "id", "openid", "superid")
+start = time.monotonic()
+visited = perm_errors = excluded = 0
+truncated = False
+candidates = []  # (kind, path); kind root_pair | scenario_two_outer | legacy_single_pair
+
+def is_dir(p):
+    try:
+        return os.path.isdir(p) and not os.path.islink(p)
+    except OSError:
+        return False
+
+def verified_pair(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if not (is_dir(hub) and is_dir(ten)):
+        return False
+    hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
+                 ("config/bughub.json", "config.json", "db/bugbase.db",
+                  "src/main.js"))
+    ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
+        is_dir(os.path.join(ten, t)) for t in node_types)
+    return hub_ok and ten_ok
+
+def classify(folder, is_scan_root):
+    """Return candidate kind for folder, or None. Contents, not name."""
+    if not verified_pair(folder):
+        return None
+    inner = os.path.join(folder, "bugworld_project_1")
+    if is_dir(inner) and verified_pair(inner):
+        return "root_pair" if is_scan_root else "scenario_two_outer"
+    if is_scan_root:
+        return "root_pair"
+    return "legacy_single_pair"
+
+for root in roots:
+    root = os.path.abspath(root)
+    print("Machine scan root: %s (bound %ss / %d entries / depth %d; "
+          "system dirs excluded, permission errors tolerated)"
+          % (root, max_seconds, max_entries, max_depth))
+    stack = [(root, 0, False)]
+    while stack:
+        if visited >= max_entries or time.monotonic() - start > max_seconds:
+            truncated = True
+            break
+        folder, depth, suppressed = stack.pop()
+        visited += 1
+        kind = classify(folder, folder == root)
+        if kind and not suppressed:
+            candidates.append((kind, folder))
+            # Pair interiors (incl. any secret vault) are never
+            # scanned (.bughub/dbug excluded below). Descend only
+            # to report other installs: descendants of a scenario-
+            # two outer are its subsidiary chain (suppressed as
+            # separate tops); descendants of a root pair are still
+            # candidates (root outranks, but extent is reported).
+            if kind != "root_pair":
+                suppressed = True
+        if depth >= max_depth:
+            continue
+        try:
+            with os.scandir(folder) as it:
+                entries = list(it)
+        except PermissionError:
+            perm_errors += 1
+            continue
+        except OSError:
+            perm_errors += 1
+            continue
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                perm_errors += 1
+                continue
+            path = os.path.join(folder, entry.name)
+            if path in excluded_abs or entry.name in excluded_names \
+                    or entry.name in (".bughub", "dbug"):
+                excluded += 1
+                continue
+            stack.append((path, depth + 1, suppressed))
+
+# De-duplicate, keep order; a candidate inside another candidate's
+# outer is subsidiary, not a separate top (scan does not descend
+# into verified outers, so this is belt-and-braces).
+seen, uniq = set(), []
+for kind, path in candidates:
+    if path not in seen:
+        seen.add(path); uniq.append((kind, path))
+candidates = uniq
+roots_found = [p for k, p in candidates if k == "root_pair"]
+outers = [p for k, p in candidates if k == "scenario_two_outer"]
+legacy = [p for k, p in candidates if k == "legacy_single_pair"]
+for kind, path in candidates:
+    print("SCAN_CANDIDATE=%s %s" % (kind, path))
+    if kind == "root_pair":
+        print("  scan found verified root pair at %s — top of the "
+              "hierarchy, port-leasing authority (outranks any "
+              "scenario-two outer)." % path)
+    elif kind == "scenario_two_outer":
+        print("  scan found verified scenario-two outer at %s "
+              "(contents verified; bugworld_project_1 marker present)."
+              % path)
+    else:
+        print("  scan found legacy single pair at %s (no "
+              "bugworld_project_1 marker; pre-minimum-two install, "
+              "not a scenario-two top)." % path)
+if roots_found:
+    top_kind, top_path = "root_pair", roots_found[0]
+elif len(outers) == 1:
+    top_kind, top_path = "scenario_two_outer", outers[0]
+elif len(outers) > 1:
+    top_kind, top_path = "ambiguous_multiple", ""
+else:
+    top_kind, top_path = "none", ""
+elapsed = time.monotonic() - start
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d "
+      "truncated=%s elapsed_seconds=%.2f"
+      % (visited, perm_errors, excluded,
+         "true" if truncated else "false", elapsed))
+if truncated:
+    print("  WARNING: scan hit its bound and was truncated; a top "
+          "outside the bound may exist undiscovered.")
+if top_kind == "ambiguous_multiple":
+    print("  WARNING: %d unrelated scenario-two outers found and no "
+          "root pair; port-leasing authority is ambiguous and needs "
+          "a ruling." % len(outers))
+print("SCAN_TOP_KIND=%s" % top_kind)
+print("SCAN_TOP_PATH=%s" % top_path)
+EOF_MACHINE_SCAN
+}
+
+# Run the scan, print it, and record SCAN_TOP_KIND/SCAN_TOP_PATH.
+# Skipped for child tenancies (parent already scanned).
+run_machine_scan() {
+    if [ "$CHILD_TENANCY" = "true" ] || [ "${BUGWORLD_SCAN_DONE:-}" = "1" ]; then
+        log_info "Machine scan: skipped in child tenancy (parent scanned before install)."
+        return 0
+    fi
+    log_section "WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY"
+    local _scan_out
+    _scan_out="$(machine_scan)"
+    printf '%s\n' "$_scan_out"
+    SCAN_TOP_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_KIND=//p' | tail -1)"
+    SCAN_TOP_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_PATH=//p' | tail -1)"
+    case "$SCAN_TOP_KIND" in
+        root_pair) log_info "Scan verdict: root pair at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
+        scenario_two_outer) log_info "Scan verdict: scenario-two outer at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
+        ambiguous_multiple) log_warn "Scan verdict: multiple scenario-two outers, no root pair — authority ambiguous." ;;
+        *) log_info "Scan verdict: no existing top found within the scan bound." ;;
+    esac
+}
+
 resolve_fork() {
     resolve_bugworld_year
     if [ "$CHILD_TENANCY" = "true" ]; then
         # Internal per-pair run: roots and ports were given by the parent.
         validate_install_roots
         return 0
+    fi
+    run_machine_scan
+    if [ "$MACHINE_SCAN_ONLY" = "true" ]; then
+        log_ok "Machine scan complete. Nothing has been changed."
+        exit 0
     fi
     if [ -n "$CHECK_PROJECT_PATH" ]; then
         # Report-only: structural look-up/look-down, renamed top folder OK.
@@ -1278,7 +1506,7 @@ resolve_fork() {
         log_info "Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine." >&2
         log_info "  Orchestrator on $BUGWORLD_YEAR, unelevated UBI straight to canonical 2005." >&2
         log_info "Scenario two: you cannot, or do not wish to, install at the root." >&2
-        log_info "  bugworld_project_0 (renameable) at a location you choose, 1-10 nested instances, 5000-series ports." >&2
+        log_info "  bugworld_project_0 (renameable) at a location you choose, 2-10 nested instances (minimum two), 5000-series ports." >&2
         printf 'Install at the root? Press Enter for yes (root), or type NO for a chosen location: ' >&2
         read -r _answer || true
         case "$_answer" in
@@ -1311,6 +1539,9 @@ resolve_fork() {
             fi
             log_ok "Hierarchy check complete. Nothing has been changed."
             exit 0
+        fi
+        if [ "$SCAN_TOP_KIND" = "scenario_two_outer" ]; then
+            log_warn "Scan found scenario-two top at $SCAN_TOP_PATH; installing a root pair makes the root the new top / port-leasing authority and that outer its subsidiary in principle (its manifest will be stale — flagged, no demotion protocol yet)."
         fi
         # Script test: does the pair already exist at the root?
         if [ -e "$DBUG_ROOT" ] && [ -e "$BUGHUB_ROOT" ]; then
@@ -1551,11 +1782,12 @@ resolve_project_questions() {
     if [ "$INSTANCE_COUNT_GIVEN" != "true" ]; then
         printf 'How many Bugworld instances (1-10)? Press Enter for 1: ' >&2
         read -r INSTANCE_COUNT || true
-        [ -n "$INSTANCE_COUNT" ] || INSTANCE_COUNT=1
+        [ -n "$INSTANCE_COUNT" ] || INSTANCE_COUNT=2
     fi
     case "$INSTANCE_COUNT" in
-        1|2|3|4|5|6|7|8|9|10) ;;
-        *) log_fatal "Instance count must be between 1 and 10 (you gave '$INSTANCE_COUNT'). Nothing has been changed." ;;
+        2|3|4|5|6|7|8|9|10) ;;
+        1) log_fatal "Scenario two needs a minimum of TWO embedded instances (2-10): the outer folder (renameable) plus exactly bugworld_project_1 inside it, which is the marker the machine scan verifies by contents. One instance is refused. Nothing has been changed." ;;
+        *) log_fatal "Instance count must be between 2 and 10 (you gave '$INSTANCE_COUNT'). Nothing has been changed." ;;
     esac
     case "$PORT_OFFSET" in
         ''|*[!0-9]*) log_fatal "--port-offset must be a whole number (you gave '$PORT_OFFSET'). Nothing has been changed." ;;
@@ -1600,15 +1832,26 @@ run_project_parent() {
     # top folder Orchestrator is the dominant central hub.
     local _senior_above _top_role _top_rank _dominant_root _dominant_port
     _senior_above="$(find_senior_above "$CHOSEN_LOCATION")"
+    # Whole-machine scan verdict (stage 1): an existing top elsewhere
+    # on the machine is the port-leasing authority even if it is not
+    # an ancestor of the chosen location. Ambiguous multiple outers
+    # with no root pair fail closed before anything is created.
+    if [ "$SCAN_TOP_KIND" = "ambiguous_multiple" ]; then
+        log_fatal "Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed; this needs a ruling / tidy-up first."
+    fi
+    if [ -z "$_senior_above" ] && [ -n "$SCAN_TOP_PATH" ] && [ "$SCAN_TOP_PATH" != "$PROJECT_ROOT" ]; then
+        _senior_above="$SCAN_TOP_PATH"
+        log_info "Machine scan: existing top at $SCAN_TOP_PATH ($SCAN_TOP_KIND) is the port-leasing authority; this project will be its subsidiary."
+    fi
     if [ -n "$_senior_above" ]; then
         _top_role="subsidiary"; _top_rank=1
         _dominant_root="$_senior_above/.bughub"
         _dominant_port="$(declared_orchestrator_port "$_senior_above")"
-        log_info "Hierarchy: senior pair above at $_senior_above is the dominant central hub; $PROJECT_NAME will be its subsidiary and defer up to it."
+        log_info "Hierarchy: existing top at $_senior_above is the dominant central hub; $PROJECT_NAME will be its subsidiary and defer up to it."
     else
         _top_role="dominant"; _top_rank=0
         _dominant_root="$PROJECT_ROOT/.bughub"; _dominant_port=""
-        log_info "Hierarchy: no senior pair above, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); nested pairs defer up to it."
+        log_info "Hierarchy: machine scan found no existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); nested pairs defer up to it."
     fi
     if [ "$PORT_OFFSET" -ne 0 ]; then
         log_warn "Test hook: --port-offset $PORT_OFFSET shifts requested ports (live ports untouched)."
@@ -1644,7 +1887,7 @@ run_project_parent() {
             _role="subsidiary"; _rank=$((_top_rank + _level))
             _parent_root="$_prev_parent/.bughub"; _parent_port="$_prev_orch"
         fi
-        bash "$0" --child-tenancy --allow-outside-home \
+        BUGWORLD_SCAN_DONE=1 bash "$0" --child-tenancy --allow-outside-home \
             --dbug-root "$_parent/dbug" --bughub-root "$_parent/.bughub" \
             --pair-index "$_pair" --seniority "pair_$_pair" \
             --hierarchy-role "$_role" --seniority-rank "$_rank" \
@@ -2393,6 +2636,10 @@ CREATE TABLE IF NOT EXISTS mcp_activations (
     readiness_state TEXT NOT NULL DEFAULT 'activating' CHECK (readiness_state IN ('activating', 'ready', 'failed', 'stopped')),
     health_state TEXT NOT NULL DEFAULT 'unknown' CHECK (health_state IN ('unknown', 'not_materialized', 'materialized_not_ready', 'activating', 'healthy', 'failed', 'stopped')),
     last_health_checked_at TEXT,
+    last_heartbeat_at TEXT,
+    stopped_at TEXT,
+    stop_kind TEXT,
+    state TEXT,
     FOREIGN KEY (pts_id) REFERENCES node_pts (pts_id)
 );
 
@@ -2729,8 +2976,9 @@ EOF_SEEDJS
 
 # runtime/record-pts.js — NEW in v2 (OPEN-15, partial). Records the
 # materialized UBI PTS in the node_pts table. Idempotent: if the PTS
-# path is already recorded, it leaves it alone. mcp_activations is NOT
-# recorded: the raw-TCP server has no health endpoint to record (OPEN-28).
+# path is already recorded, it leaves it alone. mcp_activations is
+# recorded by server.py itself on bind, with heartbeat (OPEN-28
+# resolved 2026-12-16), not here.
 write_new_file "$RECORD_PTS_SCRIPT_PATH" 0 <<'EOF_RECORDPTSJS'
 'use strict';
 
@@ -2742,9 +2990,8 @@ write_new_file "$RECORD_PTS_SCRIPT_PATH" 0 <<'EOF_RECORDPTSJS'
 // Idempotent: if the PTS path is already recorded, the script leaves
 // it alone and exits 0.
 //
-// mcp_activations is NOT recorded here: the raw-TCP server has no
-// health endpoint to record, and inventing one would be fabrication
-// (OPEN-28).
+// mcp_activations is recorded by server.py itself on bind, with a
+// 2-second heartbeat (OPEN-28 resolved 2026-12-16), not here.
 //
 // Usage: node record-pts.js <config.json>
 // Config: databasePath, instanceId, nodeBaseName, nodeClassification,
@@ -5054,6 +5301,27 @@ message with action "FORCE_ATA_CLI" gets {"status": "ata_complete",
 "port": <bound port>} instead. That action is copied verbatim from the
 dsa_1 file; what it means for this node is UNVERIFIED.
 
+ACTIVATION AND HEARTBEAT (v2.2 draft, 2026-12-16): materialisation of
+this file at the node's PTS is recorded by the installer in node_pts.
+Activation is recorded here, by the server itself, because only the
+server knows it bound the port, its process id, and whether it later
+stopped gracefully. On bind it opens an mcp_activations row in this
+pair's own .bughub/db/bugbase.db (the local pair database, not the
+dominant's: activation is local process state, unlike port leases,
+which are machine jurisdiction and live only in the dominant's
+bugbase.db), first closing any still-open activation for the same PTS
+as ended_without_graceful_stop with stopped_at set to that row's last
+heartbeat. While running it updates last_heartbeat_at every
+HEARTBEAT_SECONDS; a fresh heartbeat is the only positive proof of
+running. On SIGTERM/SIGINT it records its own graceful stop. If it is
+killed, crashes, or the VM restarts, it records nothing: the heartbeat
+goes stale (three missed beats) and the activation is then
+presumed_stopped -- last-seen preserved, certainty never claimed.
+Recording is best-effort: a database failure is logged and never stops
+the server serving. health_endpoint is recorded truthfully as
+tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
+endpoint and none is invented.
+
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
 Here an empty connection is simply closed and the server keeps
@@ -5066,7 +5334,13 @@ OPEN (not decided):
   UNVERIFIED.
 """
 import json
+import os
+import signal
 import socket
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
 
 LISTEN_HOST = "127.0.0.1"
 # Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
@@ -5074,6 +5348,186 @@ LISTEN_HOST = "127.0.0.1"
 # Port 2005 is the final anchor for this node and is kept separate;
 # this file never binds 2005.
 BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+HEARTBEAT_SECONDS = 2.0
+# Three missed beats: an open activation whose heartbeat is older than
+# this is presumed stopped (never certainly stopped).
+HEARTBEAT_STALE_SECONDS = 7.0
+
+
+def utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def find_bugbase_db():
+    override = os.environ.get("BUGHUB_DB")
+    if override:
+        return override
+    root = os.environ.get("BUGHUB_ROOT")
+    if root:
+        candidate = os.path.join(root, "db", "bugbase.db")
+        if os.path.exists(candidate):
+            return candidate
+    # Walk up from this file: .../<pair>/dbug/<type>/<GUID_BA>/<ENV>/
+    # <one directory per character>/<derived pair>/mcp/server.py, and
+    # the pair's database is <pair>/.bughub/db/bugbase.db.
+    here = os.path.dirname(os.path.abspath(__file__))
+    current = here
+    while True:
+        if os.path.basename(current) == "dbug":
+            candidate = os.path.join(
+                os.path.dirname(current), ".bughub", "db", "bugbase.db")
+            if os.path.exists(candidate):
+                return candidate
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
+
+
+class ActivationRecorder:
+    """Records activation, heartbeat and graceful stop in bugbase.db."""
+
+    def __init__(self, port):
+        self.port = port
+        self.db_path = find_bugbase_db()
+        self.activation_id = None
+        self.instance_id = None
+        self._stop = threading.Event()
+        self._thread = None
+
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path, timeout=5)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
+
+    @staticmethod
+    def _migrate(conn):
+        columns = [row[1] for row in conn.execute(
+            "PRAGMA table_info(mcp_activations)")]
+        for name, definition in (
+                ("last_heartbeat_at", "TEXT"),
+                ("stopped_at", "TEXT"),
+                ("stop_kind", "TEXT"),
+                ("state", "TEXT")):
+            if name not in columns:
+                conn.execute(
+                    "ALTER TABLE mcp_activations ADD COLUMN %s %s"
+                    % (name, definition))
+
+    def activate(self):
+        if not self.db_path:
+            print("activation not recorded: no bugbase.db found",
+                  flush=True)
+            return
+        try:
+            conn = self._connect()
+            try:
+                self._migrate(conn)
+                pts_path = os.path.abspath(__file__)
+                row = conn.execute(
+                    "SELECT pts_id, instance_id, node_base_name"
+                    " FROM node_pts WHERE pts_path = ?",
+                    (pts_path,)).fetchone()
+                if row is None:
+                    print("activation not recorded: no node_pts row for %s"
+                          % pts_path, flush=True)
+                    return
+                pts_id, self.instance_id, node_base_name = row
+                now = utc_now()
+                conn.execute("BEGIN IMMEDIATE")
+                # Reconcile: a still-open activation for this PTS ended
+                # without recording a graceful stop (kill, crash or VM
+                # restart). Close it at its last heartbeat, preserving
+                # last-seen; do not claim a certain stop time.
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET state = 'stopped',"
+                    "     stop_kind = 'ended_without_graceful_stop',"
+                    "     stopped_at = COALESCE(last_heartbeat_at,"
+                    "                           started_at),"
+                    "     health_state = 'unknown'"
+                    " WHERE pts_id = ? AND stopped_at IS NULL",
+                    (pts_id,))
+                self.activation_id = str(uuid.uuid4())
+                conn.execute(
+                    "INSERT INTO mcp_activations ("
+                    " activation_id, pts_id, activation_service_name,"
+                    " activation_service_port, health_endpoint,"
+                    " underlying_node, process_id, started_at,"
+                    " readiness_state, health_state,"
+                    " last_health_checked_at, last_heartbeat_at, state)"
+                    " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
+                    "         'ready', 'healthy', ?, ?, 'running')",
+                    (self.activation_id, pts_id, self.port,
+                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     node_base_name, os.getpid(), now, now, now))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:  # recording must never stop serving
+            print("activation recording failed: %r" % (exc,), flush=True)
+            self.activation_id = None
+            return
+        print("activation recorded: %s on port %d"
+              % (self.activation_id, self.port), flush=True)
+        self._thread = threading.Thread(
+            target=self._heartbeat_loop, name="ubi-heartbeat", daemon=True)
+        self._thread.start()
+
+    def _heartbeat_loop(self):
+        while not self._stop.wait(HEARTBEAT_SECONDS):
+            self.heartbeat()
+
+    def heartbeat(self):
+        if not self.activation_id:
+            return
+        try:
+            now = utc_now()
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET last_heartbeat_at = ?,"
+                    "     last_health_checked_at = ?,"
+                    "     health_state = 'healthy', state = 'running'"
+                    " WHERE activation_id = ? AND stopped_at IS NULL",
+                    (now, now, self.activation_id))
+                if self.instance_id:
+                    conn.execute(
+                        "UPDATE bugworld_instances"
+                        " SET last_heartbeat_at = ?, health = 'ok',"
+                        "     updated_at = ?"
+                        " WHERE instance_id = ?",
+                        (now, now, self.instance_id))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:
+            print("heartbeat recording failed: %r" % (exc,), flush=True)
+
+    def record_graceful_stop(self):
+        self._stop.set()
+        if not self.activation_id:
+            return
+        try:
+            now = utc_now()
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET state = 'stopped', stop_kind = 'graceful',"
+                    "     stopped_at = ?, health_state = 'stopped'"
+                    " WHERE activation_id = ? AND stopped_at IS NULL",
+                    (now, self.activation_id))
+                conn.commit()
+            finally:
+                conn.close()
+            print("graceful stop recorded: %s" % self.activation_id,
+                  flush=True)
+        except Exception as exc:
+            print("graceful-stop recording failed: %r" % (exc,),
+                  flush=True)
 
 
 def bind_first_available():
@@ -5095,32 +5549,49 @@ def main():
         print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
         raise SystemExit(1)
     server.listen(5)
+    server.settimeout(0.5)
+    recorder = ActivationRecorder(port)
+    recorder.activate()
+    stopping = threading.Event()
+
+    def handle_signal(signum, frame):
+        stopping.set()
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
     print("UNELEVATED_UBI listening on %s:%d" % (LISTEN_HOST, port), flush=True)
-    while True:
-        conn, addr = server.accept()
-        try:
-            data = conn.recv(4096)
-            if not data:
-                # Empty connection: close it and keep serving. (The
-                # original file broke out of the whole loop here, so one
-                # empty connection killed the server.)
-                print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+    try:
+        while not stopping.is_set():
+            try:
+                conn, addr = server.accept()
+            except socket.timeout:
                 continue
             try:
-                length = int.from_bytes(data[:4], "big")
-                request = json.loads(data[4:4 + length].decode("utf-8"))
-            except (ValueError, IndexError, UnicodeDecodeError) as exc:
-                # Bad message: close that connection and keep serving.
-                print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
-                continue
-            response = {"status": "ok", "port": port}
-            if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
-                response["status"] = "ata_complete"
-            print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
-            payload = json.dumps(response).encode("utf-8")
-            conn.sendall(len(payload).to_bytes(4, "big") + payload)
-        finally:
-            conn.close()
+                data = conn.recv(4096)
+                if not data:
+                    # Empty connection: close it and keep serving. (The
+                    # original file broke out of the whole loop here, so one
+                    # empty connection killed the server.)
+                    print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+                    continue
+                try:
+                    length = int.from_bytes(data[:4], "big")
+                    request = json.loads(data[4:4 + length].decode("utf-8"))
+                except (ValueError, IndexError, UnicodeDecodeError) as exc:
+                    # Bad message: close that connection and keep serving.
+                    print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
+                    continue
+                response = {"status": "ok", "port": port}
+                if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
+                    response["status"] = "ata_complete"
+                print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
+                payload = json.dumps(response).encode("utf-8")
+                conn.sendall(len(payload).to_bytes(4, "big") + payload)
+            finally:
+                conn.close()
+    finally:
+        recorder.record_graceful_stop()
+        server.close()
 
 
 if __name__ == "__main__":

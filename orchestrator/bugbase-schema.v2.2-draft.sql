@@ -48,6 +48,16 @@ ALTER TABLE port_allocation_blocks ADD COLUMN deferred_from_bughub_root TEXT;
 ALTER TABLE port_allocations ADD COLUMN pair_index INTEGER;
 ALTER TABLE port_allocations ADD COLUMN cell_start INTEGER;
 
+-- Unelevated UBI activation/heartbeat (2026-12-16, spec section 11):
+-- mcp_activations rows are written by the node's own mcp/server.py
+-- into this pair's local bugbase.db. state is 'running',
+-- 'presumed_stopped' (heartbeat stale; never certain) or 'stopped';
+-- stop_kind is 'graceful' or 'ended_without_graceful_stop'.
+ALTER TABLE mcp_activations ADD COLUMN last_heartbeat_at TEXT;
+ALTER TABLE mcp_activations ADD COLUMN stopped_at TEXT;
+ALTER TABLE mcp_activations ADD COLUMN stop_kind TEXT;
+ALTER TABLE mcp_activations ADD COLUMN state TEXT;
+
 CREATE TABLE IF NOT EXISTS sibling_pairs (
     pair_index INTEGER PRIMARY KEY CHECK (pair_index BETWEEN 1 AND 10),
     block_start INTEGER NOT NULL,

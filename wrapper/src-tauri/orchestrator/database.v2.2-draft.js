@@ -21,6 +21,15 @@ const { DatabaseSync } = require('node:sqlite');
 
 
 function ensureColumn(database, tableName, columnName, columnDefinition) {
+    // A table that does not exist yet (e.g. mcp_activations before
+    // the first UBI activation) has nothing to migrate; ALTER would
+    // throw and take the Orchestrator down at startup.
+    const table = database.prepare(`
+        SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?
+    `).get(tableName);
+    if (!table) {
+        return;
+    }
     const columns = database.prepare(`
         PRAGMA table_info(${tableName})
     `).all().map(column => column.name);
@@ -110,6 +119,46 @@ function migratePortDoctrineV22(database) {
     ensureColumn(database, 'sibling_pairs', 'dominant_bughub_root', 'TEXT');
 }
 
+// Unelevated UBI activation/heartbeat (2026-12-16, spec section 11).
+// Activation rows are written by the node's own mcp/server.py into
+// this pair's local bugbase.db (local process state, unlike port
+// leases, which live only in the dominant's bugbase.db). The server
+// heartbeats every 2 seconds; an open activation whose heartbeat is
+// older than 7 seconds (three missed beats) is presumed stopped --
+// last-seen preserved, certainty never claimed. This sweep only
+// marks that presumption; reconciliation (closing the row as
+// ended_without_graceful_stop) happens when the next activation for
+// the same PTS opens, in server.py.
+const UBI_HEARTBEAT_STALE_SECONDS = 7;
+
+function migrateMcpActivations(database) {
+    ensureColumn(database, 'mcp_activations', 'last_heartbeat_at', 'TEXT');
+    ensureColumn(database, 'mcp_activations', 'stopped_at', 'TEXT');
+    ensureColumn(database, 'mcp_activations', 'stop_kind', 'TEXT');
+    ensureColumn(database, 'mcp_activations', 'state', 'TEXT');
+}
+
+function markStaleActivations(database, staleSeconds = UBI_HEARTBEAT_STALE_SECONDS) {
+    migrateMcpActivations(database);
+    const table = database.prepare(`
+        SELECT name FROM sqlite_master
+        WHERE type = 'table' AND name = 'mcp_activations'
+    `).get();
+    if (!table) {
+        return 0; // no activation yet: nothing can be stale
+    }
+    const result = database.prepare(`
+        UPDATE mcp_activations
+        SET state = 'presumed_stopped', health_state = 'unknown'
+        WHERE stopped_at IS NULL
+          AND state = 'running'
+          AND last_heartbeat_at IS NOT NULL
+          AND last_heartbeat_at <
+              strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)
+    `).run(`-${Number(staleSeconds)} seconds`);
+    return Number(result.changes);
+}
+
 function openDatabase(databasePath) {
     const database = new DatabaseSync(databasePath);
 
@@ -120,6 +169,7 @@ function openDatabase(databasePath) {
 
     migrateInstanceRegistry(database);
     migratePortDoctrineV22(database);
+    migrateMcpActivations(database);
 
 
     return database;
@@ -127,5 +177,7 @@ function openDatabase(databasePath) {
 
 
 module.exports = {
-    openDatabase
+    openDatabase,
+    markStaleActivations,
+    UBI_HEARTBEAT_STALE_SECONDS
 };

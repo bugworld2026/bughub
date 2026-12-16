@@ -10,6 +10,8 @@
 #   <top-pair-dir>  folder holding the top sibling pair (.bughub + dbug),
 #                   e.g. /home/hatch/bugworld_project_0. Nested pairs are
 #                   found by walking bugworld_project_* children.
+#   --mark-stale    only mark stale UBI heartbeats presumed_stopped
+#                   in each pair's bugbase.db, then exit (see below).
 #   --ensure        idempotent recovery mode: re-link units into
 #                   /etc/systemd/system if missing (e.g. after VM
 #                   replacement, where /etc does not persist), reload,
@@ -44,6 +46,48 @@ while :; do
 done
 
 unit_for() { echo "bughub-pair$1-$2.service"; }
+
+mark_stale() {
+  # Unelevated UBI heartbeat sweep (spec section 11): mcp/server.py
+  # heartbeats into its pair's mcp_activations every 2 seconds. An
+  # open activation whose heartbeat is older than 7 seconds (three
+  # missed beats) is presumed stopped -- last-seen preserved,
+  # certainty never claimed. Marking only; the next activation for
+  # the same PTS reconciles the row as ended_without_graceful_stop.
+  # The Orchestrator draft sweeps every 2 seconds when deployed;
+  # this mode covers the live install and the --ensure recovery run.
+  local pair
+  for pair in "${PAIRS[@]}"; do
+    "$PY_BIN" - "$pair/.bughub/db/bugbase.db" <<'EOF_MARKSTALE'
+import sqlite3, sys
+path = sys.argv[1]
+try:
+    conn = sqlite3.connect(path, timeout=5)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(mcp_activations)")]
+    for name in ("last_heartbeat_at", "stopped_at", "stop_kind", "state"):
+        if name not in cols:
+            conn.execute(
+                "ALTER TABLE mcp_activations ADD COLUMN %s TEXT" % name)
+    cur = conn.execute(
+        "UPDATE mcp_activations"
+        " SET state = 'presumed_stopped', health_state = 'unknown'"
+        " WHERE stopped_at IS NULL AND state = 'running'"
+        "   AND last_heartbeat_at IS NOT NULL"
+        "   AND last_heartbeat_at <"
+        "       strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 seconds')")
+    conn.commit()
+    print("mark-stale %s: %d presumed stopped" % (path, cur.rowcount))
+    conn.close()
+except Exception as exc:
+    print("mark-stale %s failed: %r" % (path, exc), file=sys.stderr)
+EOF_MARKSTALE
+  done
+}
+
+if [ "${2:-}" = "--mark-stale" ]; then
+  mark_stale
+  exit 0
+fi
 
 write_units() {
   local i=0 pair prev_orch=""
@@ -141,6 +185,7 @@ link_and_start() {
 }
 
 write_units
+mark_stale
 stop_unmanaged
 link_and_start
 echo "supervised: ${#PAIRS[@]} pair(s) under systemd, units in $UNIT_DIR"

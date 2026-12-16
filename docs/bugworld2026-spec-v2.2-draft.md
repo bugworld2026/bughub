@@ -7,12 +7,19 @@ Dbug Pro's design decisions of 2026-12-16, recording the whole design
 discussion for the v2.2 documentation. Unresolved points are flagged
 OPEN and are not invented here.
 
-Companion local drafts (nothing pushed by this strand):
+Redraft sequence 2026-12-16 evening (Dbug): scenario two minimum
+**two embedded instances (2–10)**, outer renameable, inner exactly
+`bugworld_project_1`; **whole-machine scan before install and before
+delete** for the top of the hierarchy / port-leasing authority
+(§2.1, §4, §7.1). Merge to main only after validation after
+2026-12-20; work stays on branch `initialize-ipo-regime-v2-2-draft`.
+
+Companion local drafts:
 `scripts/initialize_ipo_regime.v2.2-draft2.sh`,
 `scripts/delete_ipo_regime.v2.2-draft2.sh`,
 `scripts/initialize_ipo_regime.v2.2-draft2.ps1`,
 `scripts/delete_ipo_regime.v2.2-draft2.ps1` (PowerShell pair:
-syntax-parse check only, **UNTESTED on Windows** until 2026-12-20,
+**UNTESTED on Windows**, no pwsh parse check, until 2026-12-20,
 BUGBASE-PC1/PC2), portAllocator v2.2 drafts.
 
 ## 1. Stages and the two transitions
@@ -94,6 +101,44 @@ On Muse's VM `/home/hatch` is **not** the root: a directory beside
 - Scenario two: whether `bugworld_project_0` (or the renamed first
   folder) already exists at the chosen location: if so, stop and
   change nothing (no merging into an existing project).
+- **Whole-machine scan (Dbug, 2026-12-16) — before install AND
+  before delete.** The scripts scan the entire machine for the top
+  of the hierarchy / port-leasing authority, to establish who leases
+  ports and to detect multiple installs:
+  1. a **verified root pair** (`.bughub` + `dbug` at the filesystem
+     root; `C:\.bughub` + `C:\dbug` on Windows) outranks everything;
+  2. otherwise a **verified scenario-two outer** anywhere: any outer
+     name (renameable skin), proved by **contents, not name** —
+     `.bughub` + `dbug` pair markers (`.bughub/config/bughub.json`,
+     `config.json`, `db/bugbase.db` or `src/main.js`, and
+     `dbug/workspace` or a node-type directory) **and** a child named
+     exactly **`bugworld_project_1`** holding its own verified pair.
+  A pair without the `bugworld_project_1` marker is a legacy
+  single-pair install (pre-minimum-two), never a scenario-two top.
+  Multiple unrelated outers with no root pair = ambiguous authority:
+  install fails closed; delete reports it. An existing top elsewhere
+  makes a new scenario-two project its subsidiary; installing a root
+  pair over an existing outer makes the root the new top (outer
+  manifest stale — no demotion/succession protocol yet, OPEN).
+  Delete reports the scanned top and the delete extent (target is
+  the top / under it / separate) before the typed phrase.
+  **Bounded scan, documented exclusions:** 30 seconds / 200,000
+  entries / depth 12 by default (overridable for tests:
+  `BUGWORLD_SCAN_ROOTS`, `BUGWORLD_SCAN_MAX_SECONDS/ENTRIES/DEPTH`;
+  `--scan-root` / `-ScanRoot` test hook, `--machine-scan` /
+  `-MachineScan` report-only). Excluded: system directories
+  (`/proc`, `/sys`, `/dev`, `/run`, `/usr`, `/bin`, `/sbin`, `/lib`,
+  `/lib64`, `/etc`, `/snap`, `/boot`; on Windows `Windows`,
+  `Program Files`, `Program Files (x86)`, `ProgramData`,
+  `$Recycle.Bin`, `System Volume Information`, `Recovery`), any
+  `node_modules`/`.git`/`target`/`.cache`/`__pycache__`/`.secrets`,
+  symlinks/junctions not followed, verified pair interiors not
+  scanned (secret vault contents never read), permission errors
+  counted and tolerated. Truncation at a bound is reported plainly:
+  "none found" then means none within the bound, not proof of
+  absence. Child tenancy/delete runs skip the scan (parent scanned).
+  The Orchestrator mirrors the scan as `scanMachineHierarchy`
+  (portAllocator draft) but does not rescan on startup.
 
 ## 3. Scenario one: root canonical ports
 
@@ -114,10 +159,15 @@ also install `bugworld_project_0` at the root if they wish.
 - Nested chain: `bugworld_project_0` holds its sibling pair and
   `bugworld_project_1`; that holds its pair and `bugworld_project_2`;
   and so on to `bugworld_project_9`.
-- The user determines **how many instances, 1–10**: one = just
-  `bugworld_project_0` (or renamed), no further; two =
-  `bugworld_project_1` nested inside; ten = `bugworld_project_0`
-  (unless renamed) through `bugworld_project_9`.
+- The user determines **how many instances, 2–10 — minimum TWO
+  embedded instances** (Dbug, 2026-12-16 evening, superseding the
+  earlier 1–10): two = outer folder (renameable skin) plus exactly
+  `bugworld_project_1` nested inside, the findable marker the
+  whole-machine scan verifies by contents (§2.1); ten =
+  `bugworld_project_0` (unless renamed) through
+  `bugworld_project_9`. **One instance is refused** in shell, PS1
+  (untested) and wrapper alike; the default count is 2. The inner
+  `bugworld_project_1` name is never renamed.
 - A sibling pair is two directories side by side in one location —
   `.bughub` (Orchestrator service) and `dbug` (unelevated UBI). Only
   one sibling pair per location without conflict. Each pair is a
@@ -202,7 +252,10 @@ Orchestrators (Dbug, 2026-12-16):
   never by its name alone: look **up** for a root `.bughub` or an
   ancestor pair above it (if found, it is a subsidiary of that more
   senior Orchestrator); look **down** for `bugworld_project_1`
-  nested inside it (its subsidiaries).
+  nested inside it (its subsidiaries). The whole-machine scan
+  (§2.1) extends look-up to the whole machine before install/delete,
+  so an existing top that is not an ancestor is still found and
+  remains the port-leasing authority.
 
 **DESIGN DECISION — NOT CONFIRMED.** Declaring seniority at install
 time — recording role (dominant/subsidiary), seniority rank, who a
@@ -297,13 +350,14 @@ Scenario two, in order (**7**):
 3. Environment variable (ENV) [Enter = 0]
 4. Location [Enter = `$HOME`]
 5. Name of the project [Enter = `bugworld_project_0`]
-6. How many instances, 1–10 [Enter = 1]
+6. How many instances, 2–10, minimum two embedded [Enter = 2]
 7. Confirmation phrase `INITIALIZE IPO REGIME` (no default)
 
 Scenario one, in order (**4**): fork [Enter], username, ENV,
 confirmation phrase. (Location/name/count do not arise.)
 
-Delete asks exactly **1** typed phrase per run
+Delete runs the whole-machine scan first (§2.1) and reports the
+top / delete extent, then asks exactly **1** typed phrase per run
 (`DELETE BUGWORLD PROJECT` for a whole project tree,
 `DELETE IPO REGIME` for one pair/root pair), plus a conditional root
 acknowledgement only when a pointer exists. Root deletion is possible
@@ -460,6 +514,66 @@ Requirements:
    must be visible (supervisor state, logs, health absent for a
    bounded time triggering recovery), not silent indefinitely.
 
+### 11.1 Unelevated UBI activation and heartbeat recording
+
+Added 2026-12-16 (Dbug: the unelevated UBI node's `mcp/server.py`
+materialisation and activation must be recorded in `bugbase.db`, and
+a stop must be detectable by heartbeat). The state machine:
+
+- **Materialised** — `mcp/server.py` written at the node's PTS;
+  recorded by the installer in `node_pts` (already the case).
+- **Activated** — server started and bound to its port; recorded by
+  **the server itself** in `mcp_activations`, because only the server
+  knows it bound, its process id, and whether it later stopped
+  gracefully. The row carries port, process id, `started_at`,
+  readiness/health, and `health_endpoint` recorded truthfully as
+  `tcp://127.0.0.1:<port>` — the raw-TCP server has no HTTP health
+  endpoint and none is invented (this resolves the installers'
+  OPEN-28).
+- **Running** — proved only by a fresh heartbeat: the server updates
+  `last_heartbeat_at` every 2 seconds (and the instance row's
+  `last_heartbeat_at`/`health`). Fresh heartbeat is the only positive
+  proof of running.
+- **Stopped, gracefully** — on SIGTERM/SIGINT the server records its
+  own stop (`state='stopped'`, `stop_kind='graceful'`, `stopped_at`)
+  before exiting. Certain knowledge.
+- **Presumed stopped** — kill, crash or VM restart records nothing,
+  because the server cannot. After three missed beats (heartbeat
+  older than 7 seconds) the open activation is marked
+  `state='presumed_stopped'`, `health_state='unknown'`, last-seen
+  preserved. Certainty is never claimed. Marking is done by a sweep:
+  the Orchestrator every 2 seconds where the v2.2 Orchestrator drafts
+  are deployed, and `supervise_ipo_regime.v2.2-draft.sh --mark-stale`
+  (also run by its `--ensure` recovery) otherwise. The state is in
+  any case derivable at read time from heartbeat age.
+- **Reconciled on restart** — when a new activation for the same PTS
+  opens, any still-open previous row is closed first as
+  `stop_kind='ended_without_graceful_stop'` with `stopped_at` set to
+  its last heartbeat. A reconnecting connector can therefore read a
+  truthful history: same tenancy, restarted at T, gap from last
+  heartbeat to the new activation — requirement 2's proof, in the
+  database rather than only in a health answer.
+
+- **Delete consistency** — before stopping a pair, the delete
+  scripts report its latest activation/heartbeat state from
+  `bugbase.db` (never the secret vault); after stopping, they record
+  the server's own graceful stop if it recorded one, otherwise mark
+  any still-open activation `presumed_stopped` (last heartbeat
+  preserved, certainty never claimed) in `bugbase.db` and in the
+  delete log, before the folders are removed.
+
+**Where activations live:** the pair's **local**
+`.bughub/db/bugbase.db`, not the dominant's. Activation is local
+process state tied to the local `node_pts` row; port leases are
+machine jurisdiction and remain dominant-only (§7). Whether the
+dominant should also mirror subsidiary activations for a single
+machine-wide view is OPEN (§12 item 10). Schema: `mcp_activations`
+gains `last_heartbeat_at`, `stopped_at`, `stop_kind`, `state`,
+migrated idempotently (installer schema, `database.v2.2-draft.js`,
+schema draft, and server.py itself all ensure them), backward
+compatible with existing rows. Recording is best-effort: a database
+failure is logged and never stops the server serving.
+
 Working proof (2026-12-16, Muse's VM): the live two-pair install
 runs under systemd (`bughub-pair1/2-orchestrator`, `bughub-pair1/2-ubi`,
 `Restart=on-failure`, `WantedBy=default.target`, canonical units in
@@ -470,10 +584,21 @@ the idempotent recovery step. Verified: killing all four processes
 listening on 5005/5105; simulating VM replacement (units unlinked,
 services down) and running `--ensure` restored all four. A saved
 15-minute recovery check runs `--ensure` so replacement is healed
-without human action. **Unverified:** true VM replacement end-to-end
-(cannot be forced from inside the VM), Windows supervision, and
-requirements 2–3 (health restart disclosure, idempotent retries),
-which are not yet implemented in the Orchestrator drafts.
+without human action. Activation/heartbeat (§11.1) verified live
+2026-12-16: both pairs opened `mcp_activations` rows on bind
+(5005/5105, `state='running'`) with heartbeats advancing every
+2 seconds; a supervised restart of pair 1 closed its row
+`stop_kind='graceful'` and opened a new one; `kill -9` on pair 2's
+UBI was auto-restarted by systemd and the new activation closed the
+previous row `ended_without_graceful_stop` at its last heartbeat.
+Throwaway test `scripts/test_ubi_heartbeat.v2.2-draft.py` proves the
+full machine including stale-heartbeat `presumed_stopped` marking.
+**Unverified:** true VM replacement end-to-end (cannot be forced
+from inside the VM), Windows supervision and Windows graceful-stop
+signal behaviour, requirement 3 (idempotent retries), and the
+Orchestrator-draft heartbeat sweep deployed live (the live
+Orchestrators still run the installer-embedded code; the
+`--mark-stale` sweep covers the live install).
 
 ## 12. Open questions (flagged, not settled)
 
@@ -509,18 +634,37 @@ which are not yet implemented in the Orchestrator drafts.
    wrong; ΔT/leap-second caveats.
 9. Structured username parts; connector surface and first-test pass
    criteria; authentication/revocation.
-10. Restart resilience (§11): Windows supervision mechanism; health
-    restart-disclosure fields; idempotent-retry protocol for
-    lease/release; whether supervision is installed by the installer
-    itself or as a separate step; true VM-replacement recovery test.
+10. Restart resilience (§11): Windows supervision mechanism and
+    Windows graceful-stop signal behaviour for server.py; health
+    restart-disclosure fields beyond the activation history;
+    idempotent-retry protocol for lease/release; whether supervision
+    is installed by the installer itself or as a separate step; true
+    VM-replacement recovery test; whether the dominant mirrors
+    subsidiary activations (§11.1); heartbeat/stale intervals
+    (draft: 2s/7s) before hard-lock.
+11. Whole-machine scan (§2.1): bound values (30s/200k/depth 12) and
+    exclusion list before hard-lock; multiple-outer ambiguity
+    resolution; demotion/succession when a root pair is installed
+    over, or the top is deleted leaving, other installs; legacy
+    single-pair migration to minimum-two; Windows scan behaviour
+    (drive roots, junctions) untested until 2026-12-20.
 
 ## 13. Implementation state at draft date (2026-12-16)
 
-Local drafts only; originals untouched; nothing pushed or committed.
-Tested on Muse's VM (throwaway, isolated): simulated root 2026/2005
-and Bugworld-2027 2027/2005, root already-exists, non-root 1, renamed
-2 (cell lease 5190–5199 verified in bugbase.db), DBPA bump
-5005→15005, non-root 10 (all health ok), project delete cycles.
+Branch `initialize-ipo-regime-v2-2-draft` only; **no merge to main
+until after validation after 2026-12-20** (Dbug). Tested on Muse's
+VM (throwaway, isolated): simulated root 2026/2005 and
+Bugworld-2027 2027/2005, root already-exists, renamed 2 (cell lease
+5190–5199 verified in bugbase.db), DBPA bump 5005→15005, non-root
+10 (all health ok), project delete cycles. Redraft 2026-12-16
+evening additionally: `scripts/test_machine_scan.v2.2-draft.py`
+(renamed outer found by contents + marker, root pair outranks,
+single-instance refused creating nothing, delete scan extent,
+graceful + presumed-stopped heartbeat records on delete),
+portAllocator tests including scan/minimum-two, heartbeat test
+`scripts/test_ubi_heartbeat.v2.2-draft.py`, and a full throwaway
+renamed-outer 2-instance install/delete cycle on offset ports.
+Live install untouched by these tests.
 Live VM test left in place per Dbug: scenario two at
 `/home/hatch/bugworld_project_0`, two instances (5005/5026,
 5105/5126), running. The earlier `/home/hatch/dbug` + `/home/hatch/.bughub`
@@ -532,6 +676,8 @@ PowerShell pair (`initialize_ipo_regime.v2.2-draft2.ps1`,
 services map (§7.2) mirrored into the drafts — seniority declared in
 generated config, flagged `claude_proposal_unconfirmed`; fork, root
 2005/2026, nested projects, questions, GUID secrecy and transition
-microseconds preserved. **Syntax-parse check only; UNTESTED on
-Windows until 2026-12-20 (BUGBASE-PC1/PC2).** Neither PS1 was
-executed in this strand.
+microseconds preserved. **UNTESTED on Windows until 2026-12-20
+(BUGBASE-PC1/PC2); no pwsh on the build VM, so not even a parse
+check this round** (embedded scan/heartbeat Python syntax-checked
+only). Neither PS1 was executed in this strand. Exact Sunday steps:
+`BUILD-WINDOWS.md`.

@@ -18,7 +18,12 @@
 // unelevated UBI straight to canonical 2005, Orchestrator on the
 // Bugworld year port (2026 in Bugworld 2026). Scenario two installs
 // bugworld_project_0 (renameable) at a chosen location, nested
-// bugworld_project_1..9, 1-10 instances, 5000-series ports. The
+// bugworld_project_1..9, 2-10 instances (minimum TWO embedded:
+// outer renameable, inner exactly bugworld_project_1, the marker),
+// 5000-series ports. Before install/delete the scripts run a bounded
+// whole-machine scan for the top / port-leasing authority (root pair
+// outranks; else verified scenario-two outer by contents); the UI
+// exposes that scan read-only (machine_scan command). The
 // Orchestrator ending is the Bugworld year, tied to Lunar New Year
 // new-moon transitions cached to microseconds until 2031 in the
 // script and the v2.2 specification; the table below mirrors it.
@@ -54,16 +59,18 @@ use tauri::{AppHandle, Emitter, Manager};
 
 // Known-good hashes of the bundled scripts.
 // Linux/macOS: v2.2 draft2 scripts (fork + hierarchy + canonical
-// services map, GUID_BA node-type correction), copied byte-identical from
+// services map, GUID_BA node-type correction, unelevated UBI
+// activation/heartbeat recording), copied byte-identical from
 // scripts/initialize_ipo_regime.v2.2-draft2.sh and
 // scripts/delete_ipo_regime.v2.2-draft2.sh on 2026-12-16
-// (wrapper rebuild; cmp-verified against the source scripts).
+// (redraft rebuild 2026-12-16: minimum-two + machine scan;
+// cmp-verified against the source scripts).
 #[cfg(not(windows))]
-pub const INSTALLER_MD5: &str = "44aff8a3ecb562905a6615373e795cc4";
+pub const INSTALLER_MD5: &str = "4ee888f2dcd4cc89b57c9c00956d8da9";
 #[cfg(not(windows))]
 pub const INSTALLER_NAME: &str = "initialize_ipo_regime.v2.2-draft2.sh";
 #[cfg(not(windows))]
-pub const DELETE_MD5: &str = "9c609274f1d56e1025f2e8ab0226fb0f";
+pub const DELETE_MD5: &str = "2772ce7620496c43d5f6340067901e3e";
 #[cfg(not(windows))]
 pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.sh";
 // Windows: v2.2 draft2 .ps1 pair (fork + hierarchy), copied
@@ -71,11 +78,11 @@ pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.sh";
 // UNTESTED: no pwsh on the build VM, parse check pending; Windows
 // executable build and testing wait for BUGBASE-PC1/PC2, 2026-12-20.
 #[cfg(windows)]
-pub const INSTALLER_MD5: &str = "c3fb11a569b09d4f5ca11a5a1fca7397";
+pub const INSTALLER_MD5: &str = "601c8b58075e7e57e463ce72b1d6c767";
 #[cfg(windows)]
 pub const INSTALLER_NAME: &str = "initialize_ipo_regime.v2.2-draft2.ps1";
 #[cfg(windows)]
-pub const DELETE_MD5: &str = "b618ff89b15cc7b333dc4f5d0ea079f4";
+pub const DELETE_MD5: &str = "0d09e883b4e61881e9ce679ff9537b3d";
 #[cfg(windows)]
 pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.ps1";
 
@@ -88,9 +95,9 @@ pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.ps1";
 // Flagged for Dbug: bundle config draft only if the overlay grows
 // to copy it.
 pub const OVERLAY_MD5: &[(&str, &str)] = &[
-    ("portAllocator.v2.2-draft.js", "514fbb70a4466161c36d23ba99bdbccd"),
-    ("database.v2.2-draft.js", "d9544d935a689a11db28bc5afc059183"),
-    ("serviceFactory.v2.2-draft.js", "2f59516edba3451a58e472e06a70f62f"),
+    ("portAllocator.v2.2-draft.js", "b591af5e36be4343eaa3189c2270c8aa"),
+    ("database.v2.2-draft.js", "6305bfc0316a4bace74c9d2f5ecd553c"),
+    ("serviceFactory.v2.2-draft.js", "bfec0d148359a5916fef9c70a854e5e2"),
     ("leaseRoutes.v2.2-draft.js", "f8cbf637dc107e5ba8132b3a446aea69"),
 ];
 
@@ -367,7 +374,7 @@ fn run_script(
             if !options.project_name.trim().is_empty() {
                 cmd.args(["-ProjectName", options.project_name.trim()]);
             }
-            let n = if options.instances == 0 { 1 } else { options.instances.min(10) };
+            let n = options.instances.clamp(2, 10); // scenario two minimum two
             cmd.args(["-Instances", &n.to_string()]);
         }
         if !is_delete {
@@ -420,7 +427,7 @@ fn run_script(
             if !options.project_name.trim().is_empty() {
                 cmd.args(["--project-name", options.project_name.trim()]);
             }
-            let n = if options.instances == 0 { 1 } else { options.instances.min(10) };
+            let n = options.instances.clamp(2, 10); // scenario two minimum two
             cmd.args(["--instances", &n.to_string()]);
         }
         if !is_delete {
@@ -543,7 +550,7 @@ fn check_health(instances: u32) -> HealthResult {
         ok: TcpStream::connect(("127.0.0.1", 2005)).is_ok(),
         body: String::new(),
     });
-    let n = if instances == 0 { 2 } else { instances.min(10) };
+    let n = instances.clamp(2, 10);
     for pair in 1..=n {
         let base = 5000 + (pair as u16 - 1) * 100;
         let orch = base + ending;
@@ -718,13 +725,68 @@ fn hierarchy_check(app: AppHandle, options: InstallOptions) -> Result<HierarchyR
     }
 }
 
+#[derive(Serialize, Clone)]
+struct ScanResult {
+    exit_code: Option<i32>,
+    report: String,
+}
+
+/// Whole-machine scan, read-only: runs the bundled installer's
+/// --machine-scan (Linux/macOS) / -MachineScan (Windows .ps1,
+/// UNTESTED until BUGBASE-PC1/PC2 on 2026-12-20) after the same
+/// hash check as install/delete. Bounded scan; root pair outranks,
+/// else verified scenario-two outer (contents +
+/// bugworld_project_1 marker). Changes nothing.
+#[tauri::command]
+fn machine_scan(app: AppHandle) -> Result<ScanResult, String> {
+    let dir = scripts_dir(&app)?;
+    let path = dir.join(INSTALLER_NAME);
+    let actual = md5_of(&path)?;
+    if !actual.eq_ignore_ascii_case(INSTALLER_MD5) {
+        return Err(format!(
+            "Hash mismatch for {}: expected {}, got {}. Stopping — do not run it.",
+            INSTALLER_NAME, INSTALLER_MD5, actual
+        ));
+    }
+    let mut cmd;
+    #[cfg(windows)]
+    {
+        cmd = Command::new("pwsh");
+        cmd.arg("-NoProfile")
+            .arg("-ExecutionPolicy")
+            .arg("Bypass")
+            .arg("-File")
+            .arg(&path)
+            .arg("-MachineScan");
+    }
+    #[cfg(not(windows))]
+    {
+        cmd = Command::new("bash");
+        cmd.arg(&path).arg("--machine-scan");
+    }
+    let out = cmd
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("Could not run the machine scan ({}).", e))?;
+    let mut report = String::from_utf8_lossy(&out.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+    if !stderr.trim().is_empty() {
+        report.push_str(&stderr);
+    }
+    Ok(ScanResult {
+        exit_code: out.status.code(),
+        report,
+    })
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             verify_hashes,
             run_script,
             check_health,
-            hierarchy_check
+            hierarchy_check,
+            machine_scan
         ])
         .run(tauri::generate_context!())
         .expect("error while running the DBUG IPO Installer");

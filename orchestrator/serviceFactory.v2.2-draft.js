@@ -23,7 +23,7 @@
 
 const http = require('node:http');
 const { resolveConfig } = require('./config');
-const { openDatabase } = require('./database');
+const { openDatabase, markStaleActivations } = require('./database');
 const { createLogger } = require('./logger');
 const { createPortAllocator } = require('./portAllocator');
 const { registerHealthRoutes } = require('./routes/healthRoutes');
@@ -112,6 +112,29 @@ function createService() {
 
 
     const database = openDatabase(config.databasePath);
+
+    // Unelevated UBI heartbeat sweep (spec section 11): the node's
+    // mcp/server.py heartbeats into mcp_activations every 2 seconds;
+    // an open activation with a heartbeat older than 7 seconds is
+    // presumed stopped (never certainly). Marking only; the next
+    // activation reconciles the row. Best-effort: a sweep failure
+    // must never take the Orchestrator down.
+    const heartbeatSweep = setInterval(() => {
+        try {
+            const marked = markStaleActivations(database);
+            if (marked > 0) {
+                logger.warn('UBI activation heartbeat stale; presumed stopped', {
+                    marked
+                });
+            }
+        } catch (error) {
+            logger.error('UBI heartbeat sweep failed', {
+                error: error.message
+            });
+        }
+    }, 2000);
+    heartbeatSweep.unref();
+
     const router = createRouter();
     const portAllocator = createPortAllocator(database, config, logger);
 

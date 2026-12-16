@@ -44,11 +44,13 @@
     <label>ENV (environment) <input id="env-value" type="text" value="0" autocomplete="off"></label>
     <label>Location <input id="location" type="text" placeholder="home folder if left blank" autocomplete="off"></label>
     <label>Project folder name <input id="project-name" type="text" value="bugworld_project_0" autocomplete="off"></label>
-    <label>How many Bugworld instances (1–10)
-      <input id="instances" type="number" min="1" max="10" value="2"></label>
-    <p class="hint">Root runs ignore the project name and instance count. Inside
-    <code>bugworld_project_0</code> sit three directories — <code>.bughub</code>, <code>dbug</code>
-    and <code>bugworld_project_1</code> — unless you install just one instance.</p>
+    <label>How many Bugworld instances (2–10, minimum two embedded)
+      <input id="instances" type="number" min="2" max="10" value="2"></label>
+    <p class="hint">Root runs ignore the project name and instance count. Scenario two
+    forces a minimum of <strong>two embedded instances</strong>: inside the outer folder
+    (<code>bugworld_project_0</code>, renameable — a skin) sit three directories —
+    <code>.bughub</code>, <code>dbug</code> and exactly <code>bugworld_project_1</code>,
+    the marker the whole-machine scan verifies by contents. One instance is refused.</p>
   </section>
 
   <section id="delete">
@@ -82,6 +84,18 @@
     hierarchy-check switch yet.)</p>
     <button id="btn-hierarchy">Check hierarchy</button>
     <div id="hierarchy-results" class="mono"></div>
+  </section>
+
+  <section id="machine-scan">
+    <h2>5b. Whole-machine scan (read-only)</h2>
+    <p>Before install and before delete, the scripts scan the whole machine (bounded;
+    system folders excluded, permission errors tolerated) for the top of the hierarchy /
+    port-leasing authority: a verified root pair (<code>.bughub</code> + <code>dbug</code>
+    at the root) outranks everything; otherwise the verified scenario-two outer folder
+    (any name, contents verified, <code>bugworld_project_1</code> marker inside).
+    Run that scan on its own here — it changes nothing.</p>
+    <button id="btn-machine-scan">Run machine scan</button>
+    <div id="machine-scan-results" class="mono"></div>
   </section>
 
   <section id="health">

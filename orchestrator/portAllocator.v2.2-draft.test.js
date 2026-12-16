@@ -837,3 +837,74 @@ test('config: hierarchy determined, declared seniority verified', () => {
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
+
+/* Redraft 2026-12-16: minimum two embedded instances + whole-machine
+ * scan (root pair outranks; verified renamed outer by contents +
+ * exactly bugworld_project_1 marker; bounded, exclusions). */
+function scanFixturePair(folder) {
+    fs.mkdirSync(path.join(folder, '.bughub', 'config'), { recursive: true });
+    fs.mkdirSync(path.join(folder, '.bughub', 'db'), { recursive: true });
+    fs.mkdirSync(path.join(folder, 'dbug', 'workspace'), { recursive: true });
+    fs.writeFileSync(path.join(folder, '.bughub', 'config', 'bughub.json'), '{}');
+    fs.writeFileSync(path.join(folder, '.bughub', 'db', 'bugbase.db'), '');
+}
+
+test('scenario two instance count is 2-10, single refused', () => {
+    const { isValidScenarioTwoInstanceCount } = allocatorModule;
+    assert.equal(isValidScenarioTwoInstanceCount(1), false);
+    assert.equal(isValidScenarioTwoInstanceCount(2), true);
+    assert.equal(isValidScenarioTwoInstanceCount(10), true);
+    assert.equal(isValidScenarioTwoInstanceCount(11), false);
+});
+
+test('machine scan finds renamed outer by contents + bugworld_project_1 marker', () => {
+    const machine = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-scan-'));
+    try {
+        const outer = path.join(machine, 'home', 'someone', 'My Renamed Skin');
+        scanFixturePair(outer);
+        scanFixturePair(path.join(outer, 'bugworld_project_1'));
+        // A same-named fake without contents must not verify.
+        fs.mkdirSync(path.join(machine, 'bugworld_project_0', '.bughub'),
+            { recursive: true });
+        const scan = allocatorModule.scanMachineHierarchy({ roots: [machine] });
+        assert.equal(scan.top_kind, 'scenario_two_outer');
+        assert.equal(scan.top_path, outer);
+        assert.equal(scan.stats.truncated, false);
+    } finally {
+        fs.rmSync(machine, { recursive: true, force: true });
+    }
+});
+
+test('machine scan: root pair outranks scenario-two outer', () => {
+    const machine = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-scan-'));
+    try {
+        scanFixturePair(machine); // pair at scan root = root pair
+        const outer = path.join(machine, 'home', 'renamed-outer');
+        scanFixturePair(outer);
+        scanFixturePair(path.join(outer, 'bugworld_project_1'));
+        const scan = allocatorModule.scanMachineHierarchy({ roots: [machine] });
+        assert.equal(scan.top_kind, 'root_pair');
+        assert.equal(scan.top_path, machine);
+        assert.ok(scan.candidates.some(
+            c => c.kind === 'scenario_two_outer' && c.path === outer));
+    } finally {
+        fs.rmSync(machine, { recursive: true, force: true });
+    }
+});
+
+test('machine scan: legacy single pair is not a scenario-two top; bounds truncate honestly', () => {
+    const machine = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-scan-'));
+    try {
+        const lone = path.join(machine, 'home', 'lone');
+        scanFixturePair(lone); // no bugworld_project_1 marker
+        const scan = allocatorModule.scanMachineHierarchy({ roots: [machine] });
+        assert.equal(scan.top_kind, 'none');
+        assert.ok(scan.candidates.some(
+            c => c.kind === 'legacy_single_pair' && c.path === lone));
+        const bounded = allocatorModule.scanMachineHierarchy(
+            { roots: [machine], maxEntries: 1 });
+        assert.equal(bounded.stats.truncated, true);
+    } finally {
+        fs.rmSync(machine, { recursive: true, force: true });
+    }
+});

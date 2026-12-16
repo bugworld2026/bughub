@@ -6,6 +6,13 @@
 # STATUS: DRAFT ONLY - NOT LOCKED, LOCAL ONLY, UNTESTED ON WINDOWS.
 # Windows testing waits until Sunday 2026-12-20 (BUGBASE-PC1/PC2).
 # Does NOT replace delete_ipo_regime.ps1.
+# REDRAFT (Dbug, 2026-12-16, WINDOWS UNTESTED): whole-machine scan
+# BEFORE delete for top / port-leasing authority (root pair outranks;
+# else verified scenario-two outer, contents + exactly
+# bugworld_project_1 marker; minimum two embedded instances; bounded,
+# documented exclusions). Heartbeat consistency: report unelevated
+# UBI activation/heartbeat before stopping, then record graceful
+# stop or mark presumed_stopped in bugbase.db + log before removal.
 #   -Project <folder>  delete a whole nested bugworld_project_0 tree
 #                      (all pairs, deepest first; one typed phrase
 #                      DELETE BUGWORLD PROJECT). Renamed first folder OK.
@@ -105,6 +112,8 @@ param(
     [switch]$SecondPairOnly,
     [switch]$QuietPair,
     [switch]$AllowOutsideHome,
+    [switch]$MachineScan,
+    [string[]]$ScanRoot = @(),
     [switch]$Help
 )
 $Script:BoundParameters = $PSBoundParameters
@@ -240,7 +249,219 @@ if ($Help) {
     Write-Host 'whole nested project tree (one phrase: DELETE BUGWORLD PROJECT).'
     Write-Host '-Root deletes the root pair. Named roots delete one pair.'
     Write-Host 'Ports are read from the pair''s own config. One typed phrase per run.'
+    Write-Host 'Bounded whole-machine scan runs before delete (-MachineScan reports only).'
     return
+}
+
+# ============================================================================
+# WHOLE-MACHINE SCAN (Dbug, 2026-12-16; redraft stage 4, WINDOWS
+# UNTESTED - no pwsh on the build VM; test on BUGBASE-PC1/PC2 from
+# Sunday 2026-12-20). Mirror of machine_scan in the .sh drafts:
+# before install AND before delete, scan the machine for the top of
+# the hierarchy / port-leasing authority. Verified root pair (at a
+# scan root, i.e. a drive root by default) outranks; otherwise the
+# verified scenario-two outer (ANY name - outer renameable, inner
+# exactly bugworld_project_1, the marker; scenario two minimum TWO
+# embedded instances 2-10). Verification by CONTENTS, never outer
+# name; secret vault never read, .secrets never descended into.
+# Bounded (30s / 200000 entries / depth 12; env BUGWORLD_SCAN_ROOTS
+# ';'-separated, BUGWORLD_SCAN_MAX_SECONDS/ENTRIES/DEPTH), documented
+# exclusions: Windows, Program Files, Program Files (x86),
+# ProgramData, $Recycle.Bin, System Volume Information, Recovery,
+# node_modules/.git/target/.cache/__pycache__/.secrets; symlinks /
+# junctions not followed; permission errors counted and tolerated;
+# truncation reported, never treated as proof of absence.
+# ============================================================================
+$Script:ScanTopKind = ''
+$Script:ScanTopPath = ''
+function Get-PythonCommand {
+    foreach ($candidate in @('python', 'python3', 'py')) {
+        if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
+    }
+    return $null
+}
+function Invoke-MachineScan {
+    if ($env:BUGWORLD_SCAN_DONE -eq '1') {
+        Write-Info 'Machine scan: skipped in child run (parent scanned first).'
+        return
+    }
+    Write-Section 'WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY'
+    $pythonCmd = Get-PythonCommand
+    if (-not $pythonCmd) {
+        Write-Warn 'Machine scan skipped: no Python found to run it (flagged).'
+        $Script:ScanTopKind = 'unscanned'
+        return
+    }
+    $scanCode = @'
+import os, string, sys, time
+raw = os.environ.get("BUGWORLD_SCAN_ROOTS", "")
+roots = [r for r in raw.split(";") if r]
+if not roots:
+    roots = [d + ":\\" for d in string.ascii_uppercase
+             if os.path.isdir(d + ":\\")] or [os.path.abspath(os.sep)]
+max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
+max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
+max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+excluded_names = {"node_modules", ".git", "target", ".cache",
+                  "__pycache__", ".secrets", "windows",
+                  "program files", "program files (x86)",
+                  "programdata", "$recycle.bin",
+                  "system volume information", "recovery"}
+node_types = ("agent", "alias", "id", "openid", "superid")
+start = time.monotonic()
+visited = perm_errors = excluded = 0
+truncated = False
+candidates = []
+def is_dir(p):
+    try:
+        return os.path.isdir(p) and not os.path.islink(p)
+    except OSError:
+        return False
+def verified_pair(folder):
+    hub = os.path.join(folder, ".bughub")
+    ten = os.path.join(folder, "dbug")
+    if not (is_dir(hub) and is_dir(ten)):
+        return False
+    hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
+                 ("config/bughub.json", "config.json", "db/bugbase.db",
+                  "src/main.js"))
+    ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
+        is_dir(os.path.join(ten, t)) for t in node_types)
+    return hub_ok and ten_ok
+for root in roots:
+    root = os.path.abspath(root)
+    print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
+          % (root, max_seconds, max_entries, max_depth))
+    stack = [(root, 0, False)]
+    while stack:
+        if visited >= max_entries or time.monotonic() - start > max_seconds:
+            truncated = True
+            break
+        folder, depth, suppressed = stack.pop()
+        visited += 1
+        if verified_pair(folder):
+            inner = os.path.join(folder, "bugworld_project_1")
+            if folder == root:
+                kind = "root_pair"
+            elif is_dir(inner) and verified_pair(inner):
+                kind = "scenario_two_outer"
+            else:
+                kind = "legacy_single_pair"
+            if not suppressed:
+                candidates.append((kind, folder))
+            if kind != "root_pair":
+                suppressed = True
+        if depth >= max_depth:
+            continue
+        try:
+            with os.scandir(folder) as it:
+                entries = list(it)
+        except OSError:
+            perm_errors += 1
+            continue
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                perm_errors += 1
+                continue
+            if entry.name.lower() in excluded_names or entry.name in (".bughub", "dbug"):
+                excluded += 1
+                continue
+            stack.append((os.path.join(folder, entry.name), depth + 1, suppressed))
+seen, uniq = set(), []
+for kind, path in candidates:
+    if path not in seen:
+        seen.add(path); uniq.append((kind, path))
+candidates = uniq
+for kind, path in candidates:
+    print("SCAN_CANDIDATE=%s %s" % (kind, path))
+roots_found = [p for k, p in candidates if k == "root_pair"]
+outers = [p for k, p in candidates if k == "scenario_two_outer"]
+if roots_found:
+    top_kind, top_path = "root_pair", roots_found[0]
+elif len(outers) == 1:
+    top_kind, top_path = "scenario_two_outer", outers[0]
+elif len(outers) > 1:
+    top_kind, top_path = "ambiguous_multiple", ""
+else:
+    top_kind, top_path = "none", ""
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d truncated=%s elapsed_seconds=%.2f"
+      % (visited, perm_errors, excluded,
+         "true" if truncated else "false", time.monotonic() - start))
+if truncated:
+    print("  WARNING: scan hit its bound and was truncated; a top outside the bound may exist undiscovered.")
+print("SCAN_TOP_KIND=%s" % top_kind)
+print("SCAN_TOP_PATH=%s" % top_path)
+'@
+    $scanOut = $scanCode | & $pythonCmd -
+    foreach ($line in $scanOut) {
+        Write-Host $line
+        if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
+        if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
+    }
+    Write-Info "Scan verdict: $($Script:ScanTopKind) $($Script:ScanTopPath)"
+}
+
+function Write-ScanExtentNote {
+    param([string]$Target)
+    if ($env:BUGWORLD_SCAN_DONE -eq '1') {
+        Write-Host "Delete extent: child run under the parent delete, which scanned first; only $Target will be touched by this run."
+    } elseif ([string]::IsNullOrWhiteSpace($Script:ScanTopPath)) {
+        Write-Host "Delete extent: no scanned top to compare with; only $Target will be touched."
+    } elseif ($Target.TrimEnd('\') -ieq $Script:ScanTopPath.TrimEnd('\')) {
+        Write-Host "Delete extent: $Target IS the scanned top / port-leasing authority. Deleting it removes that authority (no succession protocol yet - flagged)." -ForegroundColor Yellow
+    } else {
+        Write-Host "Delete extent: $Target is separate from / under the scanned top $($Script:ScanTopPath), which will NOT be touched (leases/manifest may be stale - flagged)."
+    }
+}
+# Heartbeat consistency (spec 11.1), mirror of the .sh delete draft.
+# Reads/updates only mcp_activations in .bughub\db\bugbase.db; never
+# secret vault contents. WINDOWS UNTESTED.
+function Write-HeartbeatDeleteRecord {
+    param([string]$PairParent, [string]$Phase)
+    $pythonCmd = Get-PythonCommand
+    if (-not $pythonCmd) {
+        Write-Warn "Heartbeat ($Phase): no Python found, cannot record activation state (flagged)."
+        return
+    }
+    $dbPath = Join-Path $PairParent '.bughub\db\bugbase.db'
+    $hbCode = @'
+import sqlite3, sys
+path, phase = sys.argv[1], sys.argv[2]
+try:
+    conn = sqlite3.connect(path, timeout=5)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(mcp_activations)")]
+    if not cols:
+        print("Heartbeat (%s): no mcp_activations table (pre-heartbeat install)." % phase)
+        raise SystemExit
+    for name in ("last_heartbeat_at", "stopped_at", "stop_kind", "state"):
+        if name not in cols:
+            conn.execute("ALTER TABLE mcp_activations ADD COLUMN %s TEXT" % name)
+    rows = conn.execute("SELECT state, stop_kind, started_at, last_heartbeat_at, stopped_at FROM mcp_activations ORDER BY started_at").fetchall()
+    if not rows:
+        print("Heartbeat (%s): no UBI activation rows recorded." % phase)
+        raise SystemExit
+    state, stop_kind, started, hb, stopped = rows[-1]
+    if phase == "before":
+        print("Heartbeat (before delete): state=%s stop_kind=%s last_heartbeat_at=%s stopped_at=%s" % (state, stop_kind, hb, stopped))
+        raise SystemExit
+    if stop_kind == "graceful" and stopped:
+        print("Heartbeat (after stop): graceful stop recorded by the server itself at %s (last heartbeat %s)." % (stopped, hb))
+        raise SystemExit
+    cur = conn.execute("UPDATE mcp_activations SET state='presumed_stopped', health_state='unknown' WHERE stopped_at IS NULL AND state='running'")
+    conn.commit()
+    if cur.rowcount:
+        print("Heartbeat (after stop): no graceful stop recorded, so %d open activation(s) marked presumed_stopped (last heartbeat %s preserved)." % (cur.rowcount, hb))
+    else:
+        print("Heartbeat (after stop): latest activation already closed (state=%s stop_kind=%s)." % (state, stop_kind))
+except SystemExit:
+    pass
+except Exception as exc:
+    print("Heartbeat (%s) record failed: %r (delete continues; flagged)" % (phase, exc))
+'@
+    $hbCode | & $pythonCmd - $dbPath $Phase | ForEach-Object { Write-Host $_ }
 }
 
 function Invoke-SelfChild {
@@ -250,8 +471,11 @@ function Invoke-SelfChild {
     if ([string]::IsNullOrWhiteSpace($PSCommandPath)) {
         Write-Fatal 'This script must be run as a file (pwsh -File ...) so it can invoke itself per pair. Nothing will be deleted.'
     }
+    $env:BUGWORLD_SCAN_DONE = '1'
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @ChildArgs
-    return $LASTEXITCODE
+    $childExit = $LASTEXITCODE
+    $env:BUGWORLD_SCAN_DONE = ''
+    return $childExit
 }
 
 # Whole-project delete: discover nested pairs, confirm once, delete
@@ -291,6 +515,13 @@ if (-not [string]::IsNullOrWhiteSpace($Project)) {
     foreach ($p in $pairs) { Write-Host "  $p\dbug + $p\.bughub" }
     Write-Host "then the project folder $projectRoot itself. This cannot be undone."
     Write-Host "It will NOT touch any pair outside $projectRoot."
+    if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+    Invoke-MachineScan
+    Write-ScanExtentNote -Target $projectRoot
+    if ($MachineScan) {
+        Write-Ok 'Machine scan complete. Nothing has been deleted.'
+        return
+    }
     Write-HierarchyNote -PairParent $projectRoot -OwnBugHub (Join-Path $projectRoot '.bughub')
     Write-Host 'Order is deepest first: subsidiaries are removed before the dominant that leases/releases their ports.'
     if (-not $Confirmed) {
@@ -484,7 +715,14 @@ Write-Host ''
 Write-Host 'It will also stop the control service and your server if they are running.'
 Write-Host 'It will NOT delete your workspace, your notes, the installer, or the run logs.'
 if (-not $Confirmed) {
-    Write-HierarchyNote -PairParent (Split-Path -Parent $BugHubRoot) -OwnBugHub $BugHubRoot
+    if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+Invoke-MachineScan
+Write-ScanExtentNote -Target (Split-Path -Parent $BugHubRoot)
+if ($MachineScan) {
+    Write-Ok 'Machine scan complete. Nothing has been deleted.'
+    return
+}
+Write-HierarchyNote -PairParent (Split-Path -Parent $BugHubRoot) -OwnBugHub $BugHubRoot
 }
 if (($DbugRoot -ine $Script:DefaultDbugRoot) -or ($BugHubRoot -ine $Script:DefaultBugHubRoot)) {
     Write-Host ''
@@ -546,8 +784,11 @@ if ($env:ARCHIVE -eq '1') {
 # CHOSEN control folder, so it can only be that pair's service. Your
 # server is started with its full path, so its command line must name
 # the CHOSEN tenancy folder.
+Write-HeartbeatDeleteRecord -PairParent (Split-Path -Parent $BugHubRoot) -Phase 'before'
 Stop-ServiceByPidFile -Label 'the control service' -PidFile $OrchestratorPidFile -MustContain @('main.js', $BugHubRoot)
 Stop-ServiceByPidFile -Label 'your server' -PidFile $UbiPidFile -MustContain @($DbugRoot, 'server.py')
+Start-Sleep -Seconds 1
+Write-HeartbeatDeleteRecord -PairParent (Split-Path -Parent $BugHubRoot) -Phase 'after'
 
 
 # Ports are read from this pair's own config, so 5000-series and

@@ -15,7 +15,11 @@
 # Scenario two (-NonRoot, or answer NO): chosen location, first folder
 # default bugworld_project_0 (underscores exact, final character a
 # digit; renameable anyway the user wishes), nested
-# bugworld_project_1..9, 1-10 instances, three directories per level
+# bugworld_project_1..9, 2-10 instances (REDRAFT Dbug 2026-12-16:
+# minimum TWO embedded, outer renameable, inner exactly
+# bugworld_project_1 marker; whole-machine scan before install for
+# top / port-leasing authority - see Invoke-MachineScan), three
+# directories per level
 # (.bughub, dbug, next project except last), 5000-series ports
 # pair n UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+YY where YY
 # is the Bugworld year ending (2026: 5026/5126; 2027: 5027/5127).
@@ -213,7 +217,7 @@ param(
     [switch]$NonRoot,
     [string]$Location = '',
     [string]$ProjectName = 'bugworld_project_0',
-    [int]$Instances = 1,
+    [int]$Instances = 2,
     [string]$Environment = '',
     [string]$UserName = '',
     [string]$ProtocolVersion = '2026',
@@ -236,6 +240,8 @@ param(
     [switch]$QuietTenancy,
     [switch]$AllowOutsideHome,
     [switch]$Confirmed,
+    [switch]$MachineScan,
+    [string[]]$ScanRoot = @(),
     [switch]$Help
 )
 $Script:BoundParameters = $PSBoundParameters
@@ -377,7 +383,7 @@ if ($LASTEXITCODE -ne 0) {
 function Show-Usage {
     Write-Host 'Usage: initialize_ipo_regime.v2.2-draft2.ps1'
     Write-Host '       [-Root [-RootParent <folder>] |'
-    Write-Host '        -NonRoot [-Location <folder>] [-ProjectName <name>] [-Instances <1-10>]]'
+    Write-Host '        -NonRoot [-Location <folder>] [-ProjectName <name>] [-Instances <2-10>]]'
     Write-Host '       [-Environment <name>] [-UserName <display name>]'
     Write-Host '       [-ProtocolVersion <version>] [-NowUtc <ISO instant>]'
     Write-Host ''
@@ -385,7 +391,10 @@ function Show-Usage {
     Write-Host 'Scenario one: root pair (default C:\dbug + C:\.bughub), Orchestrator'
     Write-Host 'on the year port (2026), unelevated UBI canonical 2005.'
     Write-Host 'Scenario two: bugworld_project_0 (renameable) at a chosen location,'
-    Write-Host 'nested bugworld_project_1..9, 1-10 instances, 5000-series ports.'
+    Write-Host 'nested bugworld_project_1..9, 2-10 instances (minimum two embedded;'
+    Write-Host 'outer renameable, inner exactly bugworld_project_1), 5000-series ports.'
+    Write-Host 'Whole-machine scan runs before install (-MachineScan reports only;'
+    Write-Host '-ScanRoot is a test hook). WINDOWS UNTESTED.'
     Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
     Write-Host 'Hierarchy: root .bughub is the dominant number one boss; otherwise'
     Write-Host 'the top project folder Orchestrator is dominant, subsidiaries defer up.'
@@ -698,8 +707,168 @@ function Get-CanonicalServicesJson {
         '], "services": {' + ($entries -join ', ') + '}}')
 }
 
+# ============================================================================
+# WHOLE-MACHINE SCAN (Dbug, 2026-12-16; redraft stage 4, WINDOWS
+# UNTESTED - no pwsh on the build VM; test on BUGBASE-PC1/PC2 from
+# Sunday 2026-12-20). Mirror of machine_scan in the .sh drafts:
+# before install AND before delete, scan the machine for the top of
+# the hierarchy / port-leasing authority. Verified root pair (at a
+# scan root, i.e. a drive root by default) outranks; otherwise the
+# verified scenario-two outer (ANY name - outer renameable, inner
+# exactly bugworld_project_1, the marker; scenario two minimum TWO
+# embedded instances 2-10). Verification by CONTENTS, never outer
+# name; secret vault never read, .secrets never descended into.
+# Bounded (30s / 200000 entries / depth 12; env BUGWORLD_SCAN_ROOTS
+# ';'-separated, BUGWORLD_SCAN_MAX_SECONDS/ENTRIES/DEPTH), documented
+# exclusions: Windows, Program Files, Program Files (x86),
+# ProgramData, $Recycle.Bin, System Volume Information, Recovery,
+# node_modules/.git/target/.cache/__pycache__/.secrets; symlinks /
+# junctions not followed; permission errors counted and tolerated;
+# truncation reported, never treated as proof of absence.
+# ============================================================================
+$Script:ScanTopKind = ''
+$Script:ScanTopPath = ''
+function Get-PythonCommand {
+    foreach ($candidate in @('python', 'python3', 'py')) {
+        if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
+    }
+    return $null
+}
+function Invoke-MachineScan {
+    if ($env:BUGWORLD_SCAN_DONE -eq '1') {
+        Write-Info 'Machine scan: skipped in child run (parent scanned first).'
+        return
+    }
+    Write-Section 'WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY'
+    $pythonCmd = Get-PythonCommand
+    if (-not $pythonCmd) {
+        Write-Warn 'Machine scan skipped: no Python found to run it (flagged).'
+        $Script:ScanTopKind = 'unscanned'
+        return
+    }
+    $scanCode = @'
+import os, string, sys, time
+raw = os.environ.get("BUGWORLD_SCAN_ROOTS", "")
+roots = [r for r in raw.split(";") if r]
+if not roots:
+    roots = [d + ":\\" for d in string.ascii_uppercase
+             if os.path.isdir(d + ":\\")] or [os.path.abspath(os.sep)]
+max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
+max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
+max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+excluded_names = {"node_modules", ".git", "target", ".cache",
+                  "__pycache__", ".secrets", "windows",
+                  "program files", "program files (x86)",
+                  "programdata", "$recycle.bin",
+                  "system volume information", "recovery"}
+node_types = ("agent", "alias", "id", "openid", "superid")
+start = time.monotonic()
+visited = perm_errors = excluded = 0
+truncated = False
+candidates = []
+def is_dir(p):
+    try:
+        return os.path.isdir(p) and not os.path.islink(p)
+    except OSError:
+        return False
+def verified_pair(folder):
+    hub = os.path.join(folder, ".bughub")
+    ten = os.path.join(folder, "dbug")
+    if not (is_dir(hub) and is_dir(ten)):
+        return False
+    hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
+                 ("config/bughub.json", "config.json", "db/bugbase.db",
+                  "src/main.js"))
+    ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
+        is_dir(os.path.join(ten, t)) for t in node_types)
+    return hub_ok and ten_ok
+for root in roots:
+    root = os.path.abspath(root)
+    print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
+          % (root, max_seconds, max_entries, max_depth))
+    stack = [(root, 0, False)]
+    while stack:
+        if visited >= max_entries or time.monotonic() - start > max_seconds:
+            truncated = True
+            break
+        folder, depth, suppressed = stack.pop()
+        visited += 1
+        if verified_pair(folder):
+            inner = os.path.join(folder, "bugworld_project_1")
+            if folder == root:
+                kind = "root_pair"
+            elif is_dir(inner) and verified_pair(inner):
+                kind = "scenario_two_outer"
+            else:
+                kind = "legacy_single_pair"
+            if not suppressed:
+                candidates.append((kind, folder))
+            if kind != "root_pair":
+                suppressed = True
+        if depth >= max_depth:
+            continue
+        try:
+            with os.scandir(folder) as it:
+                entries = list(it)
+        except OSError:
+            perm_errors += 1
+            continue
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                perm_errors += 1
+                continue
+            if entry.name.lower() in excluded_names or entry.name in (".bughub", "dbug"):
+                excluded += 1
+                continue
+            stack.append((os.path.join(folder, entry.name), depth + 1, suppressed))
+seen, uniq = set(), []
+for kind, path in candidates:
+    if path not in seen:
+        seen.add(path); uniq.append((kind, path))
+candidates = uniq
+for kind, path in candidates:
+    print("SCAN_CANDIDATE=%s %s" % (kind, path))
+roots_found = [p for k, p in candidates if k == "root_pair"]
+outers = [p for k, p in candidates if k == "scenario_two_outer"]
+if roots_found:
+    top_kind, top_path = "root_pair", roots_found[0]
+elif len(outers) == 1:
+    top_kind, top_path = "scenario_two_outer", outers[0]
+elif len(outers) > 1:
+    top_kind, top_path = "ambiguous_multiple", ""
+else:
+    top_kind, top_path = "none", ""
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d truncated=%s elapsed_seconds=%.2f"
+      % (visited, perm_errors, excluded,
+         "true" if truncated else "false", time.monotonic() - start))
+if truncated:
+    print("  WARNING: scan hit its bound and was truncated; a top outside the bound may exist undiscovered.")
+print("SCAN_TOP_KIND=%s" % top_kind)
+print("SCAN_TOP_PATH=%s" % top_path)
+'@
+    $scanOut = $scanCode | & $pythonCmd -
+    foreach ($line in $scanOut) {
+        Write-Host $line
+        if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
+        if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
+    }
+    Write-Info "Scan verdict: $($Script:ScanTopKind) $($Script:ScanTopPath)"
+}
+
 function Resolve-Fork {
     Resolve-BugworldYear
+    if (-not $ChildTenancy) {
+        if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+        Invoke-MachineScan
+        if ($MachineScan) {
+            Write-Ok 'Machine scan complete. Nothing has been changed.'
+            $Script:AlreadyInstalled = $true
+            return
+        }
+    }
     if ($ChildTenancy -or $Script:DbugRootGiven -or $Script:BugHubRootGiven) {
         # Internal per-pair run, or explicit roots (wrapper compatibility):
         # roots and (usually) ports were given by the caller. Ask nothing
@@ -737,7 +906,7 @@ function Resolve-Fork {
         Write-Info 'Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine.'
         Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
         Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
-        Write-Info '  bugworld_project_0 (renameable) at a location you choose, 1-10 nested instances, 5000-series ports.'
+        Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 nested instances (minimum two), 5000-series ports.'
         $answer = (Read-Host 'Install at the root? Press Enter for yes (root), or type NO for a chosen location').Trim()
         if ($answer -eq '' -or $answer -in @('YES','yes','Y','y')) { $Script:ForkMode = 'root' }
         elseif ($answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
@@ -874,18 +1043,21 @@ function Resolve-ProjectQuestions {
         Write-Fatal 'That project name cannot be used as a folder name. Nothing has been changed.'
     }
     if (-not $Script:InstancesGiven) {
-        $answer = (Read-Host 'How many Bugworld instances (1-10)? Press Enter for 1').Trim()
-        if ([string]::IsNullOrWhiteSpace($answer)) { $script:Instances = 1 }
+        $answer = (Read-Host 'How many Bugworld instances (2-10, minimum two embedded)? Press Enter for 2').Trim()
+        if ([string]::IsNullOrWhiteSpace($answer)) { $script:Instances = 2 }
         else {
             $parsed = 0
             if (-not [int]::TryParse($answer, [ref]$parsed)) {
-                Write-Fatal "Instance count must be between 1 and 10 (you gave '$answer'). Nothing has been changed."
+                Write-Fatal "Instance count must be between 2 and 10 (you gave '$answer'). Nothing has been changed."
             }
             $script:Instances = $parsed
         }
     }
-    if ($script:Instances -lt 1 -or $script:Instances -gt 10) {
-        Write-Fatal "Instance count must be between 1 and 10 (you gave '$($script:Instances)'). Nothing has been changed."
+    if ($script:Instances -eq 1) {
+        Write-Fatal 'Scenario two needs a minimum of TWO embedded instances (2-10): the outer folder (renameable) plus exactly bugworld_project_1 inside it, which is the marker the machine scan verifies by contents. One instance is refused. Nothing has been changed.'
+    }
+    if ($script:Instances -lt 2 -or $script:Instances -gt 10) {
+        Write-Fatal "Instance count must be between 2 and 10 (you gave '$($script:Instances)'). Nothing has been changed."
     }
     $Script:ProjectRoot = Join-Path $script:Location $script:ProjectName
     if (Test-Path -LiteralPath $Script:ProjectRoot) {
@@ -899,7 +1071,14 @@ function Invoke-ProjectParent {
     # .bughub (C:\.bughub) or any ancestor pair above it outranks this
     # project; otherwise the top folder's Orchestrator is dominant.
     # Looking DOWN, bugworld_project_1 nested inside marks subsidiaries.
+    if ($Script:ScanTopKind -eq 'ambiguous_multiple') {
+        Write-Fatal 'Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed.'
+    }
     $aboveBugHub = Get-AncestorBugHub -PairParent $Script:ProjectRoot -OwnBugHub (Join-Path $Script:ProjectRoot '.bughub')
+    if ([string]::IsNullOrWhiteSpace($aboveBugHub) -and -not [string]::IsNullOrWhiteSpace($Script:ScanTopPath) -and ($Script:ScanTopPath -ine $Script:ProjectRoot)) {
+        $aboveBugHub = Join-Path $Script:ScanTopPath '.bughub'
+        Write-Info "Machine scan: existing top at $($Script:ScanTopPath) ($($Script:ScanTopKind)) is the port-leasing authority; this project will be its subsidiary."
+    }
     $topIsDominant = [string]::IsNullOrWhiteSpace($aboveBugHub)
     $dominantBugHub = if ($topIsDominant) { Join-Path $Script:ProjectRoot '.bughub' } else { $aboveBugHub }
     $rankOffset = if ($topIsDominant) { 0 } else { 1 }
@@ -952,7 +1131,9 @@ function Invoke-ProjectParent {
             '-Environment', $Environment, '-UserName', $UserName,
             '-ProtocolVersion', $ProtocolVersion, '-NowUtc', $nowArg)
         if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
+        $env:BUGWORLD_SCAN_DONE = '1'
         & $hostExe @childArgs
+        $env:BUGWORLD_SCAN_DONE = ''
         if ($LASTEXITCODE -ne 0) {
             Write-Fatal "Instance $pair could not be created (exit $LASTEXITCODE). Earlier instances are left as they are; remove the project with the delete draft before retrying."
         }
@@ -1680,6 +1861,10 @@ CREATE TABLE IF NOT EXISTS mcp_activations (
     readiness_state TEXT NOT NULL DEFAULT 'activating' CHECK (readiness_state IN ('activating', 'ready', 'failed', 'stopped')),
     health_state TEXT NOT NULL DEFAULT 'unknown' CHECK (health_state IN ('unknown', 'not_materialized', 'materialized_not_ready', 'activating', 'healthy', 'failed', 'stopped')),
     last_health_checked_at TEXT,
+    last_heartbeat_at TEXT,
+    stopped_at TEXT,
+    stop_kind TEXT,
+    state TEXT,
     FOREIGN KEY (pts_id) REFERENCES node_pts (pts_id)
 );
 
@@ -2032,9 +2217,8 @@ $RecordPtsJs = @'
 // Idempotent: if the PTS path is already recorded, the script leaves
 // it alone and exits 0.
 //
-// mcp_activations is NOT recorded here: the raw-TCP server has no
-// health endpoint to record, and inventing one would be fabrication
-// (OPEN-28).
+// mcp_activations is recorded by server.py itself on bind, with a
+// 2-second heartbeat (OPEN-28 resolved 2026-12-16), not here.
 //
 // Usage: node record-pts.js <config.json>
 // Config: databasePath, instanceId, nodeBaseName, nodeClassification,
@@ -4243,6 +4427,27 @@ message with action "FORCE_ATA_CLI" gets {"status": "ata_complete",
 "port": <bound port>} instead. That action is copied verbatim from the
 dsa_1 file; what it means for this node is UNVERIFIED.
 
+ACTIVATION AND HEARTBEAT (v2.2 draft, 2026-12-16): materialisation of
+this file at the node's PTS is recorded by the installer in node_pts.
+Activation is recorded here, by the server itself, because only the
+server knows it bound the port, its process id, and whether it later
+stopped gracefully. On bind it opens an mcp_activations row in this
+pair's own .bughub/db/bugbase.db (the local pair database, not the
+dominant's: activation is local process state, unlike port leases,
+which are machine jurisdiction and live only in the dominant's
+bugbase.db), first closing any still-open activation for the same PTS
+as ended_without_graceful_stop with stopped_at set to that row's last
+heartbeat. While running it updates last_heartbeat_at every
+HEARTBEAT_SECONDS; a fresh heartbeat is the only positive proof of
+running. On SIGTERM/SIGINT it records its own graceful stop. If it is
+killed, crashes, or the VM restarts, it records nothing: the heartbeat
+goes stale (three missed beats) and the activation is then
+presumed_stopped -- last-seen preserved, certainty never claimed.
+Recording is best-effort: a database failure is logged and never stops
+the server serving. health_endpoint is recorded truthfully as
+tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
+endpoint and none is invented.
+
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
 Here an empty connection is simply closed and the server keeps
@@ -4255,7 +4460,13 @@ OPEN (not decided):
   UNVERIFIED.
 """
 import json
+import os
+import signal
 import socket
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
 
 LISTEN_HOST = "127.0.0.1"
 # Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
@@ -4263,6 +4474,186 @@ LISTEN_HOST = "127.0.0.1"
 # Port 2005 is the final anchor for this node and is kept separate;
 # this file never binds 2005.
 BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+HEARTBEAT_SECONDS = 2.0
+# Three missed beats: an open activation whose heartbeat is older than
+# this is presumed stopped (never certainly stopped).
+HEARTBEAT_STALE_SECONDS = 7.0
+
+
+def utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def find_bugbase_db():
+    override = os.environ.get("BUGHUB_DB")
+    if override:
+        return override
+    root = os.environ.get("BUGHUB_ROOT")
+    if root:
+        candidate = os.path.join(root, "db", "bugbase.db")
+        if os.path.exists(candidate):
+            return candidate
+    # Walk up from this file: .../<pair>/dbug/<type>/<GUID_BA>/<ENV>/
+    # <one directory per character>/<derived pair>/mcp/server.py, and
+    # the pair's database is <pair>/.bughub/db/bugbase.db.
+    here = os.path.dirname(os.path.abspath(__file__))
+    current = here
+    while True:
+        if os.path.basename(current) == "dbug":
+            candidate = os.path.join(
+                os.path.dirname(current), ".bughub", "db", "bugbase.db")
+            if os.path.exists(candidate):
+                return candidate
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
+
+
+class ActivationRecorder:
+    """Records activation, heartbeat and graceful stop in bugbase.db."""
+
+    def __init__(self, port):
+        self.port = port
+        self.db_path = find_bugbase_db()
+        self.activation_id = None
+        self.instance_id = None
+        self._stop = threading.Event()
+        self._thread = None
+
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path, timeout=5)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
+
+    @staticmethod
+    def _migrate(conn):
+        columns = [row[1] for row in conn.execute(
+            "PRAGMA table_info(mcp_activations)")]
+        for name, definition in (
+                ("last_heartbeat_at", "TEXT"),
+                ("stopped_at", "TEXT"),
+                ("stop_kind", "TEXT"),
+                ("state", "TEXT")):
+            if name not in columns:
+                conn.execute(
+                    "ALTER TABLE mcp_activations ADD COLUMN %s %s"
+                    % (name, definition))
+
+    def activate(self):
+        if not self.db_path:
+            print("activation not recorded: no bugbase.db found",
+                  flush=True)
+            return
+        try:
+            conn = self._connect()
+            try:
+                self._migrate(conn)
+                pts_path = os.path.abspath(__file__)
+                row = conn.execute(
+                    "SELECT pts_id, instance_id, node_base_name"
+                    " FROM node_pts WHERE pts_path = ?",
+                    (pts_path,)).fetchone()
+                if row is None:
+                    print("activation not recorded: no node_pts row for %s"
+                          % pts_path, flush=True)
+                    return
+                pts_id, self.instance_id, node_base_name = row
+                now = utc_now()
+                conn.execute("BEGIN IMMEDIATE")
+                # Reconcile: a still-open activation for this PTS ended
+                # without recording a graceful stop (kill, crash or VM
+                # restart). Close it at its last heartbeat, preserving
+                # last-seen; do not claim a certain stop time.
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET state = 'stopped',"
+                    "     stop_kind = 'ended_without_graceful_stop',"
+                    "     stopped_at = COALESCE(last_heartbeat_at,"
+                    "                           started_at),"
+                    "     health_state = 'unknown'"
+                    " WHERE pts_id = ? AND stopped_at IS NULL",
+                    (pts_id,))
+                self.activation_id = str(uuid.uuid4())
+                conn.execute(
+                    "INSERT INTO mcp_activations ("
+                    " activation_id, pts_id, activation_service_name,"
+                    " activation_service_port, health_endpoint,"
+                    " underlying_node, process_id, started_at,"
+                    " readiness_state, health_state,"
+                    " last_health_checked_at, last_heartbeat_at, state)"
+                    " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
+                    "         'ready', 'healthy', ?, ?, 'running')",
+                    (self.activation_id, pts_id, self.port,
+                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     node_base_name, os.getpid(), now, now, now))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:  # recording must never stop serving
+            print("activation recording failed: %r" % (exc,), flush=True)
+            self.activation_id = None
+            return
+        print("activation recorded: %s on port %d"
+              % (self.activation_id, self.port), flush=True)
+        self._thread = threading.Thread(
+            target=self._heartbeat_loop, name="ubi-heartbeat", daemon=True)
+        self._thread.start()
+
+    def _heartbeat_loop(self):
+        while not self._stop.wait(HEARTBEAT_SECONDS):
+            self.heartbeat()
+
+    def heartbeat(self):
+        if not self.activation_id:
+            return
+        try:
+            now = utc_now()
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET last_heartbeat_at = ?,"
+                    "     last_health_checked_at = ?,"
+                    "     health_state = 'healthy', state = 'running'"
+                    " WHERE activation_id = ? AND stopped_at IS NULL",
+                    (now, now, self.activation_id))
+                if self.instance_id:
+                    conn.execute(
+                        "UPDATE bugworld_instances"
+                        " SET last_heartbeat_at = ?, health = 'ok',"
+                        "     updated_at = ?"
+                        " WHERE instance_id = ?",
+                        (now, now, self.instance_id))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:
+            print("heartbeat recording failed: %r" % (exc,), flush=True)
+
+    def record_graceful_stop(self):
+        self._stop.set()
+        if not self.activation_id:
+            return
+        try:
+            now = utc_now()
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET state = 'stopped', stop_kind = 'graceful',"
+                    "     stopped_at = ?, health_state = 'stopped'"
+                    " WHERE activation_id = ? AND stopped_at IS NULL",
+                    (now, self.activation_id))
+                conn.commit()
+            finally:
+                conn.close()
+            print("graceful stop recorded: %s" % self.activation_id,
+                  flush=True)
+        except Exception as exc:
+            print("graceful-stop recording failed: %r" % (exc,),
+                  flush=True)
 
 
 def bind_first_available():
@@ -4284,32 +4675,49 @@ def main():
         print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
         raise SystemExit(1)
     server.listen(5)
+    server.settimeout(0.5)
+    recorder = ActivationRecorder(port)
+    recorder.activate()
+    stopping = threading.Event()
+
+    def handle_signal(signum, frame):
+        stopping.set()
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
     print("UNELEVATED_UBI listening on %s:%d" % (LISTEN_HOST, port), flush=True)
-    while True:
-        conn, addr = server.accept()
-        try:
-            data = conn.recv(4096)
-            if not data:
-                # Empty connection: close it and keep serving. (The
-                # original file broke out of the whole loop here, so one
-                # empty connection killed the server.)
-                print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+    try:
+        while not stopping.is_set():
+            try:
+                conn, addr = server.accept()
+            except socket.timeout:
                 continue
             try:
-                length = int.from_bytes(data[:4], "big")
-                request = json.loads(data[4:4 + length].decode("utf-8"))
-            except (ValueError, IndexError, UnicodeDecodeError) as exc:
-                # Bad message: close that connection and keep serving.
-                print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
-                continue
-            response = {"status": "ok", "port": port}
-            if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
-                response["status"] = "ata_complete"
-            print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
-            payload = json.dumps(response).encode("utf-8")
-            conn.sendall(len(payload).to_bytes(4, "big") + payload)
-        finally:
-            conn.close()
+                data = conn.recv(4096)
+                if not data:
+                    # Empty connection: close it and keep serving. (The
+                    # original file broke out of the whole loop here, so one
+                    # empty connection killed the server.)
+                    print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+                    continue
+                try:
+                    length = int.from_bytes(data[:4], "big")
+                    request = json.loads(data[4:4 + length].decode("utf-8"))
+                except (ValueError, IndexError, UnicodeDecodeError) as exc:
+                    # Bad message: close that connection and keep serving.
+                    print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
+                    continue
+                response = {"status": "ok", "port": port}
+                if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
+                    response["status"] = "ata_complete"
+                print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
+                payload = json.dumps(response).encode("utf-8")
+                conn.sendall(len(payload).to_bytes(4, "big") + payload)
+            finally:
+                conn.close()
+    finally:
+        recorder.record_graceful_stop()
+        server.close()
 
 
 if __name__ == "__main__":

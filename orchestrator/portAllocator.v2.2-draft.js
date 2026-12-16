@@ -64,6 +64,17 @@
  * .bughub / parent pair above?) and DOWN (is bugworld_project_1
  * nested inside?).
  *
+ * Redraft (Dbug, 2026-12-16): scenario two forces a minimum of TWO
+ * embedded instances (2-10) — outer folder renameable, inner exactly
+ * bugworld_project_1, the findable marker. Before install and
+ * before delete the scripts scan the whole machine (bounded;
+ * system dirs excluded; permission errors tolerated; contents
+ * verified, never outer name) for the top / port-leasing authority:
+ * verified root pair outranks, else the verified scenario-two
+ * outer. scanMachineHierarchy below is the same scan for the
+ * Orchestrator; it is NOT run on every startup (install/delete run
+ * it), so a running Orchestrator never rescans the machine.
+ *
  * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
  * declared at install (config/bughub.json port_doctrine, mirrored
  * in bugbase.db) was Muse's proposal. This draft implements it as
@@ -85,6 +96,8 @@ const path = require('node:path');
 const CELL_SIZE = 10;
 const USABLE_PORTS_PER_CELL = 9; // the 0-ending port is emergency reserve
 const MAX_PAIRS = 10;
+const SCENARIO_TWO_MIN_INSTANCES = 2; // outer + bugworld_project_1 marker
+const SCENARIO_TWO_MAX_INSTANCES = 10;
 const SERIES_START = 5000;
 const SERIES_END = 5999;
 const UBI_BASE_PORT = 5005;
@@ -404,6 +417,146 @@ function declaredDominanceClaim(declared) {
     return null;
 }
 
+
+/*
+ * Whole-machine scan (Dbug, 2026-12-16), mirroring machine_scan in
+ * the install/delete shell drafts exactly in semantics:
+ *   1. verified root pair at a scan root outranks everything;
+ *   2. else verified scenario-two outer (any name; contents prove
+ *      it: .bughub + dbug markers AND child exactly
+ *      bugworld_project_1 holding its own verified pair);
+ *   3. a pair without the bugworld_project_1 marker is a legacy
+ *      single pair (pre-minimum-two), never a scenario-two top.
+ * Bounded: roots (default ['/']; BUGWORLD_SCAN_ROOTS colon-list or
+ * options.roots for tests), maxSeconds 30, maxEntries 200000,
+ * maxDepth 12. Excluded: /proc /sys /dev /run /usr /bin /sbin /lib
+ * /lib64 /etc /snap /boot, any node_modules/.git/target/.cache/
+ * __pycache__/.secrets (secret vault never read or descended into),
+ * symlinks not followed, verified pair interiors not descended
+ * into. Permission errors counted and tolerated. Truncation is
+ * reported, never silently treated as absence.
+ */
+const SCAN_EXCLUDED_ABS = new Set(['/proc', '/sys', '/dev', '/run',
+    '/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc', '/snap', '/boot']);
+const SCAN_EXCLUDED_NAMES = new Set(['node_modules', '.git', 'target',
+    '.cache', '__pycache__', '.secrets', '.bughub', 'dbug']);
+const SCAN_NODE_TYPES = ['agent', 'alias', 'id', 'openid', 'superid'];
+
+function scanIsDir(candidate) {
+    try {
+        return fs.lstatSync(candidate).isDirectory();
+    } catch {
+        return false;
+    }
+}
+
+function verifiedPair(folder) {
+    const hub = path.join(folder, '.bughub');
+    const tenancy = path.join(folder, 'dbug');
+    if (!scanIsDir(hub) || !scanIsDir(tenancy)) return false;
+    const hubOk = ['config/bughub.json', 'config.json',
+        'db/bugbase.db', 'src/main.js']
+        .some(marker => fs.existsSync(path.join(hub, marker)));
+    const tenancyOk = scanIsDir(path.join(tenancy, 'workspace'))
+        || SCAN_NODE_TYPES.some(t => scanIsDir(path.join(tenancy, t)));
+    return hubOk && tenancyOk;
+}
+
+function scanMachineHierarchy(options = {}) {
+    const roots = (options.roots
+        || (process.env.BUGWORLD_SCAN_ROOTS
+            ? process.env.BUGWORLD_SCAN_ROOTS.split(':').filter(Boolean)
+            : ['/'])).map(r => path.resolve(r));
+    const maxSeconds = options.maxSeconds ?? 30;
+    const maxEntries = options.maxEntries ?? 200000;
+    const maxDepth = options.maxDepth ?? 12;
+    const started = Date.now();
+    let visited = 0;
+    let permissionErrors = 0;
+    let excluded = 0;
+    let truncated = false;
+    const candidates = [];
+
+    for (const root of roots) {
+        const stack = [[root, 0, false]];
+        while (stack.length > 0) {
+            if (visited >= maxEntries
+                || (Date.now() - started) / 1000 > maxSeconds) {
+                truncated = true;
+                break;
+            }
+            let [folder, depth, suppressed] = stack.pop();
+            visited += 1;
+            if (verifiedPair(folder)) {
+                const inner = path.join(folder, 'bugworld_project_1');
+                const hasMarker = scanIsDir(inner) && verifiedPair(inner);
+                const kind = folder === root
+                    ? 'root_pair'
+                    : hasMarker ? 'scenario_two_outer' : 'legacy_single_pair';
+                if (!suppressed) candidates.push({ kind, path: folder });
+                // Pair interiors never scanned (.bughub/dbug
+                // excluded below); outer descendants are the
+                // subsidiary chain, root descendants still count.
+                if (kind !== 'root_pair') suppressed = true;
+            }
+            if (depth >= maxDepth) continue;
+            let entries;
+            try {
+                entries = fs.readdirSync(folder, { withFileTypes: true });
+            } catch {
+                permissionErrors += 1;
+                continue;
+            }
+            for (const entry of entries) {
+                if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+                const child = path.join(folder, entry.name);
+                if (SCAN_EXCLUDED_ABS.has(child)
+                    || SCAN_EXCLUDED_NAMES.has(entry.name)) {
+                    excluded += 1;
+                    continue;
+                }
+                stack.push([child, depth + 1, suppressed]);
+            }
+        }
+    }
+
+    const unique = [...new Map(candidates.map(c => [c.path, c])).values()];
+    const rootPairs = unique.filter(c => c.kind === 'root_pair');
+    const outers = unique.filter(c => c.kind === 'scenario_two_outer');
+    let topKind = 'none';
+    let topPath = null;
+    if (rootPairs.length > 0) {
+        topKind = 'root_pair'; topPath = rootPairs[0].path;
+    } else if (outers.length === 1) {
+        topKind = 'scenario_two_outer'; topPath = outers[0].path;
+    } else if (outers.length > 1) {
+        topKind = 'ambiguous_multiple';
+    }
+    return {
+        top_kind: topKind,
+        top_path: topPath,
+        candidates: unique,
+        stats: {
+            visited,
+            permission_errors: permissionErrors,
+            excluded,
+            truncated,
+            elapsed_seconds: (Date.now() - started) / 1000,
+            roots,
+            bounds: { max_seconds: maxSeconds, max_entries: maxEntries,
+                max_depth: maxDepth }
+        },
+        scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
+        scenario_two_max_instances: SCENARIO_TWO_MAX_INSTANCES
+    };
+}
+
+function isValidScenarioTwoInstanceCount(count) {
+    return Number.isInteger(count)
+        && count >= SCENARIO_TWO_MIN_INSTANCES
+        && count <= SCENARIO_TWO_MAX_INSTANCES;
+}
+
 function determineHierarchy(options = {}) {
     const exists = options.existsSync || fs.existsSync;
     const declared = normalizeDeclaredHierarchy(options.declared);
@@ -502,10 +655,12 @@ function determineHierarchy(options = {}) {
         dominantKind = 'renamed_top_folder';
     } else {
         // A lone .bughub+dbug pair with nothing nested below is
-        // dominant either way, but the filesystem alone cannot
-        // tell a root pair from a single-instance renamed top
-        // folder: both look identical. The install declaration
-        // (or Dbug's ruling) must settle which; see open questions.
+        // dominant either way, but since the 2026-12-16 redraft a
+        // scenario-two top MUST embed bugworld_project_1 (minimum
+        // two instances), so a lone pair is either the root pair
+        // or a legacy single-instance install — never a verified
+        // scenario-two top. The machine scan classifies it
+        // legacy_single_pair unless it sits at a scan root.
         role = 'dominant';
         dominantKind = 'root_or_standalone_top';
     }
@@ -564,6 +719,9 @@ function determineHierarchy(options = {}) {
         evidence: {
             look_up_senior_ancestors: seniorAncestors.map(node => node.bughub_root),
             look_down_nested_bugworld_project_1: nestedProject1,
+            bugworld_project_1_marker_present: nestedProject1,
+            scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
+            scenario_two_minimum_met: nestedProject1,
             look_down_nested_next_project: nestedNextProject,
             sibling_dbug_present: siblingDbug
         }
@@ -2409,6 +2567,11 @@ module.exports = {
     dbpaSequence,
     resolveDbpaPort,
     determineHierarchy,
+    scanMachineHierarchy,
+    verifiedPair,
+    isValidScenarioTwoInstanceCount,
+    SCENARIO_TWO_MIN_INSTANCES,
+    SCENARIO_TWO_MAX_INSTANCES,
     hierarchyMismatch,
     normalizeDeclaredHierarchy,
     createHttpDominantClient,
