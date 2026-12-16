@@ -1,1 +1,58 @@
-{"$schema": "https://schema.tauri.app/config/2", "app": {"withGlobalTauri": true, "security": {"csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'"}, "windows": [{"height": 720, "resizable": true, "title": "DBUG IPO Installer", "width": 880}]}, "build": {"beforeBuildCommand": "", "beforeDevCommand": "", "devUrl": "http://localhost:1420", "frontendDist": "../src"}, "bundle": {"active": true, "category": "DeveloperTool", "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"], "resources": ["scripts/initialize_ipo_regime.ps1", "scripts/delete_ipo_regime.ps1"], "targets": ["msi", "nsis"], "windows": {"webviewInstallMode": {"type": "downloadBootstrapper"}}}, "identifier": "com.dbug.ipo-installer", "productName": "DBUG IPO Installer", "version": "0.1.0"}
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'"
+    },
+    "windows": [
+      {
+        "height": 860,
+        "resizable": true,
+        "title": "DBUG IPO Installer",
+        "width": 880
+      }
+    ]
+  },
+  "build": {
+    "beforeBuildCommand": "",
+    "beforeDevCommand": "",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../src"
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "resources": [
+      "scripts/initialize_ipo_regime.ps1",
+      "scripts/delete_ipo_regime.ps1",
+      "scripts/initialize_ipo_regime.v2.2-draft2.sh",
+      "scripts/delete_ipo_regime.v2.2-draft2.sh",
+      "orchestrator/portAllocator.v2.2-draft.js",
+      "orchestrator/database.v2.2-draft.js",
+      "orchestrator/serviceFactory.v2.2-draft.js",
+      "orchestrator/leaseRoutes.v2.2-draft.js"
+    ],
+    "targets": [
+      "deb",
+      "appimage",
+      "msi",
+      "nsis"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  },
+  "identifier": "com.dbug.ipo-installer",
+  "productName": "DBUG IPO Installer",
+  "version": "0.2.0"
+}

@@ -1,7 +1,7 @@
 [package]
 name = "dbug-ipo-wrapper"
-version = "0.1.0"
-description = "DBUG IPO regime installer wrapper — free, no paid plan, no card. Runs the existing PowerShell installer unchanged."
+version = "0.2.0"
+description = "DBUG IPO regime installer wrapper — free, no paid plan, no card. v2.2 fork: bash draft2 scripts on Linux, PowerShell root pair on Windows."
 authors = ["Douglas Westbury"]
 edition = "2021"
 

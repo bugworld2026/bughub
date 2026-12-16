@@ -1,12 +1,23 @@
-// DBUG IPO Installer — Tauri v2 wrapper (Rust backend).
+// DBUG IPO Installer — Tauri v2 wrapper (Rust backend), v2.2 draft.
 // Free, no paid plan, no card. DBUG without the e.
-// This backend NEVER edits the .ps1 files. It only:
+// This backend NEVER edits the bundled scripts. It only:
 //   1. verifies their MD5 hashes against the known-good values,
-//   2. runs them unchanged with pwsh -File,
+//   2. runs them unchanged (bash + .sh on Linux/macOS, pwsh + .ps1 on
+//      Windows), passing the fork answers as options so the script
+//      asks nothing except its own confirmation phrase, fed on stdin
+//      after the UI collected it,
 //   3. streams their output live to the UI,
-//   4. checks health on 2026 and port 5005 afterwards.
-// Windows-only execution: pwsh is a Windows program. On Linux this
-// binary will report "pwsh not found" instead of pretending to run.
+//   4. checks health: root pair (UBI 2005, Orchestrator year port)
+//      and/or project pairs (5005/5026, 5105/5126, ... year ending).
+//
+// v2.2 fork (Dbug, 2026-12-16): scenario one installs at the root,
+// unelevated UBI straight to canonical 2005, Orchestrator on the
+// Bugworld year port (2026 in Bugworld 2026). Scenario two installs
+// bugworld_project_0 (renameable) at a chosen location, nested
+// bugworld_project_1..9, 1-10 instances, 5000-series ports. The
+// Orchestrator ending is the Bugworld year, tied to Lunar New Year
+// new-moon transitions cached to microseconds until 2031 in the
+// script and the v2.2 specification; the table below mirrors it.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -16,21 +27,58 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
-// Known-good hashes — the exact files Douglas verified on RUN8 (2026-12-09),
-// as extended 2026-12-10 with the install-location choice (Douglas's ruling:
-// a new user may choose another folder for the pair; the root pair is left
-// untouched). Installer: 3,831 lines, 152,293 bytes, MD5 below.
-// Previous bundled copy (3,690 lines, 143,401 bytes, MD5
-// 5cbd5f024bcaa3f39c1a6192f764ad51, RUN 8 header fix) is superseded — kept
-// only in this comment as history, do not use.
+// Known-good hashes of the bundled scripts.
+// Linux/macOS: v2.2 draft2 scripts (fork design), copied unchanged
+// from scripts/initialize_ipo_regime.v2.2-draft2.sh and
+// scripts/delete_ipo_regime.v2.2-draft2.sh on 2026-12-16.
+#[cfg(not(windows))]
+pub const INSTALLER_MD5: &str = "f7c5cc2807089cb8a62675c91ff28d78";
+#[cfg(not(windows))]
+pub const INSTALLER_NAME: &str = "initialize_ipo_regime.v2.2-draft2.sh";
+#[cfg(not(windows))]
+pub const DELETE_MD5: &str = "0034ced70084f9457577e97cc68440ce";
+#[cfg(not(windows))]
+pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.sh";
+// Windows: the verified .ps1 pair (RUN8 + 2026-12-10 location choice).
+// NOTE: the .ps1 scripts predate the v2.2 fork; Windows still installs
+// the root pair only until the PowerShell scripts are redrafted.
+#[cfg(windows)]
 pub const INSTALLER_MD5: &str = "bccec7732fd575f2b740f508513184e7";
+#[cfg(windows)]
 pub const INSTALLER_NAME: &str = "initialize_ipo_regime.ps1";
-// Delete script: 294 lines, 13,052 bytes, install-location guards added 2026-12-10.
+#[cfg(windows)]
 pub const DELETE_MD5: &str = "ccbd8706e582461845589a370979cd99";
+#[cfg(windows)]
 pub const DELETE_NAME: &str = "delete_ipo_regime.ps1";
+
+// Lunar New Year new-moon transition instants (UTC, microseconds in
+// the script/spec table; whole seconds suffice to pick the year).
+// (unix seconds, Bugworld year entered)
+const TRANSITIONS: &[(u64, u32)] = &[
+    (1801929367, 2027), // 2027-02-06T15:56:07.253204Z
+    (1832512351, 2028), // 2028-01-26T15:12:31.044744Z
+    (1865673091, 2029), // 2029-02-13T10:31:31.675719Z
+    (1896278851, 2030), // 2030-02-02T16:07:31.715394Z
+    (1926909061, 2031), // 2031-01-23T04:31:01.021972Z
+    (1960093456, 2032), // 2032-02-11T06:24:16.960850Z
+];
+
+fn bugworld_year() -> u32 {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut year = 2026;
+    for (instant, entered) in TRANSITIONS {
+        if now >= *instant {
+            year = *entered;
+        }
+    }
+    year
+}
 
 #[derive(Serialize, Clone)]
 struct HashResult {
@@ -41,10 +89,18 @@ struct HashResult {
 }
 
 #[derive(Serialize, Clone)]
+struct HealthEntry {
+    label: String,
+    port: u16,
+    kind: String, // "orchestrator" (HTTP health) or "ubi" (TCP listen)
+    ok: bool,
+    body: String,
+}
+
+#[derive(Serialize, Clone)]
 struct HealthResult {
-    orchestrator_2026: bool,
-    orchestrator_body: String,
-    server_5005: bool,
+    bugworld_year: u32,
+    entries: Vec<HealthEntry>,
 }
 
 #[derive(Serialize, Clone)]
@@ -59,6 +115,8 @@ struct RunResult {
 fn scripts_dir(app: &AppHandle) -> Result<PathBuf, String> {
     // Bundled scripts live in the Tauri resources folder.
     // In dev, fall back to src-tauri/scripts next to this source tree.
+    // The portAllocator overlay lives in ../orchestrator beside
+    // scripts/ in both layouts, as the .sh installer expects.
     let resource = app
         .path()
         .resource_dir()
@@ -70,6 +128,15 @@ fn scripts_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("scripts");
     if dev.join(INSTALLER_NAME).exists() {
         return Ok(dev);
+    }
+    // Standalone bundle: scripts/ and orchestrator/ beside the executable.
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let beside = dir.join("scripts");
+            if beside.join(INSTALLER_NAME).exists() {
+                return Ok(beside);
+            }
+        }
     }
     Err("Bundled scripts not found. Reinstall the wrapper.".to_string())
 }
@@ -97,22 +164,39 @@ fn verify_hashes(app: AppHandle) -> Result<Vec<HashResult>, String> {
 }
 
 fn parse_guids(log: &str) -> (Option<String>, Option<String>) {
+    // Public codes only; secret halves are never printed by the scripts.
     let mut ba = None;
     let mut ca = None;
     for line in log.lines() {
-        // Installer prints: "OK Your tenancy's public code (GUID_BA): dZQ3RZsSQ7t"
-        // and "OK Your public client code (GUID_CA): 6BOSlIEcUP7"
-        if let Some(v) = line.split("(GUID_BA):").nth(1) {
-            ba = Some(v.trim().to_string());
-        }
-        if let Some(v) = line.split("(GUID_CA):").nth(1) {
-            ca = Some(v.trim().to_string());
+        for (marker, slot) in [("GUID_BA", &mut ba), ("GUID_CA", &mut ca)] {
+            if line.contains(marker) {
+                if let Some(v) = line.rsplit(|c: char| c == ':' || c.is_whitespace()).next() {
+                    let v = v.trim().trim_matches(|c| c == ')' || c == '.');
+                    if v.len() >= 8 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                        *slot = Some(v.to_string());
+                    }
+                }
+            }
         }
     }
     (ba, ca)
 }
 
-/// Run one bundled script with pwsh, streaming stdout+stderr live.
+/// Options collected by the UI, mirroring the script's questions:
+/// fork, username, ENV, location, project name, instances.
+#[derive(serde::Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct InstallOptions {
+    fork: String, // "root" | "non-root"
+    user_name: String,
+    env_value: String,
+    location: String,
+    project_name: String,
+    instances: u32,
+    project_path: String, // delete: full path of bugworld_project_0
+}
+
+/// Run one bundled script, streaming stdout+stderr live.
 /// `confirmation` must be the exact words the script itself asks for,
 /// otherwise we refuse to start — the UI collects them first.
 #[tauri::command]
@@ -120,41 +204,24 @@ fn run_script(
     app: AppHandle,
     script: String,
     confirmation: String,
-    user_name: String,
+    options: InstallOptions,
 ) -> Result<RunResult, String> {
-    // Install location (2026-12-10): the scripts now ASK where the pair shall
-    // live when -DbugRoot / -BugHubRoot are not given. This wrapper passes
-    // both explicitly — always the root pair, C:\dbug + C:\.bughub — so the
-    // question is skipped and the confirmations fed on stdin below are read
-    // by the questions they belong to (YES, then INITIALIZE / DELETE IPO
-    // REGIME). Without these two arguments the fed YES would be misread as
-    // the folder answer. A location choice inside the wrapper's own window
-    // is still open, not built yet: until then the wrapper installs at the
-    // root pair only.
-    let (name, expected_confirmation, extra_args): (&str, &str, Vec<String>) = match script.as_str() {
-        "delete" => (
-            DELETE_NAME,
-            "DELETE IPO REGIME",
-            vec![
-                "-DbugRoot".to_string(),
-                "C:\\dbug".to_string(),
-                "-BugHubRoot".to_string(),
-                "C:\\.bughub".to_string(),
-            ],
-        ),
-        "install" => (
-            INSTALLER_NAME,
-            "INITIALIZE IPO REGIME",
-            vec![
-                "-UserName".to_string(),
-                user_name.trim().to_string(),
-                "-DbugRoot".to_string(),
-                "C:\\dbug".to_string(),
-                "-BugHubRoot".to_string(),
-                "C:\\.bughub".to_string(),
-            ],
-        ),
+    let is_delete = match script.as_str() {
+        "delete" => true,
+        "install" => false,
         _ => return Err("Unknown script. Choose delete or install.".to_string()),
+    };
+    let name = if is_delete { DELETE_NAME } else { INSTALLER_NAME };
+    // Delete phrase: project tree on Linux/macOS; root pair phrase on
+    // Windows (.ps1) and for a Linux root delete.
+    let expected_confirmation = if is_delete {
+        if cfg!(windows) || options.fork == "root" {
+            "DELETE IPO REGIME"
+        } else {
+            "DELETE BUGWORLD PROJECT"
+        }
+    } else {
+        "INITIALIZE IPO REGIME"
     };
     if confirmation.trim() != expected_confirmation {
         return Err(format!(
@@ -165,7 +232,7 @@ fn run_script(
     // Hash check first — never run a script whose fingerprint changed.
     let dir = scripts_dir(&app)?;
     let path = dir.join(name);
-    let expected_md5 = if script == "delete" { DELETE_MD5 } else { INSTALLER_MD5 };
+    let expected_md5 = if is_delete { DELETE_MD5 } else { INSTALLER_MD5 };
     let actual = md5_of(&path)?;
     if !actual.eq_ignore_ascii_case(expected_md5) {
         return Err(format!(
@@ -174,37 +241,98 @@ fn run_script(
         ));
     }
 
-    let mut child: Child = Command::new("pwsh")
-        .arg("-NoProfile")
-        // The app has already verified the script fingerprint above, so
-        // bypass the machine execution policy for this one verified file.
-        // Without this, Windows blocks installer-delivered scripts with
-        // "AuthorizationManager check failed" (found on clean test PC,
-        // 2026-12-11 evening run).
-        .arg("-ExecutionPolicy")
-        .arg("Bypass")
-        .arg("-File")
-        .arg(&path)
-        .args(&extra_args)
+    let mut cmd;
+    #[cfg(windows)]
+    {
+        // Windows path unchanged: root pair only, C:\dbug + C:\.bughub,
+        // until the .ps1 scripts gain the v2.2 fork.
+        cmd = Command::new("pwsh");
+        cmd.arg("-NoProfile")
+            .arg("-ExecutionPolicy")
+            .arg("Bypass")
+            .arg("-File")
+            .arg(&path);
+        if is_delete {
+            cmd.args(["-DbugRoot", "C:\\dbug", "-BugHubRoot", "C:\\.bughub"]);
+        } else {
+            cmd.args([
+                "-UserName",
+                options.user_name.trim(),
+                "-DbugRoot",
+                "C:\\dbug",
+                "-BugHubRoot",
+                "C:\\.bughub",
+            ]);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        cmd = Command::new("bash");
+        cmd.arg(&path);
+        if is_delete {
+            if options.fork == "root" {
+                cmd.arg("--root");
+                if !options.location.trim().is_empty() {
+                    cmd.args(["--root-parent", options.location.trim()]);
+                }
+            } else {
+                let project = if !options.project_path.trim().is_empty() {
+                    options.project_path.trim().to_string()
+                } else {
+                    let loc = if options.location.trim().is_empty() {
+                        std::env::var("HOME").unwrap_or_default()
+                    } else {
+                        options.location.trim().trim_end_matches('/').to_string()
+                    };
+                    let pname = if options.project_name.trim().is_empty() {
+                        "bugworld_project_0"
+                    } else {
+                        options.project_name.trim()
+                    };
+                    format!("{}/{}", loc, pname)
+                };
+                cmd.args(["--project", &project]);
+            }
+        } else if options.fork == "root" {
+            cmd.arg("--root");
+            if !options.location.trim().is_empty() {
+                cmd.args(["--root-parent", options.location.trim()]);
+            }
+        } else {
+            cmd.arg("--non-root");
+            if !options.location.trim().is_empty() {
+                cmd.args(["--location", options.location.trim()]);
+            }
+            if !options.project_name.trim().is_empty() {
+                cmd.args(["--project-name", options.project_name.trim()]);
+            }
+            let n = if options.instances == 0 { 1 } else { options.instances.min(10) };
+            cmd.args(["--instances", &n.to_string()]);
+        }
+        if !is_delete {
+            if !options.env_value.trim().is_empty() {
+                cmd.args(["--env", options.env_value.trim()]);
+            }
+            if !options.user_name.trim().is_empty() {
+                cmd.args(["--user-name", options.user_name.trim()]);
+            }
+        }
+    }
+
+    let mut child: Child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| {
-            format!(
-                "Could not start pwsh ({}). This wrapper only runs on Windows with PowerShell 7 installed.",
-                e
-            )
-        })?;
+        .map_err(|e| format!("Could not start the script runner ({}).", e))?;
 
-    // Feed the script's own confirmations on stdin, in the order it asks:
-    // delete asks once; install asks YES, then INITIALIZE IPO REGIME.
-    // The UI already collected the final confirmation; YES is the
-    // Step-1 reinstatement answer, collected as a separate tick box.
-    // The install-location question is not fed here: it is skipped
-    // because -DbugRoot / -BugHubRoot are passed above.
+    // Feed the script's own confirmation on stdin. All other answers
+    // were supplied as options, so nothing else is asked. On Windows
+    // the installer also asks YES (Step 1) first; the UI tick box
+    // collected that answer before we were called.
     if let Some(mut stdin) = child.stdin.take() {
-        if script == "install" {
+        #[cfg(windows)]
+        if !is_delete {
             let _ = writeln!(stdin, "YES");
         }
         let _ = writeln!(stdin, "{}", expected_confirmation);
@@ -212,40 +340,29 @@ fn run_script(
     }
 
     // Stream stdout and stderr line by line to the UI.
-    let app_out = app.clone();
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    let mut log = String::new();
     let mut handles = Vec::new();
-    if let Some(out) = stdout {
-        let a = app_out.clone();
-        handles.push(std::thread::spawn(move || {
-            let reader = BufReader::new(out);
-            let mut lines = Vec::new();
-            for line in reader.lines() {
-                if let Ok(l) = line {
-                    let _ = a.emit("log-line", &l);
-                    lines.push(l);
+    for stream in [stdout.map(|s| Box::new(s) as Box<dyn Read + Send>),
+                   stderr.map(|s| Box::new(s) as Box<dyn Read + Send>)]
+    {
+        if let Some(out) = stream {
+            let a = app.clone();
+            handles.push(std::thread::spawn(move || {
+                let reader = BufReader::new(out);
+                let mut lines = Vec::new();
+                for line in reader.lines() {
+                    if let Ok(l) = line {
+                        let _ = a.emit("log-line", &l);
+                        lines.push(l);
+                    }
                 }
-            }
-            lines
-        }));
-    }
-    if let Some(err) = stderr {
-        let a = app_out.clone();
-        handles.push(std::thread::spawn(move || {
-            let reader = BufReader::new(err);
-            let mut lines = Vec::new();
-            for line in reader.lines() {
-                if let Ok(l) = line {
-                    let _ = a.emit("log-line", &l);
-                    lines.push(l);
-                }
-            }
-            lines
-        }));
+                lines
+            }));
+        }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    let mut log = String::new();
     for h in handles {
         if let Ok(lines) = h.join() {
             for l in lines {
@@ -264,12 +381,10 @@ fn run_script(
     })
 }
 
-#[tauri::command]
-fn check_health() -> HealthResult {
-    // Orchestrator: plain HTTP GET to 127.0.0.1:2026/bughub/v1/health
-    let mut orchestrator_2026 = false;
-    let mut orchestrator_body = String::new();
-    if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", 2026)) {
+fn orchestrator_health(port: u16) -> (bool, String) {
+    let mut ok = false;
+    let mut body = String::new();
+    if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)) {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
         if stream
@@ -278,17 +393,62 @@ fn check_health() -> HealthResult {
         {
             let mut buf = String::new();
             if stream.read_to_string(&mut buf).is_ok() {
-                orchestrator_body = buf.clone();
-                orchestrator_2026 = buf.contains("200") && buf.contains("\"status\":\"ok\"");
+                ok = buf.contains("200") && buf.contains("\"status\":\"ok\"");
+                body = buf;
             }
         }
     }
-    // Server: is anything listening on 5005?
-    let server_5005 = TcpStream::connect(("127.0.0.1", 5005)).is_ok();
+    (ok, body)
+}
+
+/// Health for the root pair and project pairs 1..=instances.
+/// Orchestrator ports end with the Bugworld year (26 in 2026, 27 in
+/// 2027, ...); UBI ports end 05. DBPA-bumped ports (+10000) are not
+/// probed here; the script records those in port-binding.json.
+#[tauri::command]
+fn check_health(instances: u32) -> HealthResult {
+    let year = bugworld_year();
+    let ending = (year % 100) as u16;
+    let mut entries = Vec::new();
+    let root_orch = year as u16; // 2026 in Bugworld 2026
+    let (ok, body) = orchestrator_health(root_orch);
+    entries.push(HealthEntry {
+        label: format!("Root Orchestrator (Bugworld {})", year),
+        port: root_orch,
+        kind: "orchestrator".to_string(),
+        ok,
+        body,
+    });
+    entries.push(HealthEntry {
+        label: "Root unelevated UBI".to_string(),
+        port: 2005,
+        kind: "ubi".to_string(),
+        ok: TcpStream::connect(("127.0.0.1", 2005)).is_ok(),
+        body: String::new(),
+    });
+    let n = if instances == 0 { 2 } else { instances.min(10) };
+    for pair in 1..=n {
+        let base = 5000 + (pair as u16 - 1) * 100;
+        let orch = base + ending;
+        let (ok, body) = orchestrator_health(orch);
+        entries.push(HealthEntry {
+            label: format!("Project pair {} Orchestrator", pair),
+            port: orch,
+            kind: "orchestrator".to_string(),
+            ok,
+            body,
+        });
+        entries.push(HealthEntry {
+            label: format!("Project pair {} unelevated UBI", pair),
+            port: base + 5,
+            kind: "ubi".to_string(),
+            ok: TcpStream::connect(("127.0.0.1", base + 5)).is_ok(),
+            body: String::new(),
+        });
+    }
     HealthResult {
-        orchestrator_2026,
-        orchestrator_body,
-        server_5005,
+        bugworld_year: year,
+        entries,
     }
 }
 

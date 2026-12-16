@@ -1,4 +1,4 @@
-// DBUG IPO Installer — plain-words frontend. No paid prompts, ever.
+// DBUG IPO Installer — plain-words frontend, v2.2 fork. No paid prompts, ever.
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
@@ -16,6 +16,33 @@ function setBusy(b) {
   document.querySelectorAll('button').forEach((btn) => { btn.disabled = b; });
 }
 
+function options() {
+  return {
+    fork: document.querySelector('input[name="fork"]:checked').value,
+    userName: document.getElementById('user-name').value,
+    envValue: document.getElementById('env-value').value,
+    location: document.getElementById('location').value,
+    projectName: document.getElementById('project-name').value,
+    instances: Math.max(1, Math.min(10, parseInt(document.getElementById('instances').value, 10) || 1)),
+    projectPath: '',
+  };
+}
+
+function deletePhrase() {
+  return options().fork === 'root' ? 'DELETE IPO REGIME' : 'DELETE BUGWORLD PROJECT';
+}
+
+function refreshDeleteWording() {
+  const phrase = deletePhrase();
+  document.getElementById('delete-confirm').placeholder = phrase;
+  document.getElementById('delete-explain').textContent = options().fork === 'root'
+    ? 'This deletes the root pair (dbug and .bughub at the root) — nothing else. Type the exact words to go ahead:'
+    : 'This deletes the whole project tree at the location and name above — nothing else. Type the exact words to go ahead:';
+}
+document.querySelectorAll('input[name="fork"]').forEach((r) =>
+  r.addEventListener('change', refreshDeleteWording));
+refreshDeleteWording();
+
 document.getElementById('btn-hashes').addEventListener('click', async () => {
   const box = document.getElementById('hash-results');
   box.textContent = 'Checking…';
@@ -29,13 +56,14 @@ document.getElementById('btn-hashes').addEventListener('click', async () => {
 
 document.getElementById('btn-delete').addEventListener('click', async () => {
   const confirmation = document.getElementById('delete-confirm').value;
-  if (confirmation.trim() !== 'DELETE IPO REGIME') {
-    alert('Type exactly: DELETE IPO REGIME');
+  const phrase = deletePhrase();
+  if (confirmation.trim() !== phrase) {
+    alert('Type exactly: ' + phrase);
     return;
   }
   setBusy(true); log('— Running delete script… —');
   try {
-    const r = await invoke('run_script', { script: 'delete', confirmation, userName: '' });
+    const r = await invoke('run_script', { script: 'delete', confirmation, options: options() });
     log(`— Delete finished, exit ${r.exit_code}, success: ${r.success} —`);
   } catch (e) { log('Error: ' + e); }
   setBusy(false);
@@ -43,22 +71,21 @@ document.getElementById('btn-delete').addEventListener('click', async () => {
 
 document.getElementById('btn-install').addEventListener('click', async () => {
   const confirmation = document.getElementById('install-confirm').value;
-  const userName = document.getElementById('user-name').value;
   if (!document.getElementById('yes-tick').checked) {
-    alert('Tick the YES box first — that is the Step 1 answer.');
+    alert('Tick the YES box first.');
     return;
   }
   if (confirmation.trim() !== 'INITIALIZE IPO REGIME') {
     alert('Type exactly: INITIALIZE IPO REGIME');
     return;
   }
-  setBusy(true); log('— Running installer (six steps)… —');
+  setBusy(true); log('— Running installer… —');
   try {
-    const r = await invoke('run_script', { script: 'install', confirmation, userName });
+    const r = await invoke('run_script', { script: 'install', confirmation, options: options() });
     log(`— Installer finished, exit ${r.exit_code}, success: ${r.success} —`);
     const g = document.getElementById('guid-results');
     if (r.guid_ba || r.guid_ca) {
-      g.innerHTML = `<div class="ok">Your new public codes:\n  GUID_BA: ${r.guid_ba || '(not found in log)'}\n  GUID_CA: ${r.guid_ca || '(not found in log)'}</div>`;
+      g.innerHTML = `<div class="ok">Public codes from the log:\n  GUID_BA: ${r.guid_ba || '(not found in log)'}\n  GUID_CA: ${r.guid_ca || '(not found in log)'}</div>`;
     }
   } catch (e) { log('Error: ' + e); }
   setBusy(false);
@@ -68,11 +95,12 @@ document.getElementById('btn-health').addEventListener('click', async () => {
   const box = document.getElementById('health-results');
   box.textContent = 'Checking…';
   try {
-    const h = await invoke('check_health');
+    const h = await invoke('check_health', { instances: options().instances });
     box.innerHTML =
-      `<div class="${h.orchestrator_2026 ? 'ok' : 'bad'}">Control service on 2026: ${h.orchestrator_2026 ? 'OK — answering' : 'NOT answering'}</div>` +
-      `<div class="${h.server_5005 ? 'ok' : 'bad'}">Server on 5005: ${h.server_5005 ? 'OK — something listening' : 'NOT listening'}</div>` +
-      (h.orchestrator_body ? `<div>Health reply: ${h.orchestrator_body.slice(0, 300)}</div>` : '');
+      `<div>Bugworld ${h.bugworld_year} (Orchestrator ports end ${String(h.bugworld_year).slice(-2)})</div>` +
+      h.entries.map((e) =>
+        `<div class="${e.ok ? 'ok' : 'bad'}">${e.label} on ${e.port}: ${e.ok ? 'OK' : 'not answering'}</div>`
+      ).join('');
   } catch (e) { box.textContent = 'Error: ' + e; }
 });
 

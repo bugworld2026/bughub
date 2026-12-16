@@ -1,0 +1,538 @@
+﻿#Requires -Version 5.1
+# ==============================================================================
+# delete_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),
+# PRE-FOUNDATION, WINDOWS / PowerShell port of
+# delete_ipo_regime.v2.2-draft2.sh (fork design, Dbug 2026-12-16).
+# STATUS: DRAFT ONLY - NOT LOCKED, LOCAL ONLY, UNTESTED ON WINDOWS.
+# Windows testing waits until Sunday 2026-12-20 (BUGBASE-PC1/PC2).
+# Does NOT replace delete_ipo_regime.ps1.
+#   -Project <folder>  delete a whole nested bugworld_project_0 tree
+#                      (all pairs, deepest first; one typed phrase
+#                      DELETE BUGWORLD PROJECT). Renamed first folder OK.
+#   -Root [-RootParent <folder>]  delete the root pair (default
+#                      C:\dbug + C:\.bughub; ports read from config).
+#   -DbugRoot/-BugHubRoot  delete one named pair (ports read from
+#                      .bughub\config\bughub.json, so 5000-series and
+#                      DBPA-bumped pairs are checked on their own ports).
+# Exactly 1 typed phrase per run, plus a conditional root
+# acknowledgement only when a second-pair pointer exists, and the
+# legacy -DeleteSecondPair phrase. Idempotent on a clean slate.
+# Safety: PID ownership via command line; a busy port held by another
+# program stops the script (Windows original is stricter than .sh,
+# which force-stops its own holder - kept stricter here).
+# ==============================================================================
+<#
+.SYNOPSIS
+    BUGWORLD 2026 - Delete everything the IPO installer created (Windows).
+
+.DESCRIPTION
+    Deterministically deletes exactly two folders and everything inside them —
+    the two folders you name (usually C:\dbug and C:\.bughub):
+      <tenancy>    (the tenancy: folders, secret codes, sessions)
+      <control>    (the control folder: settings, database, service files)
+
+    Pass them as -DbugRoot / -BugHubRoot. If you do not pass them, the
+    root pair C:\dbug + C:\.bughub is used. If you pass another pair, the
+    root pair is left completely untouched: the guards below check the
+    folders YOU named, and this script deletes only those two folders —
+    it is physically incapable of deleting the root pair when another
+    pair was named, because it never names the root pair at all.
+
+    It also stops the two services the installer may have started, using the
+    process numbers the installer itself records:
+      <control>\runtime\orchestrator.pid  (the control service, port 2026)
+      <control>\runtime\ubi-server.pid    (your server, port 5005)
+
+    It does NOT delete your workspace, your notes, the installer itself, or
+    any run logs. Those are kept on purpose. It makes no backups.
+
+    To go ahead you must type exactly: DELETE IPO REGIME
+    Anything else stops the script safely and deletes nothing.
+
+    SAFETY (from admin-p's review of the bash delete script):
+    - A recorded process number is only stopped after checking it really is
+      our service (its command line must name our own files). A reused
+      number belonging to another program is never stopped.
+    - If a port is still busy after our services stop, this script does NOT
+      stop whatever is holding it. It stops and tells you which process
+      holds the port, so you can look before deleting anything. (The bash
+      script force-stops the holder; this one does not.)
+    - 'return' / 'throw' are used instead of 'exit', so pasting this script
+      into the console line by line cannot close the terminal.
+
+    WHERE TO KEEP THIS FILE: keep it OUTSIDE the two folders it deletes,
+    for example on the Desktop next to the installer. If it lived inside
+    the tenancy folder it deletes, deleting that folder would delete the
+    script itself mid-run.
+
+    INSTALL LOCATION (Douglas, 2026-12-10): the folders to delete are the
+    ones named by -DbugRoot / -BugHubRoot (default the root pair). The
+    guards below validate the NAMED folders — they must be a sibling
+    pair named dbug and .bughub, in one folder, never a drive root,
+    never under Windows, Program Files, your profile or Desktop, and
+    never inside the root pair unless they ARE the root pair.
+#>
+
+[CmdletBinding()]
+param(
+    [string]$Project = '',
+    [switch]$Root,
+    [string]$RootParent = 'C:\',
+    [switch]$Confirmed,
+    [string]$DbugRoot = 'C:\dbug',
+    [string]$BugHubRoot = 'C:\.bughub',
+    [string]$SecondPairParent = '',
+    [switch]$DeleteSecondPair,
+    [switch]$SecondPairOnly,
+    [switch]$QuietPair,
+    [switch]$AllowOutsideHome,
+    [switch]$Help
+)
+$Script:BoundParameters = $PSBoundParameters
+
+$ErrorActionPreference = 'Stop'
+
+function Write-Section {
+    param([string]$Title)
+    Write-Host ''
+    Write-Host $Title -ForegroundColor Cyan
+}
+
+function Write-Info {
+    param([string]$Message)
+    Write-Host "INFO $Message" -ForegroundColor Cyan
+}
+
+function Write-Ok {
+    param([string]$Message)
+    Write-Host "OK $Message" -ForegroundColor Green
+}
+
+function Write-Warn {
+    param([string]$Message)
+    Write-Host "WARN $Message" -ForegroundColor Yellow
+}
+
+function Write-Fatal {
+    param([string]$Message)
+    Write-Host "STOPPED: $Message" -ForegroundColor Red
+    throw $Message
+}
+
+# ============================================================================
+# Safety: validate the two NAMED folders, and nothing else.
+# This guards against a typo ever deleting the wrong folder — and it is
+# what makes an alternative-location delete safe: the root pair is only
+# deleted when it was actually named (the default), never by accident.
+# ============================================================================
+$Script:DefaultDbugRoot = 'C:\dbug'
+$Script:DefaultBugHubRoot = 'C:\.bughub'
+
+function Test-IsUnderOrEqual {
+    param([string]$Path, [string]$Folder)
+    $p = $Path.TrimEnd('\')
+    $f = $Folder.TrimEnd('\')
+    if ($p -ieq $f) { return $true }
+    return $p -ilike "$f\*"
+}
+
+function Test-DeleteRoots {
+    param([string]$Dbug, [string]$BugHub)
+    if ([string]::IsNullOrWhiteSpace($Dbug) -or [string]::IsNullOrWhiteSpace($BugHub)) {
+        Write-Fatal 'A folder path is empty, so nothing will be deleted.'
+    }
+    if (-not [System.IO.Path]::IsPathRooted($Dbug)) {
+        Write-Fatal "The tenancy folder '$Dbug' is not a full path starting with a drive letter. Nothing will be deleted."
+    }
+    if (-not [System.IO.Path]::IsPathRooted($BugHub)) {
+        Write-Fatal "The control folder '$BugHub' is not a full path starting with a drive letter. Nothing will be deleted."
+    }
+    if ((Split-Path -Leaf $Dbug) -ne 'dbug') {
+        Write-Fatal "The tenancy folder must be named 'dbug' (you gave '$Dbug'). Nothing will be deleted."
+    }
+    if ((Split-Path -Leaf $BugHub) -ne '.bughub') {
+        Write-Fatal "The control folder must be named '.bughub' (you gave '$BugHub'). Nothing will be deleted."
+    }
+    $parent = Split-Path -Parent $Dbug
+    if ($parent -ne (Split-Path -Parent $BugHub)) {
+        Write-Fatal 'The two folders must sit side by side in the same folder. Nothing will be deleted.'
+    }
+    # Never delete a drive root, Windows, Program Files, or your own folders.
+    foreach ($guard in @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)')) {
+        if (($null -ne $guard) -and ((Test-IsUnderOrEqual -Path $Dbug -Folder $guard) -or (Test-IsUnderOrEqual -Path $BugHub -Folder $guard))) {
+            Write-Fatal "The folders to delete sit under '$guard'. Nothing will be deleted."
+        }
+    }
+    # Never delete INSIDE the root pair unless the named folders ARE the root pair.
+    if ((Test-IsUnderOrEqual -Path $Dbug -Folder $Script:DefaultDbugRoot) -and ($Dbug -ine $Script:DefaultDbugRoot)) {
+        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder C:\dbug. Nothing will be deleted."
+    }
+    if ((Test-IsUnderOrEqual -Path $BugHub -Folder $Script:DefaultBugHubRoot) -and ($BugHub -ine $Script:DefaultBugHubRoot)) {
+        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder C:\.bughub. Nothing will be deleted."
+    }
+}
+
+if ($Help) {
+    Write-Host 'Usage: delete_ipo_regime.v2.2-draft2.ps1'
+    Write-Host '       [-Project <bugworld_project_0 folder> |'
+    Write-Host '        -Root [-RootParent <folder>] |'
+    Write-Host '        -DbugRoot <path> -BugHubRoot <path>]'
+    Write-Host ''
+    Write-Host 'DRAFT v2.2 second draft (UNTESTED on Windows). -Project deletes the'
+    Write-Host 'whole nested project tree (one phrase: DELETE BUGWORLD PROJECT).'
+    Write-Host '-Root deletes the root pair. Named roots delete one pair.'
+    Write-Host 'Ports are read from the pair''s own config. One typed phrase per run.'
+    return
+}
+
+function Invoke-SelfChild {
+    param([string[]]$ChildArgs)
+    $hostExe = (Get-Process -Id $PID).Path
+    if ([string]::IsNullOrWhiteSpace($hostExe)) { $hostExe = 'pwsh' }
+    if ([string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        Write-Fatal 'This script must be run as a file (pwsh -File ...) so it can invoke itself per pair. Nothing will be deleted.'
+    }
+    & $hostExe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @ChildArgs
+    return $LASTEXITCODE
+}
+
+# Whole-project delete: discover nested pairs, confirm once, delete
+# deepest pair first via child runs, then remove the project folder.
+if (-not [string]::IsNullOrWhiteSpace($Project)) {
+    $projectRoot = $Project.TrimEnd('\')
+    if ($projectRoot -match '^[A-Za-z]:$') { $projectRoot += '\' }
+    if (-not [System.IO.Path]::IsPathRooted($projectRoot)) {
+        Write-Host 'STOPPED: -Project needs a full path. Nothing will be deleted.' -ForegroundColor Red
+        return
+    }
+    if ($projectRoot -match '^[A-Za-z]:\\$' -or $projectRoot -ieq $env:USERPROFILE) {
+        Write-Host "STOPPED: refusing to delete $projectRoot as a project. Nothing will be deleted." -ForegroundColor Red
+        return
+    }
+    if (-not (Test-Path -LiteralPath $projectRoot)) {
+        Write-Host "Already gone: $projectRoot (clean slate). Nothing to delete."
+        return
+    }
+    $pairs = @()
+    $level = $projectRoot
+    $n = 1
+    while (Test-Path -LiteralPath $level -PathType Container) {
+        if ((Test-Path -LiteralPath (Join-Path $level 'dbug')) -or (Test-Path -LiteralPath (Join-Path $level '.bughub'))) {
+            $pairs += $level
+        }
+        $level = Join-Path $level "bugworld_project_$n"
+        $n++
+        if ($n -gt 11) { break }
+    }
+    if ($pairs.Count -eq 0) {
+        Write-Host "STOPPED: no sibling pair found under $projectRoot; this does not look like a Bugworld project. Nothing will be deleted." -ForegroundColor Red
+        return
+    }
+    Write-Section 'BUGWORLD PROJECT DELETE'
+    Write-Host "This will stop the services and delete $($pairs.Count) sibling pair(s), deepest first:"
+    foreach ($p in $pairs) { Write-Host "  $p\dbug + $p\.bughub" }
+    Write-Host "then the project folder $projectRoot itself. This cannot be undone."
+    Write-Host "It will NOT touch any pair outside $projectRoot."
+    if (-not $Confirmed) {
+        Write-Host 'If you are sure, type exactly this and press Enter:'
+        Write-Host '    DELETE BUGWORLD PROJECT'
+        $confirmation = (Read-Host 'Type the words to go ahead').Trim()
+        if ($confirmation -ne 'DELETE BUGWORLD PROJECT') {
+            Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
+            return
+        }
+    }
+    for ($i = $pairs.Count - 1; $i -ge 0; $i--) {
+        $exitCode = Invoke-SelfChild -ChildArgs @('-Confirmed', '-AllowOutsideHome',
+            '-DbugRoot', (Join-Path $pairs[$i] 'dbug'),
+            '-BugHubRoot', (Join-Path $pairs[$i] '.bughub'))
+        if ($exitCode -ne 0) {
+            Write-Fatal "Deleting the pair at $($pairs[$i]) failed (exit $exitCode). Stopping before removing $projectRoot."
+        }
+    }
+    Remove-Item -LiteralPath $projectRoot -Recurse -Force
+    if (Test-Path -LiteralPath $projectRoot) {
+        Write-Fatal "$projectRoot is still there. Please look."
+    }
+    Write-Ok "Done. Project $projectRoot deleted; no pair outside it was touched."
+    return
+}
+
+if ($Root) {
+    $rootParent = $RootParent.TrimEnd('\')
+    if ($rootParent -match '^[A-Za-z]:$') { $rootParent += '\' }
+    if ([string]::IsNullOrWhiteSpace($rootParent)) { $rootParent = 'C:\' }
+    $DbugRoot = Join-Path $rootParent 'dbug'
+    $BugHubRoot = Join-Path $rootParent '.bughub'
+    $AllowOutsideHome = $true
+}
+
+if ($SecondPairOnly) {
+    if ([string]::IsNullOrWhiteSpace($SecondPairParent)) {
+        Write-Host 'STOPPED: -SecondPairOnly needs -SecondPairParent <folder>. Nothing will be deleted.' -ForegroundColor Red
+        return
+    }
+    $secondParent = $SecondPairParent.TrimEnd('\')
+    $DbugRoot = Join-Path $secondParent 'dbug'
+    $BugHubRoot = Join-Path $secondParent '.bughub'
+    $QuietPair = $true
+    $AllowOutsideHome = $true
+}
+
+Test-DeleteRoots -Dbug $DbugRoot -BugHub $BugHubRoot
+
+$OrchestratorPidFile = Join-Path $BugHubRoot 'runtime\orchestrator.pid'
+$UbiPidFile = Join-Path $BugHubRoot 'runtime\ubi-server.pid'
+
+# ============================================================================
+# Stop one service by its recorded process number, if it is still running.
+# The process is only stopped after checking it really is ours: its command
+# line must name our own files (main.js under .bughub for the control
+# service, server.py under dbug for your server). A number that now belongs
+# to another program is never stopped.
+# ============================================================================
+function Stop-ServiceByPidFile {
+    param(
+        [string]$Label,
+        [string]$PidFile,
+        [string[]]$MustContain
+    )
+
+    if (-not (Test-Path -LiteralPath $PidFile)) {
+        Write-Info "No process number recorded for $Label (already stopped, or never started)."
+        return
+    }
+
+    $pidText = (Get-Content -LiteralPath $PidFile -Raw -ErrorAction SilentlyContinue).Trim()
+    if ([string]::IsNullOrWhiteSpace($pidText)) {
+        Write-Info "No process number recorded for $Label."
+        return
+    }
+
+    $pidNumber = 0
+    if (-not [int]::TryParse($pidText, [ref]$pidNumber)) {
+        Write-Warn "Process number for $Label is not a number ('$pidText'). Leaving it alone."
+        return
+    }
+
+    $process = Get-Process -Id $pidNumber -ErrorAction SilentlyContinue
+    if ($null -eq $process) {
+        Write-Info "$Label is already stopped (process $pidNumber is not running)."
+        return
+    }
+
+    # Ownership check: is this really our service?
+    $commandLine = (Get-CimInstance Win32_Process -Filter "ProcessId = $pidNumber" -ErrorAction SilentlyContinue).CommandLine
+    $isOurs = $false
+    if ($null -ne $commandLine) {
+        foreach ($marker in $MustContain) {
+            if ($commandLine -like "*$marker*") { $isOurs = $true; break }
+        }
+    }
+    if (-not $isOurs) {
+        Write-Warn "Process $pidNumber is not $Label (its command line does not name $($MustContain -join ' or ')). Leaving it alone."
+        Write-Warn "  Command line: $commandLine"
+        return
+    }
+
+    Write-Info "Stopping $Label (process $pidNumber)..."
+    Stop-Process -Id $pidNumber -ErrorAction SilentlyContinue
+
+    $waited = 0
+    while ((Get-Process -Id $pidNumber -ErrorAction SilentlyContinue) -and ($waited -lt 10)) {
+        Start-Sleep -Seconds 1
+        $waited++
+    }
+
+    if (Get-Process -Id $pidNumber -ErrorAction SilentlyContinue) {
+        Write-Warn "$Label did not stop politely, so stopping it firmly (process $pidNumber)..."
+        Stop-Process -Id $pidNumber -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+    }
+
+    if (Get-Process -Id $pidNumber -ErrorAction SilentlyContinue) {
+        Write-Fatal "$Label (process $pidNumber) would not stop. Please look before deleting anything."
+    }
+
+    Write-Ok "Stopped: $Label (process $pidNumber)."
+}
+
+# ============================================================================
+# Is anything listening on this port right now? If so, which process?
+# ============================================================================
+function Get-PortHolder {
+    param([int]$Port)
+    $connection = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($null -eq $connection) { return $null }
+    return $connection.OwningProcess
+}
+
+
+# --- Optional second pair (v2.2 legacy pointer) ----------------------------
+$PointerFile = Join-Path $BugHubRoot 'config\second-pair-pointer.json'
+$PointerSecondParent = ''
+if (-not $SecondPairOnly -and (Test-Path -LiteralPath $PointerFile)) {
+    try {
+        $pointerData = Get-Content -LiteralPath $PointerFile -Raw | ConvertFrom-Json
+        if ($pointerData.second_pair_parent) { $PointerSecondParent = "$($pointerData.second_pair_parent)" }
+    } catch {
+        Write-Warn "Could not read the second-pair pointer at $PointerFile."
+    }
+}
+if ($DeleteSecondPair -and -not $SecondPairOnly) {
+    if ([string]::IsNullOrWhiteSpace($SecondPairParent)) { $SecondPairParent = $PointerSecondParent }
+    if ([string]::IsNullOrWhiteSpace($SecondPairParent)) {
+        Write-Host 'STOPPED: -DeleteSecondPair was given, but no second pair location is known' -ForegroundColor Red
+        Write-Host "(no -SecondPairParent and no pointer file at $PointerFile). Nothing will be deleted." -ForegroundColor Red
+        return
+    }
+    $secondParent = $SecondPairParent.TrimEnd('\')
+    Write-Section 'OPTIONAL SECOND PAIR'
+    Write-Host 'You asked to delete the second sibling pair as well:'
+    Write-Host "  $secondParent\dbug"
+    Write-Host "  $secondParent\.bughub"
+    Write-Host 'It is a separate tenancy. This cannot be undone.'
+    Write-Host 'If you are sure, type exactly this and press Enter:'
+    Write-Host '    DELETE SECOND PAIR'
+    Write-Host 'Anything else stops the script safely and deletes nothing.'
+    $secondConfirmation = (Read-Host 'Type the words to go ahead').Trim()
+    if ($secondConfirmation -ne 'DELETE SECOND PAIR') {
+        Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
+        return
+    }
+    Write-Host 'Deleting the second pair first (you will be asked for DELETE IPO REGIME)...'
+    $exitCode = Invoke-SelfChild -ChildArgs @('-QuietPair', '-AllowOutsideHome',
+        '-DbugRoot', (Join-Path $secondParent 'dbug'),
+        '-BugHubRoot', (Join-Path $secondParent '.bughub'))
+    if ($exitCode -ne 0) {
+        Write-Fatal "Deleting the second pair failed (exit $exitCode). The root pair has not been touched."
+    }
+    Write-Ok 'Second pair deleted. Now the root pair.'
+}
+
+Write-Section 'BUGWORLD 2026 - DELETING YOUR TENANCY AND CONTROL FOLDER'
+Write-Host ''
+Write-Host 'This will delete exactly these two folders and everything inside them:'
+Write-Host "  $DbugRoot"
+Write-Host "  $BugHubRoot"
+Write-Host ''
+Write-Host 'It will also stop the control service and your server if they are running.'
+Write-Host 'It will NOT delete your workspace, your notes, the installer, or the run logs.'
+if (($DbugRoot -ine $Script:DefaultDbugRoot) -or ($BugHubRoot -ine $Script:DefaultBugHubRoot)) {
+    Write-Host ''
+    Write-Host 'These are NOT the usual folders at the root of C:.' -ForegroundColor Yellow
+    Write-Host 'The root pair C:\dbug and C:\.bughub will be left completely untouched.' -ForegroundColor Yellow
+}
+Write-Host ''
+
+if (-not $SecondPairOnly -and -not $DeleteSecondPair -and -not [string]::IsNullOrWhiteSpace($PointerSecondParent)) {
+    Write-Host ''
+    Write-Host 'WARNING - SECOND PAIR POINTER' -ForegroundColor Yellow
+    Write-Host 'The root pair holds the pointer to your second sibling pair at:'
+    Write-Host "  $PointerSecondParent"
+    Write-Host 'Deleting the root pair is possible, but it is NOT RECOMMENDED and'
+    Write-Host 'non-standard: the pointer will be lost and the second pair''s'
+    Write-Host 'location may then be unknown. The second pair itself will NOT be'
+    Write-Host 'deleted by this run.'
+    Write-Host 'To delete the root pair anyway, type exactly this and press Enter:'
+    Write-Host '    DELETE ROOT PAIR ANYWAY'
+    Write-Host 'Anything else stops the script safely and deletes nothing.'
+    $rootAck = (Read-Host 'Type the words to go ahead').Trim()
+    if ($rootAck -ne 'DELETE ROOT PAIR ANYWAY') {
+        Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
+        return
+    }
+    Write-Host ''
+}
+
+Write-Host 'If you are sure, type exactly this and press Enter:'
+Write-Host '    DELETE IPO REGIME'
+Write-Host 'Anything else stops the script safely and deletes nothing.'
+# .Trim(): a stray space before or after the words (easy to type by
+# accident) must not count as a refusal — the bash delete script's
+# `read` strips surrounding spaces the same way.
+$confirmation = if ($Confirmed) { 'DELETE IPO REGIME' } else { (Read-Host 'Type the words to go ahead').Trim() }
+if ($confirmation -ne 'DELETE IPO REGIME') {
+    Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
+    return
+}
+
+# Optional archive step - OFF unless $env:ARCHIVE = '1'. Logs and
+# session config only, NEVER the .secrets vault. (Shell parity;
+# Douglas must rule before this is ever switched on.)
+if ($env:ARCHIVE -eq '1') {
+    $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')
+    $archiveDest = Join-Path $env:USERPROFILE "workspace\tools\ps1\archive-$stamp"
+    New-Item -ItemType Directory -Path $archiveDest -Force | Out-Null
+    $logsSource = Join-Path $BugHubRoot 'logs'
+    if (Test-Path -LiteralPath $logsSource) {
+        Copy-Item -LiteralPath $logsSource -Destination (Join-Path $archiveDest 'bughub-logs') -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "Archived logs to $archiveDest (secrets vault NOT copied)."
+}
+
+# 1. Stop the services first, so nothing is running when the folders go.
+# The control service is started as plain `node main.js`, so its command
+# line carries no folder path — 'main.js' is all that can be checked
+# there, and the process number itself comes from a file under the
+# CHOSEN control folder, so it can only be that pair's service. Your
+# server is started with its full path, so its command line must name
+# the CHOSEN tenancy folder.
+Stop-ServiceByPidFile -Label 'the control service' -PidFile $OrchestratorPidFile -MustContain @('main.js', $BugHubRoot)
+Stop-ServiceByPidFile -Label 'your server' -PidFile $UbiPidFile -MustContain @($DbugRoot, 'server.py')
+
+
+# Ports are read from this pair's own config, so 5000-series and
+# DBPA-bumped pairs are checked on their own ports. Fallback is the
+# historical root set.
+$PairPorts = @(2026, 2005, 5005)
+try {
+    $pairConfig = Get-Content -LiteralPath (Join-Path $BugHubRoot 'config\bughub.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+    $configuredPorts = @([int]$pairConfig.control.listen_port, [int]$pairConfig.port_doctrine.unelevated_ubi_port) |
+        Select-Object -Unique
+    if ($configuredPorts.Count -gt 0) { $PairPorts = $configuredPorts }
+} catch {
+    Write-Warn 'Could not read this pair''s config for its ports; checking the historical set 2026, 2005, 5005.'
+}
+
+# 2. If a port is still busy, do NOT stop whatever is holding it. Stop and say who holds it.
+if ($QuietPair) {
+    Write-Host "Quiet pair: port checks skipped (this pair binds no ports; configured ports $($PairPorts -join ', '))."
+} else {
+    foreach ($port in $PairPorts) {
+        $holder = Get-PortHolder -Port $port
+        if ($null -ne $holder) {
+            Write-Fatal "Port $port is still busy (held by process $holder). Please look before deleting anything."
+        }
+    }
+    Write-Ok "No services are running on this pair's ports ($($PairPorts -join ', '))."
+}
+
+# 3. Delete the two folders.
+if (Test-Path -LiteralPath $DbugRoot) {
+    Remove-Item -LiteralPath $DbugRoot -Recurse -Force
+    Write-Ok "Deleted: $DbugRoot"
+} else {
+    Write-Info "Already gone: $DbugRoot"
+}
+if (Test-Path -LiteralPath $BugHubRoot) {
+    Remove-Item -LiteralPath $BugHubRoot -Recurse -Force
+    Write-Ok "Deleted: $BugHubRoot"
+} else {
+    Write-Info "Already gone: $BugHubRoot"
+}
+
+# 4. Prove the state is clean: folders gone and ports free.
+if ((Test-Path -LiteralPath $DbugRoot) -or (Test-Path -LiteralPath $BugHubRoot)) {
+    Write-Fatal 'A folder is still there. Please look before running the installer again.'
+}
+if (-not $QuietPair) {
+    foreach ($port in $PairPorts) {
+        $holder = Get-PortHolder -Port $port
+        if ($null -ne $holder) {
+            Write-Fatal "Port $port is still busy after deletion (held by process $holder). Please look before running the installer again."
+        }
+    }
+}
+Write-Ok 'Done. Both folders are gone and no services are running. A fresh installer run will start clean.'

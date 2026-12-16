@@ -1,0 +1,4789 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# initialize_ipo_regime.v2.2-draft2.sh — DRAFT v2.2 (second draft), PRE-FOUNDATION
+# ==============================================================================
+# STATUS: DRAFT ONLY — NOT LOCKED, LOCAL ONLY. Scoped to Bugworld 2026;
+# documentation hard-lock planned 2026-12-22 (Dbug, 2026-12-16). This file
+# does NOT replace initialize_ipo_regime.sh or the first v2.2 draft. It is
+# built from initialize_ipo_regime.v2.2-draft.sh with the fork design agreed
+# with Dbug Pro on 2026-12-16 (below). Originals untouched; nothing pushed.
+#
+# THE FORK (Dbug, 2026-12-16):
+#   Scenario one: the user CAN install the sibling pair (.bughub + dbug) at
+#     the root of the machine. This is the preferred default, as originally
+#     visualised: Bughub Orchestrator on the year port (2026 in Bugworld
+#     2026), unelevated UBI (Unique Bugworld Identity) straight to the
+#     canonical 2005. 5005 is NO LONGER used for the default standard root
+#     installation.
+#   Scenario two: the user CANNOT, or does not wish to, install at the root.
+#     They choose a location and may rename the first folder anyway they
+#     wish (default bugworld_project_0 — underscores exact, final character
+#     a digit). Inside it: .bughub, dbug, bugworld_project_1 (singular
+#     "project"). Nested chain bugworld_project_0..9, each level holding its
+#     sibling pair and the next project folder. The user determines how
+#     many instances, 1-10. bugworld_project_0 may also be installed at the
+#     root if the user so wishes (--non-root --location /).
+#   On Muse's VM /home/hatch is NOT the root: a directory beside hatch does
+#   not persist across VM replacement; only inside /home/hatch persists.
+#   That machine is therefore scenario two in practice.
+#
+# SCRIPT TESTS (before creating anything):
+#   * Which Bugworld iteration it is: Orchestrator year port 2026 applies
+#     only in Bugworld 2026, until the transition at the Chinese New Year
+#     new moon 2027-02-06T15:56:07.253204Z, then 2027. (--now-utc overrides
+#     the clock for tests.)
+#   * Scenario one: whether dbug/.bughub already exist at the root. Both
+#     present = already installed: report, health-check, change nothing.
+#     One present = rebuild the missing half.
+#   * Scenario two: whether bugworld_project_0 (or the renamed folder)
+#     already exists at the chosen location: if so, stop, change nothing.
+#
+# PORTS, scenario two (5000 series, SPAS reserved series): pair n binds
+#   unelevated UBI 5005+(n-1)*100 (ending 05, unchanged every year) and
+#   Orchestrator 5000+(n-1)*100+YY, where YY is the Bugworld year ending
+#   (Dbug, 2026-12-16): 26 now (pair 1: 5005/5026, pair 2: 5105/5126,
+#   ... pair 10: 5905/5926); Bugworld 2027 -> 5027/5127; 2028 ->
+#   5028/5128; and so on. The ending is DERIVED from the checked Bugworld
+#   iteration, never hard-coded. Yearly transitions fall at the new moon
+#   of Lunar New Year; 2026->2027 at 2027-02-06T15:56:07.253204Z.
+#   DBPA strategy (Deterministic Bump Port Allocation): if a port is
+#   occupied, bump by 10000 (5005 -> 15005 -> 25005), capped at 65535.
+#   Further allocations only through the instance's Bughub Orchestrator,
+#   leased via bugbase.db as downward cells: six cells per instance,
+#   endings 40-99 in its hundred-block (pair 2: 5190-5199 down to
+#   5140-5149), 0-ending port held in reserve, never allocated. Cells
+#   stop at 40 partly because year endings through 2031 are reserved. This is
+#   the portAllocator v2.2 draft design; see OVERLAY note below.
+#
+# QUESTIONS ASKED (definitive, in order; Enter accepts the default):
+#   Root run (4): 1 fork [Enter = root] 2 username [Enter = $USER]
+#     3 ENV [Enter = 0] 4 confirmation phrase INITIALIZE IPO REGIME.
+#   Chosen-location run (7): 1 fork [type NO] 2 username [Enter = $USER]
+#     3 ENV [Enter = 0] 4 location [Enter = $HOME]
+#     5 project name [Enter = bugworld_project_0]
+#     6 how many instances [Enter = 1] 7 confirmation phrase.
+#   Any question supplied by option is not asked. Child tenancy runs
+#   (internal, one per pair) ask nothing.
+#
+# CARRIED OVER: open display-only username (spaces/mixed case, e.g.
+#   "Douglas Dixon Westbury", never in a path); ENV question, default 0;
+#   GUID_A/B/C per tenancy, GUID_AA completely secret, GUID_BA/GUID_CA
+#   public only, secret halves never printed or logged (GUID_AB treated
+#   secret, still open); separate tenancy per pair; PTS materialisation.
+#
+# OVERLAY: if ../orchestrator/*.v2.2-draft.js sit beside this script's
+#   folder (the local repo layout), the portAllocator/database/
+#   serviceFactory/leaseRoutes v2.2 drafts are copied into each pair and
+#   config.js is written to read the pair's ports/pair_index from
+#   config/bughub.json. Without them the embedded older allocator is used
+#   and a warning is printed — that fallback is a STUB for standalone use
+#   until the allocator is embedded at lock time.
+#
+# OPEN (flagged, not settled): seniority/deferral protocol between
+#   Orchestrators; root pair cell leasing (pair_index null in root mode,
+#   allocator refuses leases without a pair_index); GUID_AB status;
+#   DBPA bump read-back at restart; emergency use of 0-ending ports.
+# ==============================================================================
+# ==============================================================================
+# initialize_ipo_regime.v2.2-draft.sh — DRAFT v2.2, PRE-FOUNDATION
+# ==============================================================================
+# STATUS: DRAFT ONLY — NOT LOCKED. Version 2.2 is scoped to Bugworld 2026;
+# documentation hard-lock is planned for 2026-12-22 (Dbug, 2026-12-16).
+# This draft does NOT replace initialize_ipo_regime.sh. It is a copy of the
+# tested script with targeted changes, so the embedded control-service and
+# server payloads are preserved byte-for-byte except where noted below.
+#
+# DESIGN IMPLEMENTED (Dbug, 2026-12-16):
+#   * The ROOT sibling pair (dbug + .bughub at the standard root location,
+#     $HOME on Linux) is always created/rebuilt if missing and health-checked
+#     (control service on port 2026, server on 5005 with the existing
+#     fallbacks 2020, 2010, 2000).
+#   * An OPTIONAL second sibling pair may be created at a user-chosen
+#     location. The installer asks: username; ENV (environment); and whether
+#     the user wants the second pair and where. The user does not have to
+#     have the second pair.
+#   * The two pairs are TWO SEPARATE TENANCIES, each with its own
+#     GUID_A / GUID_B / GUID_C, its own vault and its own folders.
+#   * Deleting the root pair is possible but NOT RECOMMENDED / non-standard:
+#     the pointer to the user-chosen location lives in the root pair (draft
+#     default below), so deleting the root pair can lose knowledge of where
+#     the second pair is. The delete draft warns about exactly this.
+#   * Username is DISPLAY-ONLY: characters as open as possible (upper/lower
+#     case, spaces, e.g. "Douglas Dixon Westbury"). It is not part of the
+#     encoding systems and not the name of a node, so the old 2-20 lowercase
+#     restriction is removed. The username is never used in a path.
+#     TODO (future work, not this draft): structured name parts — title,
+#     first name, any number of middle names, last name.
+#   * GUID structure: GUID_A, GUID_B and GUID_C each have two parts.
+#     GUID_AA is completely secret and must never be revealed.
+#     GUID_BA is public, GUID_BB is secret.
+#     GUID_CA is public, GUID_CB is secret.
+#     GUID_AB: status not yet stated by Dbug — this draft treats GUID_AB as
+#     SECRET and flags it here for the v2.2 documentation.
+#     Secret parts are never printed. Only GUID_BA and GUID_CA are printed.
+#     The client node is GUID_CA; the Bugworld node itself is GUID_BA.
+#
+# OPEN DECISIONS — DRAFT DEFAULTS CHOSEN, NOT SETTLED (for Dbug):
+#   OPEN-V22-1 (ports): both tenancies cannot bind 2026/5005 at once.
+#     DRAFT DEFAULT: the ROOT tenancy runs the services; the second tenancy
+#     is created QUIET (folders, vault, PTS and server.py materialised, but
+#     no control service or server started, no ports bound).
+#   OPEN-V22-2 (pointer): where the chosen location is recorded.
+#     DRAFT DEFAULT: a public pointer file in the root pair,
+#     .bughub/config/second-pair-pointer.json (paths + public GUID_BA /
+#     GUID_CA of the second tenancy only, no secrets), plus a reciprocal
+#     root-pair-pointer.json in the second pair.
+#   OPEN-V22-3: GUID_AB public/secret status (treated secret, see above).
+#   OPEN-V22-4: whether a quiet second tenancy should record a 5005
+#     bootstrap lease in its own machine database (this draft inherits the
+#     tested script's seeding inside the second pair's own database; it
+#     binds no port).
+# ==============================================================================
+# ==============================================================================
+# initialize_ipo_regime_v2.sh — COMBINED IPO REGIME INITIALIZATION (v2)
+# ==============================================================================
+# STATUS: v2 — BUILT 2026-12-08. RUN 4 SUCCEEDED 2026-12-08 22:38 GMT
+# (first full run: all six steps, "DONE - YOUR TENANCY IS READY");
+# RUN 5, RUN 6, RUN 7, RUN 8 and RUN 9 all SUCCEEDED 2026-12-09 (each
+# run log ends "DONE - YOUR TENANCY IS READY"). Run it only when
+# Douglas says so.
+# INSTALL LOCATION (Douglas, 2026-12-10): the pair does not have to live
+# at $HOME/. If --dbug-root / --bughub-root are given, they are
+# used as-is (the two folders must sit side by side in one folder,
+# named dbug and .bughub, under $HOME). If they are not given,
+# this script ASKS: press Enter to use the usual place ($HOME/dbug
+# + $HOME/.bughub), or type another folder to hold the pair. If
+# the chosen place is not the usual one, the script warns in plain words
+# that $HOME/dbug and $HOME/.bughub will be left completely
+# untouched, and asks for YES before anything is made. The ports do not
+# move with the folders (control service 2026, server 5005), so if
+# something is already answering on 2026 this script stops before
+# making anything. Built from the 2026-12-07 draft (2,596 lines) + the
+# real files + the v2 working draft built 2026-12-08.
+# The known startup crash (Q1: leaseRoutes.js undefined config) is
+# fixed, and the database error found in the first live run of the v1
+# draft (Step 3, 2026-12-08 22:14 GMT — see LIVE RUN below) is fixed
+# too. The full change list is in CHANGES IN V2 below and in the
+# build log (initialize_ipo_regime_v2_BUILD_LOG.md).
+# CHANGES IN V2 (vs the 2026-12-07 draft; full record in the build log)
+#   C-01  Q1 FIXED — the startup crash. leaseRoutes.js is now the REAL
+#         file: it takes (router, config, portAllocator), and the
+#         factory passes config. All five lease routes are restored.
+#   C-02  Q3 — the REAL cellular port allocator is ported (10-port cells,
+#         live bind checks, any count 1-1000, contiguous rejected). The
+#         draft's contiguous allocator is gone, and the factory now
+#         awaits async handlers, as the real factory does.
+#   C-03  Q2 / OPEN-12 FIXED — the schema now matches the live database:
+#         bugworld_instances has is_primary, workspace_root,
+#         protocol_version, health, registered_at, last_heartbeat_at,
+#         deregistered_at, and status DEFAULT 'registered' with no
+#         restrictive CHECK. The REAL instanceRoutes.js is ported
+#         (register with reconcile, heartbeat, deregister, list, get).
+#         database.js now carries the real migration, and
+#         port_allocations carries block_id.
+#   C-04  Q7 — bughub.json now follows the live v1 layout (orchestrator
+#         block with year_port and rollover, primary_bugworld block)
+#         plus the fields implementation B needs. The rollover instant
+#         is the real one from the live file, not the candidate's
+#         placeholder.
+#   C-05  Q13 FIXED — the manifest's literal "<BUGHUB_ROOT>" placeholder
+#         is now the real path $HOME/.bughub/db/bugbase.db.
+#   C-06  Q6 — the package.json "type": "commonjs" change is now
+#         documented (A-12): the real package says "type": "module",
+#         under which the CommonJS orchestrator cannot load at all.
+#   C-07  OPEN-14 — the 5005 bootstrap lease is now recorded in the
+#         machine database from the beginning (Douglas's ruling
+#         2026-12-07 ~21:22 GMT; v2 working draft "UBI on the leased
+#         5005"): PRIMARY instance row, one block row for cell
+#         5000-5009 (mode ipo_bootstrap), one allocation row for port
+#         5005, one lifecycle_events row. Idempotent.
+#   C-08  OPEN-01 — server.py now tries 5005 first, then falls back in
+#         order 2020, 2010, 2000 (v2 working draft, PENDING LOCK).
+#         The installer reads the port the server actually binds from
+#         its log and probes that port. The standalone server.py copy
+#         was updated to match, so the two stay identical.
+#   C-09  OPEN-15 (partial) — the materialized PTS is now recorded in
+#         node_pts. mcp_activations is NOT recorded (OPEN-28): the
+#         raw-TCP server has no health endpoint to record.
+#   C-10  Settled rulings now implemented, not just noted: the machine
+#         registry records UCI at 2004 (the settled post-swap value;
+#         the .ps1 wrote 2002), and the reservation reason says 2004.
+#   C-11  Implementation choice (Q6): implementation B (serviceFactory,
+#         CommonJS, no extra pieces) is the one this installer builds.
+#         Implementation A (the standalone Express main.js) is NOT
+#         built: it needs the express package, hardcodes Windows
+#         paths, and its /bootstrap/authorize gate needs tiangan-core,
+#         which does not exist in this phase (OPEN-29/Q5).
+#   C-12  LIVE-RUN FIX (2026-12-08 22:14 GMT): the database error that
+#         stopped the v1 draft at Step 3. The generated
+#         initialize-bugbase.js used datetime("now") with double
+#         quotes; this VM's SQLite reads double-quoted strings as
+#         column names, so it failed with 'no such column: "now"'.
+#         Fixed to datetime('now'). The same check found a second
+#         instance in the same file (type = "table" → type = 'table')
+#         and proved the whole generated output clean: every other
+#         SQL string literal in the installer already uses single
+#         quotes. Proven by re-running the exact failing step against
+#         a scratch database (see the build log).
+#   What v2 does NOT do (still open, see the OPEN list): the SPAS-07
+#   ping-back handshake to 5005 (OPEN-26); the SPAS-06 "lease pool
+#   begins 5030" reconciliation (OPEN-27); the channel tree (OPEN-05);
+#   the cassette mechanism (out of scope, SCOPE point 1).
+# LIVE RUN 2026-12-08 22:14 GMT (v1 draft, run by Douglas's direction):
+#   FAILED at Step 3 of 6 (exit 1). Steps 1-2 worked (folders, fresh
+#   public codes, sessions, vault, journal). Step 3 created
+#   $HOME/.bughub/ and bugbase.db, then stopped on the database
+#   error fixed in C-12. Nothing was started; nothing listened on
+#   2026 or 5005. Steps 4-6 were never reached, so the Q1 orchestrator
+#   crash is still UNTESTED live — it is fixed in this file and proven
+#   only by the component tests in the build log, not by a live run.
+#   Full log: workspace/tools/sh/initialize_ipo_regime_RUN_2026-12-08.log
+# FILENAME: initialize_ipo_regime_v2.sh (OPEN-00). The v1 draft keeps its
+# name, initialize_ipo_regime.sh, untouched. Whether v2 becomes the
+# installer filename is for Douglas to confirm. The two source scripts
+# were initialize_ipo_regime.ps1 and initialize_bughub.ps1, and Douglas
+# ruled on 2026-12-07 18:45 GMT that they are to be COMBINED into one.
+#
+# HOW TO RUN IT (one command — nothing to work out first):
+#   Open a terminal, go to the folder holding this file, then run:
+#       ./initialize_ipo_regime_v2.sh
+#   Press Enter to accept every default: environment 0, folders under
+#   $HOME/, the control service on port 2026, your server on port
+#   5005 (or the first free fallback port: 2020, 2010, 2000). You will
+#   be asked for a user name and to type the words
+#   INITIALIZE IPO REGIME to confirm. That is all. One run makes one
+#   tenancy.
+#
+# LATER (not this script): the Electron/Tauri packaged executable is
+# what removes this burden entirely for new users — download and
+# double-click, no terminal and no dependencies to install. This
+# script is the VM-test form of that installer.
+#
+# PURPOSE
+#   Materialize, on the admin-m Linux VM, a PRIMARY BUGWORLD IPO regime
+#   in the "initial probationary onboarding" regime phase (Douglas,
+#   2026-12-07 ~20:10 GMT): the dbug foundation (sessions, vault,
+#   identity), the machine-scoped .bughub control plane with its
+#   orchestrator service, and the Path To Server (PTS) for the bugworld
+#   node UNELEVATED_UBI, whose MCP server (server.py) runs on port 5005
+#   and connects to the .bughub orchestrator on port 2026. The
+#   orchestrator is installed, built and started BEFORE the PTS step,
+#   per Douglas's ruling. See SCOPE below — this phase is kept as simple
+#   as possible, on purpose.
+#
+# SOURCES PORTED (read in full 2026-12-07; nothing invented beyond the
+# adaptations listed under ADAPTATIONS):
+#   - workspace/user/files/initialize_ipo_regime.ps1   (600 lines)
+#   - workspace/user/files/initialize_bughub.ps1       (442 lines)
+#   - workspace/user/files/build_bughub_orchestrator.ps1 (1103 lines)
+#   - workspace/user/files/conform_bughub_layout.ps1   (408 lines, layout only)
+#   - ~/memory/governance.md (IPO REGIME entries)
+#   - ~/memory/2026-12-07.md (PTS / scaffold entries)
+#   - workspace/user/files/install_new_bugworld.ps1 (GUID generation only:
+#     New-Fsc62Identifier, BigInteger base-63 conversion)
+#   - workspace/user/files/basic_spas_reference_v2.html (SPAS-30, SPAS-31)
+#   - workspace/user/files/NAMING_AND_ROLES_v0.4_patch_2026-12-07.md
+#     (Rule 7: base_name/code_name and the OCCR, USER-RULED 2026-12-07)
+#   - workspace/user/files/SPAS_v2_patch_2026-12-07.html (SPAS-30
+#     replacement incl. DERIVED node-type rule and OCCR doctrine;
+#     SPAS-31 odd_char_count insert; SPAS-07 VM-test insert; SPAS-44
+#     machine scope; SPAS-27 open-decisions register)
+#   - workspace/user/files/ (real orchestrator files, uploaded 2026-12-07):
+#     leaseRoutes.js, instanceRoutes.js, serviceFactory.js,
+#     portAllocator.js, database.js (ported verbatim in v2, LF endings)
+#   - workspace/goals/spas-governance-and-naming-and-roles/files/
+#     v2-spec-2026-12-08/ (v2 working draft, PENDING LOCK): bootstrap
+#     ports (UCI 2004, UBI 5005 first then 2020/2010/2000, 2005 final
+#     anchor), "UBI on the leased 5005"
+#
+# SETTLED RULINGS THIS DRAFT FOLLOWS
+#   R-01  Default root is $HOME/. dbug is $HOME/dbug/,
+#         .bughub is $HOME/.bughub/. NEVER /dbug/ or /home/dbug/
+#         (VM replacement deletes those; $HOME/dbug/ survived the
+#         2026-12-07 09:36 GMT replacement). INSTALL LOCATION (Douglas,
+#         2026-12-10): a different folder under $HOME may hold the
+#         pair instead, chosen at install time — the pair names stay dbug
+#         and .bughub, only the folder holding them moves, and the pair
+#         at $HOME is left completely untouched. The new pair must
+#         still sit under $HOME (anything outside home is deleted
+#         on a VM replacement) and never inside $HOME/workspace.
+#   R-02  GUIDs are GENERATED FRESH on every run (Douglas's ruling,
+#         2026-12-07 ~19:53 GMT, correcting the earlier reading): GUID_A,
+#         GUID_B and GUID_C are generated at install time from 128-bit
+#         entropy (16 random bytes) converted into a number expressed in
+#         base 63 using the 63 characters of the FSC62+ alphabet
+#         [a-z, 0-9, A-Z, -]. GUID_BA and GUID_CA are then the first 11
+#         characters of GUID_B and GUID_C respectively. The generation
+#         method is a port of New-Fsc62Identifier
+#         (install_new_bugworld.ps1); its alphabet order was verified
+#         identical to Douglas's stated order. There are NO default GUID
+#         values and NO --guid-ba / --guid-ca options in this script.
+#         eDE47BT-H6v and ayDxEiEh0dN were WORKED EXAMPLES ONLY, to show
+#         how the PTS is built; they must never be used as install values.
+#         DECLARED GENERATION (SPAS-31 patch, 2026-12-07): the patch asks
+#         for one declared source or declared generation of the GUIDs
+#         when none exist. This draft's answer is DECLARED GENERATION —
+#         fresh GUIDs on every run; no file is read for GUID values.
+#   R-03  ENV is an optional parameter, default "0". Any FSC62++ characters
+#         are permissible: [a-z, 0-9, A-Z, -, _] (Douglas's ruling,
+#         2026-12-07 ~19:36 GMT). The scripts' old digits-only validation
+#         is superseded.
+#         ENV STATUS (SPAS-30 patch, 2026-12-07): the patch lists the ENV
+#         character set as OPEN (FSC62++ user-ruled vs digits-only
+#         installer scripts, "which rule governs is undecided").
+#         Douglas's chat ruling 2026-12-07 ~19:36 GMT governs: any
+#         FSC62++ characters are permissible, default 0. Recorded here
+#         explicitly so the question does not resurface.
+#   R-04  .bughub orchestrator binds port 2026 (Douglas's scaffold ruling,
+#         2026-12-07 ~19:34 GMT). This SETTLES the 2026-vs-19001 flag: the
+#         .ps1 build output says 19001; this draft adapts it to 2026 (see
+#         ADAPTATIONS). Health: http://127.0.0.1:2026/bughub/v1/health.
+#   R-05  UNELEVATED_UBI MCP server (server.py) binds port 5005 first,
+#         falling back in order 2020, then 2010, then 2000 (v2 working
+#         draft, PENDING LOCK, 2026-12-08). Port 2005 is the final
+#         anchor, kept separate. The installer probes the port the
+#         server actually binds.
+#   R-06  PTS (SPAS-30/31; OCCR USER-RULED 2026-12-07 — NAMING_AND_ROLES
+#         v0.4 patch Rule 7, SPAS-30 doctrine in the SPAS v2 patch
+#         2026-12-07): the memory wall ends at {ENV}. Behind the wall,
+#         the path is built from the node's code_name, NOT from GUID_BA.
+#         code_name = base_name when the base_name length is even;
+#         code_name = base_name + "-" when odd (OCCR; GUID_BA is 11
+#         chars, so the code_name is always GUID_BA + "-").
+#         Expansion: one directory per character of the code_name.
+#         Derived pair: the last two characters of the code_name combined
+#         into one directory. WORKED EXAMPLES ONLY (made-up values, never
+#         install values): for GUID_BA eDE47BT-H6v:
+#         $HOME/dbug/superid/eDE47BT-H6v/0/e/D/E/4/7/B/T/-/H/6/v/-/v-/mcp/server.py
+#         for GUID_BA Xk7-Qm2PzaB (SPAS v2 patch worked example):
+#         $HOME/dbug/superid/Xk7-Qm2PzaB/0/X/k/7/-/Q/m/2/P/z/a/B/-/B-/mcp/server.py
+#         Agent examples (same bugworld): -p ->
+#         $HOME/dbug/agent/Xk7-Qm2PzaB/0/-/p/-p/mcp/server.py ;
+#         x -> $HOME/dbug/agent/Xk7-Qm2PzaB/0/x/-/x-/mcp/server.py
+#   R-07  Execution sequence (locked scaffold, 2026-12-07 ~19:34 GMT):
+#         (1) hierarchy check — if $HOME/.bughub/ does not exist,
+#         HALT and OFFER reinstatement of the primary pair; (2) materialize
+#         dbug/workspace sessions for GUID_BA/ENV and GUID_CA/ENV;
+#         (3) materialize .bughub; (4) npm install, node src/main.js
+#         --dry-run, start orchestrator, verify health at :2026;
+#         (5) materialize the UBI PTS with embedded Python; (6) write
+#         server.py, start it on 5005, verify it reaches the orchestrator.
+#   R-08  Sibling-pair rule: one .bughub + dbug pair per directory under
+#         $HOME/; $HOME/.bughub/ is the machine-scoped BIGGEST
+#         BROTHER OF ALL; its orchestrator is the NUMBER ONE PRIMARY TOP
+#         SENIORITY BIG BROTHER.
+#   R-09  Confirmation phrase: the operator must type exactly
+#         "INITIALIZE IPO REGIME" to proceed (kept from the .ps1 pattern).
+#   R-10  Existing files are never overwritten (kept from the .ps1 build
+#         script's New-TextFile behaviour). An existing .bughub control
+#         plane is never modified — only missing files/directories are
+#         created. An existing dbug root does NOT cause a refusal (the
+#         .ps1 refusal is superseded by the scaffold, which materializes
+#         into the existing $HOME/dbug/).
+#   R-11  VM TEST, BOOTSTRAP ONLY (SPAS-07 patch, USER-RULED 2026-12-07):
+#         for the combined initialisation script on the VM, the
+#         UNELEVATED_UBI server.py starts on port 5005 and connects to
+#         the .bughub orchestrator on 2026, which must already be
+#         installed, built and started. The script materialises the PTS
+#         itself in Python, without the cassette mechanism and without
+#         the activate-bugworld-node service. 5005 is the initial
+#         bootstrap port only; port 2005 remains the final anchor, and
+#         the two are kept separate in code (see OPEN-17).
+#   R-12  NODE-TYPE DERIVATION (SPAS-30 DERIVED rule, SPAS v2 patch
+#         2026-12-07): for an FSC62+ name, an uppercase letter present
+#         means superid; no uppercase letter and at least one numeral
+#         means openid; neither means the name is invalid for both
+#         types and must be REGENERATED. Applied to GUID_B/GUID_BA at
+#         generation time (see S-02/S-03). The same validity check is
+#         applied to GUID_C/GUID_CA as an ASSUMPTION — the client
+#         node's type is not stated in the patch.
+#   R-13  DESIGN — "make this easy for new users like me" (Douglas,
+#         2026-12-07 ~20:07 GMT). See the DESIGN section below.
+#   R-14  PHASE — "initial probationary onboarding" regime phase
+#         (Douglas, 2026-12-07 ~20:10 GMT). Keep it as simple as
+#         possible; that is what this phase is for. See SCOPE below.
+#
+# DESIGN — "MAKE THIS EASY FOR NEW USERS LIKE ME" (Douglas, 2026-12-07
+# ~20:07 GMT; further input ~20:07 GMT: new users may not know very
+# much about how to run a script or install dependencies)
+#   1. Plain words on screen. No unexplained jargon in anything the
+#      user reads. Where a technical term must appear (GUID_BA, PTS,
+#      orchestrator), its plain meaning is given in the same line the
+#      first time it appears.
+#   2. Safe defaults everywhere. ENV 0, paths under $HOME/,
+#      ports 2026 and 5005. A new user can accept every default and
+#      still get a working tenancy.
+#   3. One run, one tenancy. The script takes the user through the six
+#      steps in order and says what it just did and what happens next.
+#   4. No bare errors. Every failure or halt says, in plain words, what
+#      went wrong and what the user should do next.
+#   5. Dependencies are CHECKED, never installed. The check runs first,
+#      before anything else. If something is missing the script stops
+#      and says which thing it is, what it is in one simple sentence,
+#      and exactly how to get it. No sudo, no package-manager installs
+#      — that needs Douglas's say-so.
+#
+# SCOPE — THE "INITIAL PROBATIONARY ONBOARDING" REGIME PHASE (Douglas,
+# 2026-12-07 ~20:10 GMT). Keep it as simple as possible; that is what
+# this phase is for. Exactly four points — nothing else belongs here:
+#   1. No cassette mechanism. The script does not install, load or run
+#      any cassette, and it does not use the activate-bugworld-node
+#      service. (The ported database plan still contains a
+#      cassette_provenance table and cassette-labelled port rows, copied
+#      word for word from initialize_bughub.ps1; they are unused. The
+#      ported setup program also prints two lines naming the anchor
+#      services; those are labels only, not a mechanism. Verified
+#      2026-12-07: no code in this script touches a cassette.)
+#   2. No services in dbug. Nothing is installed as a service under
+#      $HOME/dbug/ — no service files, no system services.
+#   3. Just one service called orchestrator, in .bughub. The
+#      orchestrator is the only service this script installs and
+#      starts, and it lives in $HOME/.bughub/src/. It is run
+#      directly (node main.js), not installed as a system service.
+#   4. Just one MCP server file called server.py, for the
+#      UNELEVATED_UBI node. server.py is a file, not an installed
+#      service: it is written to its PTS path and run directly from
+#      there (python3 server.py) on port 5005.
+#   Anything beyond these four points is out of scope for this phase.
+#   If a later phase needs more, that phase must say so by ruling.
+#
+# ADAPTATIONS (deliberate changes from the .ps1 sources, all flagged here)
+#   A-01  Port 19001 -> 2026 in service.manifest.json and config/defaults.json
+#         (R-04 settles the flag).
+#   A-02  Orchestrator source lives in $HOME/.bughub/src/ per the
+#         scaffold, NOT in .bughub/services/orchestrator/ per the .ps1
+#         build. Therefore config.js resolves the service root as
+#         <bughub>/src (was <bughub>/services/orchestrator), the
+#         manifest "entry" is "main.js" (was "src/main.js", which would
+#         resolve to src/src/main.js in this layout), and the package.json
+#         scripts are "node main.js" / "node main.js --dry-run" (were
+#         "node src/main.js" / "node src/main.js --dry-run").
+#   A-03  config.js BUGHUB_ROOT default 'C:\.bughub' -> '$HOME/.bughub'.
+#   A-04  .bughub/db/bugbase.db is created (see OPEN-02): the scaffold shows
+#         no db/ under .bughub, but the ported orchestrator's config.js
+#         throws unless <bughub>/db/bugbase.db exists, so step 4 could not
+#         run without it. The machine database is created with the
+#         initialize_bughub.ps1 schema and initializer.
+#   A-05  .bughub/logs/ and .bughub/runtime/ are created (see OPEN-02):
+#         the scaffold omits them; initialize_bughub.ps1 and
+#         conform_bughub_layout.ps1 expect them, and the schema/initializer
+#         files live in runtime/.
+#   A-06  The scaffold names the secrets files bugworld_session_*.json;
+#         the .ps1 names them BUGWORLD_SECRETS.json and <timestamp>.json.
+#         This draft writes bugworld_session_vault.json (master vault,
+#         schema v2) and bugworld_session_<timestamp>.json (dated public
+#         record, schema v1). Exact filenames PENDING LOCK (see OPEN-06).
+#   A-07  The .ps1 writes identity.json under
+#         channel/{GUID_BA}/{ENV}/{ProtocolVersion}/config/. The scaffold
+#         places identity.json in the BA session config and omits channel/.
+#         This draft follows the scaffold (see OPEN-05).
+#   A-08  Windows icacls ACLs are mapped to Linux chmod 700 (restricted
+#         directories) / 600 (restricted files). This mapping is the obvious
+#         one but was NOT ruled (see OPEN-07).
+#   A-09  GUID generation is a port of New-Fsc62Identifier
+#         (install_new_bugworld.ps1): 16 crypto-random bytes, read as an
+#         unsigned little-endian BigInteger, converted to base 63 by
+#         repeated division, 22 digits, each digit indexing the FSC62+
+#         alphabet. Alphabet order verified identical to Douglas's
+#         stated order [a-z, 0-9, A-Z, -] (install_new_bugworld.ps1
+#         line 64). The SAME alphabet string appears in
+#         initialize_ipo_regime.ps1 ($Script:Fsc62Plus =
+#         'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-');
+#         both files match Douglas's stated FSC62+ order. This REPLACES
+#         the char-picking method of initialize_ipo_regime.ps1
+#         (New-Fsc62Identity), per Douglas's ruling 2026-12-07 ~19:53 GMT.
+#         The base-63 method has no uppercase guarantee; validity is
+#         enforced by regenerating until the base name satisfies the
+#         SPAS-30 DERIVED rule (S-02/S-03).
+#   A-10  Service PIDs are written to .bughub/runtime/orchestrator.pid and
+#         .bughub/runtime/ubi-server.pid so the services can be stopped
+#         later. No PID convention exists in the .ps1 set.
+#   A-11  server.py is an adaptation of the real dsa_1 file
+#         (C:\dbug\team\8nrFLQ2s1Yp\0\000000\dsa_1\mcp\server.py),
+#         not the .ps1 set: same length-prefixed JSON/TCP protocol,
+#         port 2100 -> 5005 (bootstrap; 2005 kept separate), and one
+#         fix — an empty connection is closed and the server keeps
+#         serving, instead of the original "if not d: break", which
+#         stopped the whole server. See OPEN-01.
+#   A-12  package.json "type": "commonjs" (Q6, now documented): the real
+#         package.json says "type": "module", under which the CommonJS
+#         orchestrator files cannot load at all (require is not defined
+#         in ES module scope — proven). The draft changed the type
+#         without recording it; v2 records the change here.
+#   A-13  The 5005 bootstrap lease is seeded in the machine database
+#         (OPEN-14): PRIMARY instance row, one block row for cell
+#         5000-5009 (mode ipo_bootstrap), one allocation row for port
+#         5005, one lifecycle_events row. The mode name is admin-p's
+#         suggestion, not a ruling.
+#   A-14  server.py tries 5005 first, then 2020, 2010, 2000 (v2 working
+#         draft, PENDING LOCK). The reply carries the port actually
+#         bound. The standalone server.py copy was updated to match.
+#   A-15  The materialized PTS is recorded in node_pts (OPEN-15,
+#         partial). mcp_activations is not recorded (OPEN-28).
+#   A-16  bughub.json follows the live v1 layout (OPEN-04): year_port
+#         under orchestrator with the real rollover instant,
+#         primary_bugworld block, settled anchors in port_doctrine.
+#   A-17  The schema follows the live database shape (OPEN-12):
+#         bugworld_instances with is_primary and the migration columns,
+#         port_allocations with block_id; the UCI anchor is 2004.
+#   A-18  The database error found in the first live run (2026-12-08
+#         22:14 GMT, Step 3) is fixed: datetime('now') with single
+#         quotes, and type = 'table' with single quotes (C-12). The
+#         whole generated output was checked for double-quoted SQL
+#         string literals; no others remain.
+#
+# SECRECY (Douglas, 2026-12-07 ~19:56 GMT; confirmed by
+# initialize_ipo_regime.ps1 in its own words — GUID_BA and GUID_CA are
+# PUBLIC; only the full-length values are secret)
+#   SECRET — GUID_A, GUID_B, GUID_C (the full 22-character values).
+#   They appear ONLY in the restricted master vault
+#   (workspace/.secrets/bugworld_session_vault.json, 0600). NEVER print
+#   them, NEVER put them in the public record, NEVER log them. The
+#   script's output refers to them only by role name, never by value.
+#   GUID_A is the API key (strictly private); GUID_B and GUID_C are
+#   identification codes and also secret.
+#   PUBLIC — GUID_BA and GUID_CA (the 11-character base names). The
+#   script prints them on screen labelled "Public BUGWORLD identity
+#   (GUID_BA)" and "Public CLIENT identity (GUID_CA)" (as the .ps1 does).
+#   GUID_BA goes in the dated public record (with environment, protocol
+#   version, peer mode — no full GUIDs, no GUID_CA). Both base names
+#   appear in identity.json, guid_ca.json, the recovery journal, and as
+#   directory names (sessions/{GUID_BA}/, sessions/{GUID_CA}/, and
+#   GUID_BA in the PTS path). Directories holding secrets are 0700;
+#   secret files are 0600.
+#
+# SETTLED — FORMERLY OPEN, NOW RULED (kept here so deprecated decisions
+# cannot resurface as open questions; do not delete)
+#   S-01  (was OPEN-12) OCCR: USER-RULED 2026-12-07 (NAMING_AND_ROLES
+#         v0.4 patch Rule 7; SPAS-30 doctrine in the SPAS v2 patch
+#         2026-12-07). code_name = base_name when the base_name length
+#         is even; code_name = base_name + "-" when odd. Settled
+#         2026-12-07.
+#   S-02  (was OPEN-13) Node-type derivation: SPAS-30 DERIVED rule (SPAS
+#         v2 patch 2026-12-07). For an FSC62+ name: an uppercase letter
+#         present means superid; no uppercase letter and at least one
+#         numeral means openid; neither means the name is invalid for
+#         both types and must be regenerated. Settled 2026-12-07.
+#   S-03  (was OPEN-19) Uppercase guarantee: settled as a consequence of
+#         S-02. A GUID_BA with neither an uppercase letter nor a numeral
+#         must be REGENERATED, not merely warned about. Generation code
+#         now enforces this (see the GUID resolution section). The
+#         ~1-in-120,000 chance of a base name with no uppercase letter
+#         is handled by regeneration, not warning. Settled 2026-12-07.
+#
+# RENUMBERING NOTE (2026-12-07): the OPEN list was renumbered when
+# S-01/S-02/S-03 were settled and new items added. Old OPEN-14 is now
+# OPEN-12, old OPEN-15 is now OPEN-13, old OPEN-16 is now OPEN-14, old
+# OPEN-17 is now OPEN-15, old OPEN-18 is now OPEN-16. OPEN-00 to
+# OPEN-11 are unchanged.
+#
+# OPEN — DO NOT TREAT AS DECIDED
+#   OPEN-00  Filename: this file is initialize_ipo_regime_v2.sh. The v1
+#            draft keeps its name, untouched. Whether v2 becomes the
+#            installer filename is for Douglas to confirm.
+#   OPEN-01  server.py protocol: SETTLED 2026-12-07 from the real file
+#            (C:\dbug\team\8nrFLQ2s1Yp\0\000000\dsa_1\mcp\server.py,
+#            uploaded by Douglas). The project's "MCP server" is NOT
+#            standard MCP JSON-RPC: it is a raw TCP server, one message
+#            per connection, each message a JSON object with a 4-byte
+#            big-endian length prefix, replies framed the same way.
+#            server.py implements that protocol on 127.0.0.1, trying
+#            5005 first and falling back in order 2020, 2010, 2000 (v2
+#            working draft, PENDING LOCK, 2026-12-08); 2005 is the
+#            final anchor, kept separate. Remaining OPEN sub-items:
+#            which actions UBI needs beyond FORCE_ATA_CLI (UNVERIFIED),
+#            and host 127.0.0.1 vs BUGWORLD_HOST=0.0.0.0 (UNVERIFIED).
+#   OPEN-02  .bughub layout gaps: the scaffold has no db/, logs/, runtime/
+#            or services/ under .bughub, while conform_bughub_layout.ps1
+#            expects config/bughub.json, db/bugbase.db, logs/, runtime/,
+#            .archive/, services/. The scaffold also places a bugbase.db in
+#            the dbug BA session db/ (not in .bughub), while
+#            initialize_bughub.ps1 puts bugbase.db at the .bughub ROOT and
+#            the orchestrator's config.js requires <bughub>/db/bugbase.db.
+#            This draft follows the scaffold for what it specifies and
+#            creates db/, logs/ and runtime/ as well (A-04, A-05) so the
+#            orchestrator can start. Which layout is canonical, whether
+#            there is one database or two, and what the session bugbase.db
+#            is for, all await Douglas's ruling. The session bugbase.db is
+#            created with the initialize_bughub.ps1 schema (the only schema
+#            in evidence); its intended contents are PENDING LOCK.
+#   OPEN-03  main.ts vs main.js: the scaffold says .bughub/src/main.ts; the
+#            .ps1 build writes JavaScript main.js. This draft ports the
+#            .ps1 JavaScript orchestrator into src/ as main.js + routes +
+#            supporting files. No TypeScript rewrite has been invented.
+#            (conform_bughub_layout.ps1 line 400 also calls the orchestrator
+#            "the TypeScript reference implementation".)
+#   OPEN-04  config/bughub.json contents: RESOLVED FOR THIS PHASE in v2.
+#            This installer writes the live v1 layout (orchestrator
+#            block with year_port and rollover, primary_bugworld block)
+#            plus the fields the ported orchestrator's config.js
+#            requires (machine_name, database.driver,
+#            control.listen_host/listen_port/api_prefix,
+#            port_doctrine.secondary_lease_range_start/end), and the
+#            settled anchors (UCI 2004, UBI 2005) in port_doctrine.
+#            The v2-candidate shape (schema_version 2, UCI 2002,
+#            UBI 2008, peer_api 2007, placeholder rollover instant)
+#            was NOT adopted: it contradicts settled rulings.
+#   OPEN-05  The .ps1 creates a channel/{GUID_BA}/{ENV}/{ProtocolVersion}/
+#            config/ tree (identity.json, config-reference.json,
+#            peers.json). The scaffold omits channel/ and places
+#            identity.json in the BA session config. This draft follows the
+#            scaffold and does not create channel/, config-reference.json
+#            or peers.json. Whether the channel tree is still wanted is OPEN.
+#   OPEN-06  Secrets filenames (see A-06): bugworld_session_vault.json and
+#            bugworld_session_<timestamp>.json are this draft's reading of
+#            the scaffold's bugworld_session_*.json pattern. PENDING LOCK.
+#   OPEN-07  Linux permission mapping (see A-08): chmod 700/600 in place of
+#            Windows icacls. Not ruled.
+#   OPEN-08  Foundation differences: initialize_ipo_regime.ps1 and
+#            install_new_bugworld.ps1 build different foundations (GUID
+#            generation method, identity/vault contents, hard-coded 'dbug'
+#            client profile in the latter). This draft ports
+#            initialize_ipo_regime.ps1 only. Whether install_new_bugworld
+#            is the additional-instance procedure and NOT part of the
+#            combined script is still to be confirmed by Douglas.
+#   OPEN-09  reset_bugworld.ps1 as uploaded is a placeholder (prints "not
+#            been implemented yet", exits 1), yet NAMING_AND_ROLES rests
+#            ownership rights over GUID_BA/GUID_CA on having run it (even
+#            in simulation mode). Unresolved.
+#   OPEN-10  Three-port separation: PRIMARY orchestrator 2005 (v2; v1 was
+#            2003), .bughub orchestrator 2026 (R-04), MCP server 5005
+#            (R-05). Recorded here so the three are not conflated. The
+#            2002/2004 swap (agent-dashboard 2002, UCI anchor 2004,
+#            PENDING LOCK) is settled: v2 writes UCI 2004 in the
+#            machine registry and in the reservation reason (the .ps1
+#            wrote the pre-swap 2002; the change is recorded, not
+#            silent). UBI anchor 2005.
+#   OPEN-11  list_services.ps1 and validate_ipo_foundation.ps1 are
+#            referenced by scripts in the set but were not uploaded. The
+#            set may be incomplete.
+#   OPEN-12  (was OPEN-14) RESOLVED IN V2. The schema now follows the
+#            live database shape (is_primary, workspace_root,
+#            protocol_version, health, registered_at, last_heartbeat_at,
+#            deregistered_at; status DEFAULT 'registered', no
+#            restrictive CHECK), and the REAL instanceRoutes.js is
+#            ported, so its INSERT succeeds. Proven by test in the
+#            build log (schema + real INSERT against a scratch DB).
+#   OPEN-13  (was OPEN-15) The manifest declares logging
+#            "winston-daily-rotate" but no winston dependency is installed
+#            (package.json dependencies are {}) and logger.js writes JSON
+#            lines to stdout. Pre-existing inconsistency, ported verbatim.
+#   OPEN-14  (was OPEN-16) RESOLVED IN V2. The 5005 bootstrap lease is
+#            seeded in the machine database from the beginning
+#            (Douglas's ruling 2026-12-07 ~21:22 GMT; v2 working draft
+#            "UBI on the leased 5005"): PRIMARY instance row, one
+#            block row for cell 5000-5009 (mode ipo_bootstrap), one
+#            allocation row for port 5005, one lifecycle_events row.
+#            Idempotent. See also OPEN-23 (5005 wording) and OPEN-26
+#            (the ping-back handshake is NOT implemented).
+#   OPEN-15  (was OPEN-17) PARTLY RESOLVED IN V2. The materialized PTS
+#            is now recorded in node_pts (all values known, no
+#            invention). The activation is still NOT recorded in
+#            mcp_activations: the raw-TCP server has no health endpoint
+#            to record, and inventing one would be fabrication
+#            (OPEN-28).
+#   OPEN-16  (was OPEN-18) Case collisions: one directory per character in
+#            a mixed-case alphabet works on Linux (case-sensitive) but A
+#            and a are the same directory on default Windows/macOS
+#            filesystems, so PTS paths would merge there. The VM test
+#            proceeds with literal characters; the Electron/Tauri build
+#            will need a case-folding or hashing strategy. (SPAS-30 patch
+#            open question; SPAS-27 register.)
+#   OPEN-17  Finalisation sequence (SPAS-07 patch, 2026-12-07): whether
+#            the combined script also performs the finalisation sequence
+#            (bind 2005, receipt, ping-back, release 5005). Patch
+#            proposal: no, bootstrap only. This draft is bootstrap only
+#            (R-11). RULED 2026-12-07 ~21:05 GMT (Douglas): the move
+#            happens LATER, not in this script — later on the binding
+#            moves from 5005 to 2005. The script stays bootstrap only;
+#            the finalisation sequence itself is a later step, not yet
+#            specified in this draft.
+#   OPEN-18  Declined re-instatement (SPAS-44 open question 1, patch
+#            2026-12-07): what the script does if the user declines the
+#            re-instatement of the primary .bughub. Current behaviour:
+#            prints a warning and exits 1 with no changes made. That
+#            behaviour is UNRULED — recorded here, not decided.
+#   OPEN-19  Pair placement depth (SPAS-44 open question 2): direct
+#            subdirectories only, or any depth under $HOME/? This
+#            draft installs the primary pair at the $HOME/ root
+#            only.
+#   OPEN-20  Subordinate orchestrator port/registration contract (SPAS-44
+#            open question 3): the port and registration contract for a
+#            subordinate orchestrator, since 2026 is machine-scoped
+#            (SPAS-03).
+#   OPEN-21  Deference endpoint contract (SPAS-44 open question 4): the
+#            endpoint contract by which a subordinate orchestrator defers
+#            to the biggest brother.
+#   OPEN-22  Content source before the repositories are recreated
+#            (SPAS-44 open question 5): the source of the .bughub and
+#            dbug contents before the repositories are recreated. This
+#            draft generates them from the .ps1 heredocs (the only source
+#            in evidence).
+#   OPEN-23  5005 wording (SPAS-27 register; SPAS-06, SPAS-07): leased,
+#            stolen, or the reserved cell-00 bootstrap port? v2 treats
+#            5005 as LEASED for the bootstrap (a seeded lease, mode
+#            ipo_bootstrap; see OPEN-14), following Douglas's ruling
+#            and the v2 working draft. The ping-back/promotion wording
+#            is still open (OPEN-26).
+#   OPEN-24  SPAS-30 placement (SPAS-30 patch open question; SPAS-27
+#            register): does SPAS-30 belong in SPAS or in the Identity
+#            and PTS file (File 2)?
+#   OPEN-25  docker-compose.yml port map (uploaded 2026-12-07) uses the
+#            2001-2012 scheme: orchestrator 2002, agent-dashboard 2003,
+#            bugswitch-control 2005, calculator-electron 2007,
+#            maths-reader 2008. This conflicts with the settled rulings
+#            (orchestrator 2026, agent-dashboard 2002, UCI anchor 2004,
+#            UBI anchor 2005). RULED 2026-12-07 ~21:05 GMT (Douglas):
+#            the settled rulings govern for these ports — the .bughub
+#            orchestrator is on 2026, the MCP server binds 5005, and
+#            LATER the binding moves to 2005, which is canonical
+#            thereafter for the PRIMARY instance of the BUGWORLD
+#            project. Other instances do NOT get 2005: they lease ports
+#            from the PRIMARY .bughub orchestrator as and when the need
+#            arises. Still OPEN: the status of the other 2001-2012
+#            service ports in the compose file (tiangan-core 2001 was
+#            confirmed by Douglas 2026-12-07; the rest unruled). Note
+#            the compose file is also the source of the v2-candidate's
+#            2007/2008 values (see the comparison report, section 5.4).
+#   OPEN-26  SPAS-07 ping-back handshake (NEW in v2): Douglas ruled
+#            2026-12-07 ~21:22 GMT that the .bughub orchestrator should
+#            message back to 5005 confirming its legality, but the
+#            lease cannot be confirmed before connecting. The seeded
+#            lease (OPEN-14) is the "hard-code the prior lease
+#            agreement into a table" half of that ruling. The
+#            message-back half (nonce, ping, healthy, then
+#            promotion_confirmed) is NOT implemented: the protocol is
+#            a proposal, not a ruling, and "promotion_confirmed" is
+#            UNVERIFIED admin-q wording. For this phase the Step 6
+#            probe (server answers + orchestrator answers) is the
+#            verification.
+#   OPEN-27  SPAS-06 "lease pool begins 5030" (NEW in v2): SPAS-06
+#            reserves cells 00-02 (5000-5029) for temporary IPO ports
+#            and says the lease pool begins at 5030, but the real
+#            allocator and the live reservation both start the pool at
+#            5000. v2 does NOT change the pool start: the seeded 5005
+#            lease makes the cellular allocator skip cell 5000-5009
+#            anyway, so 5005 is protected in practice. The 5030
+#            reconciliation is still open.
+#   OPEN-28  mcp_activations not recorded (NEW in v2): the table
+#            requires a health_endpoint, and the raw-TCP server has no
+#            HTTP health endpoint. Recording one would invent it.
+#            The PTS itself IS recorded (OPEN-15).
+#   OPEN-29  /bootstrap/authorize gate (NEW in v2; Q5): the gate in the
+#            real main.js (implementation A) checks that the PRIMARY
+#            bugworld exists, that tiangan-core's manifest exists, and
+#            that the root is exactly C:\dbug. It is NOT in this phase:
+#            tiangan-core does not exist yet in IPO, and the gate's
+#            paths are Windows-hardcoded. The orchestrator listens on
+#            127.0.0.1 only, which is this phase's access control.
+#
+# REQUIREMENTS (checked FIRST, before anything else is done — see the
+# dependency check at the top of the script. Nothing is installed for
+# you; if something is missing the script stops and tells you, in
+# plain words, what it is and exactly how to get it.)
+#   bash — the shell this script runs in.
+#   python3 — the language the installer uses to make your secret codes
+#     and build your server's path.
+#   node >= 22.5 (with node:sqlite built in) — the program that runs
+#     the control service.
+#   npm — installs the control service's extra pieces; it comes with
+#     Node.js.
+#   git — the tool for getting code from the internet. This draft does
+#     not call git itself; it is checked because the installer family
+#     expects it to be there.
+#   curl — a small tool for checking that a web address answers (used
+#     for the health checks).
+#   Verified on this VM 2026-12-07: Python 3.12.3, Node v24.22.1,
+#   npm 10.9.4, git; node:sqlite works.
+#
+# USAGE
+#   ./initialize_ipo_regime.sh [--env <FSC62++ string>] [--user-name <name>]
+#       [--protocol-version <version>]
+#   Defaults: --env 0 --protocol-version 2026 --user-name (prompted)
+#   GUID_A, GUID_B and GUID_C are generated fresh on every run (R-02);
+#   there are no --guid-ba / --guid-ca options and no default GUID values.
+#
+#   The operator must type exactly: INITIALIZE IPO REGIME
+# ==============================================================================
+
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Install roots (R-01, as extended 2026-12-10). The DEFAULT pair lives at
+# the root of $HOME. Never /dbug/ or /home/dbug/. These are plain
+# variables, not readonly: the install-location step below may change
+# them (by option or by the operator's answer) before anything is made.
+# HATCH_ROOT used to be defined here; it was never used anywhere, so it
+# is gone — DEFAULT_PARENT is the folder that holds the pair.
+# ---------------------------------------------------------------------------
+DEFAULT_PARENT="$HOME"
+DBUG_ROOT="$DEFAULT_PARENT/dbug"
+BUGHUB_ROOT="$DEFAULT_PARENT/.bughub"
+DBUG_ROOT_GIVEN=false
+BUGHUB_ROOT_GIVEN=false
+
+readonly FSC62PLUS="abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"
+readonly FSC62PLUSPLUS="abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-_"
+
+ORCHESTRATOR_PORT=2026
+UBI_PORT=2005
+REQUESTED_ORCHESTRATOR_PORT=""
+REQUESTED_UBI_PORT=""
+PROTOCOL_VERSION_DEFAULT="2026"
+BUGWORLD_YEAR=2026
+TRANSITION_UTC="2027-02-06T15:56:07.253204Z"
+NOW_UTC=""
+FORK_MODE=""            # root | non-root | child
+ROOT_PARENT="/"
+CHOSEN_LOCATION=""
+PROJECT_NAME="bugworld_project_0"
+PROJECT_NAME_GIVEN=false
+INSTANCE_COUNT=1
+INSTANCE_COUNT_GIVEN=false
+PAIR_INDEX=""
+SENIORITY=""
+CHILD_TENANCY=false
+CONFIRMED=false
+
+ENV_VALUE="0"
+PROTOCOL_VERSION="$PROTOCOL_VERSION_DEFAULT"
+USER_NAME=""
+ENV_GIVEN=false
+SECOND_PAIR_PARENT=""
+SECOND_PAIR_ANSWERED=true
+QUIET_TENANCY=false
+ALLOW_OUTSIDE_HOME=false
+SECOND_GUID_BA=""
+SECOND_GUID_CA=""
+
+# ---------------------------------------------------------------------------
+# Logging helpers (port of the .ps1 Write-Section / Write-Info / Write-Ok /
+# Write-Warn / Write-Fatal functions).
+# ---------------------------------------------------------------------------
+log_section() { printf '\n%s\n' "$1"; }
+log_info()    { printf 'INFO %s\n' "$1"; }
+log_ok()      { printf 'OK %s\n' "$1"; }
+log_warn()    { printf 'WARN %s\n' "$1"; }
+log_fatal()   { printf 'STOPPED: %s\n' "$1" >&2; exit 1; }
+
+# ---------------------------------------------------------------------------
+# DEPENDENCY CHECK — runs FIRST, before anything else is done (DESIGN 5).
+# Nothing is installed for you. If something is missing, the script
+# stops here and says, in plain words, which thing it is, what it is,
+# and exactly how to get it. Then run the installer again.
+# ---------------------------------------------------------------------------
+check_dependency() {
+    local _cmd="$1" _what="$2" _how="$3"
+    if command -v "$_cmd" >/dev/null 2>&1; then
+        return 0
+    fi
+    printf '\n%s\n' "This installer needs $_cmd, and it is not installed on this computer."
+    printf '%s\n' "What it is: $_what"
+    printf '%s\n' "How to get it: $_how"
+    printf '%s\n' "Nothing has been changed. Please install it, then run this installer again."
+    exit 1
+}
+
+check_dependency python3 "Python 3 — the language this installer uses to make your secret codes and build your server's path." "On Ubuntu or Debian, run: sudo apt install python3 — or download it from https://www.python.org/downloads/"
+check_dependency node "Node.js — the program that runs the control service. You need version 22.5 or newer." "Download it from https://nodejs.org/en/download — pick the version for your computer (22.5 or newer)."
+check_dependency npm "npm — the tool that installs the control service's extra pieces. It normally comes with Node.js." "Install Node.js (see above) — npm comes with it."
+check_dependency git "Git — the tool for getting code from the internet." "On Ubuntu or Debian, run: sudo apt install git — or download it from https://git-scm.com/downloads"
+check_dependency curl "curl — a small tool for checking that a web address answers." "On Ubuntu or Debian, run: sudo apt install curl"
+
+# Node >= 22.5 is required for the built-in node:sqlite module.
+NODE_VERSION="$(node --version | sed 's/^v//')"
+NODE_MAJOR="${NODE_VERSION%%.*}"
+NODE_MINOR="$(printf '%s' "$NODE_VERSION" | cut -d. -f2)"
+if [ "$NODE_MAJOR" -lt 22 ] || { [ "$NODE_MAJOR" -eq 22 ] && [ "$NODE_MINOR" -lt 5 ]; }; then
+    printf '\n%s\n' "Your Node.js is version $NODE_VERSION, but this installer needs version 22.5 or newer."
+    printf '%s\n' "Please update Node.js from https://nodejs.org/en/download, then run this installer again. Nothing has been changed."
+    exit 1
+fi
+node -e "require('node:sqlite')" 2>/dev/null || {
+    printf '\n%s\n' "Your Node.js does not include its built-in database piece (node:sqlite), which the control service needs."
+    printf '%s\n' "Please install Node.js version 22.5 or newer from https://nodejs.org/en/download, then run this installer again. Nothing has been changed."
+    exit 1
+}
+
+# ---------------------------------------------------------------------------
+# Usage / argument parsing
+# ---------------------------------------------------------------------------
+usage() {
+    cat <<'EOF_USAGE'
+Usage: initialize_ipo_regime.v2.2-draft2.sh
+       [--root [--root-parent <folder>] |
+        --non-root [--location <folder>] [--project-name <name>]
+                   [--instances <1-10>]]
+       [--env <name>] [--user-name <display name>]
+       [--protocol-version <version>] [--now-utc <ISO instant>]
+
+DRAFT v2.2 second draft (pre-foundation, not locked, local only).
+The fork: scenario one installs the sibling pair at the root
+(Orchestrator on the year port, 2026 in Bugworld 2026; unelevated UBI
+straight to canonical 2005). Scenario two (--non-root, or answer NO to
+the fork question) installs bugworld_project_0 (renameable) at a chosen
+location, nested bugworld_project_1..9, 1-10 instances, 5000-series
+ports (pair 1: 5005/5026 ... pair 10: 5905/5926, DBPA bump +10000).
+
+Questions (Enter accepts defaults): root run asks 4 — fork, username,
+ENV, confirmation phrase. Chosen-location run asks 7 — fork, username,
+ENV, location, project name, instance count, confirmation phrase.
+Options supplied are not asked. You must type INITIALIZE IPO REGIME.
+EOF_USAGE
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --env)                ENV_VALUE="$2"; ENV_GIVEN=true; shift 2 ;;
+        --user-name)          USER_NAME="$2"; shift 2 ;;
+        --protocol-version)   PROTOCOL_VERSION="$2"; shift 2 ;;
+        --dbug-root)          DBUG_ROOT="$2"; DBUG_ROOT_GIVEN=true; shift 2 ;;
+        --bughub-root)        BUGHUB_ROOT="$2"; BUGHUB_ROOT_GIVEN=true; shift 2 ;;
+        --root)               FORK_MODE="root"; shift ;;
+        --root-parent)        ROOT_PARENT="$2"; FORK_MODE="root"; shift 2 ;;
+        --non-root)           FORK_MODE="non-root"; shift ;;
+        --location)           CHOSEN_LOCATION="$2"; FORK_MODE="non-root"; shift 2 ;;
+        --project-name)       PROJECT_NAME="$2"; PROJECT_NAME_GIVEN=true; FORK_MODE="non-root"; shift 2 ;;
+        --instances)          INSTANCE_COUNT="$2"; INSTANCE_COUNT_GIVEN=true; FORK_MODE="non-root"; shift 2 ;;
+        --now-utc)            NOW_UTC="$2"; shift 2 ;;
+        --pair-index)         PAIR_INDEX="$2"; shift 2 ;;
+        --seniority)          SENIORITY="$2"; shift 2 ;;
+        --orchestrator-port)  ORCHESTRATOR_PORT="$2"; REQUESTED_ORCHESTRATOR_PORT="$2"; shift 2 ;;
+        --ubi-port)           UBI_PORT="$2"; REQUESTED_UBI_PORT="$2"; shift 2 ;;
+        --child-tenancy)      CHILD_TENANCY=true; FORK_MODE="child"; CONFIRMED=true; shift ;;
+        --second-pair-parent) SECOND_PAIR_PARENT="$2"; SECOND_PAIR_ANSWERED=true; shift 2 ;;
+        --no-second-pair)     SECOND_PAIR_PARENT=""; SECOND_PAIR_ANSWERED=true; shift ;;
+        --quiet-tenancy)      QUIET_TENANCY=true; shift ;;
+        --allow-outside-home) ALLOW_OUTSIDE_HOME=true; shift ;;
+        --help|-h)            usage; exit 0 ;;
+        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version and --now-utc, or --help to see them. Nothing has been changed.";;
+    esac
+done
+
+# ---------------------------------------------------------------------------
+# INSTALL LOCATION (Douglas, 2026-12-10) — choose where the pair lives.
+# The pair is always two folders side by side in ONE folder, named dbug
+# and .bughub. Only the folder that holds them moves; the names do not.
+# Defaults: $HOME/dbug + $HOME/.bughub. A place other than
+# the usual one leaves that pair completely untouched. The ports do NOT
+# move with the folders (control service 2026, server 5005), so if
+# something is already answering on 2026 this script stops before
+# making anything. This runs before the user-name question and before
+# Step 1, so nothing at all has been made when it asks.
+# ---------------------------------------------------------------------------
+validate_install_roots() {
+    local _parent
+    case "$DBUG_ROOT" in /*) ;; *) log_fatal "The tenancy folder '$DBUG_ROOT' is not a full path starting with /. Nothing has been changed." ;; esac
+    case "$BUGHUB_ROOT" in /*) ;; *) log_fatal "The control folder '$BUGHUB_ROOT' is not a full path starting with /. Nothing has been changed." ;; esac
+    [ "$(basename "$DBUG_ROOT")" = "dbug" ] || log_fatal "The tenancy folder must be named 'dbug' (you gave '$DBUG_ROOT'). Nothing has been changed."
+    [ "$(basename "$BUGHUB_ROOT")" = ".bughub" ] || log_fatal "The control folder must be named '.bughub' (you gave '$BUGHUB_ROOT'). Nothing has been changed."
+    _parent="$(dirname "$DBUG_ROOT")"
+    [ "$_parent" = "$(dirname "$BUGHUB_ROOT")" ] || log_fatal "The two folders must sit side by side in the same folder. Nothing has been changed."
+    if [ "$ALLOW_OUTSIDE_HOME" != "true" ] && [ "$FORK_MODE" != "root" ] && [ "$FORK_MODE" != "child" ]; then
+        case "$_parent" in
+            $HOME|$HOME/*) ;;
+            *) log_fatal "The pair must live under $HOME (you gave '$_parent'), unless this is a root installation. Anything outside home may be deleted when the machine is replaced. Nothing has been changed." ;;
+        esac
+    fi
+    [ -d "$_parent" ] || log_fatal "The folder '$_parent' does not exist. Nothing has been changed."
+}
+
+# Which Bugworld iteration are we in? Year port 2026 only until the
+# Chinese New Year new moon transition; then 2027.
+# Transition table cached inline to microseconds (Dbug, 2026-12-16):
+# Lunar New Year new-moon instants, Skyfield/JPL DE440s. 2027 value is
+# Dbug's canonical instant (recomputed 2026-12-16 as ...07.253406Z,
+# 202 microseconds later — ΔT model difference). Script stays the same
+# across years; config.json is generated from this table.
+#   into 2027  2027-02-06T15:56:07.253204Z
+#   into 2028  2028-01-26T15:12:31.044744Z
+#   into 2029  2029-02-13T10:31:31.675719Z
+#   into 2030  2030-02-02T16:07:31.715394Z  (Beijing 2030-02-03)
+#   into 2031  2031-01-23T04:31:01.021972Z
+#   into 2032  2032-02-11T06:24:16.960850Z
+TRANSITION_TABLE="2027 2027-02-06T15:56:07.253204Z
+2028 2028-01-26T15:12:31.044744Z
+2029 2029-02-13T10:31:31.675719Z
+2030 2030-02-02T16:07:31.715394Z
+2031 2031-01-23T04:31:01.021972Z
+2032 2032-02-11T06:24:16.960850Z"
+resolve_bugworld_year() {
+    local _now="${NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)}"
+    BUGWORLD_YEAR=2026
+    TRANSITION_INSTANT=""
+    NEXT_TRANSITION=""
+    local _year _instant
+    while read -r _year _instant; do
+        if [ ! "$_now" \< "$_instant" ]; then
+            BUGWORLD_YEAR="$_year"; TRANSITION_INSTANT="$_instant"
+        elif [ -z "$NEXT_TRANSITION" ]; then
+            NEXT_TRANSITION="$_instant"
+        fi
+    done <<EOF_TABLE
+$TRANSITION_TABLE
+EOF_TABLE
+    TRANSITION_UTC="${NEXT_TRANSITION:-$TRANSITION_INSTANT}"
+    ORCH_YEAR_ENDING=$((BUGWORLD_YEAR - 2000))
+    PROTOCOL_VERSION_DEFAULT="$BUGWORLD_YEAR"
+    if [ "$PROTOCOL_VERSION" = "2026" ]; then PROTOCOL_VERSION="$BUGWORLD_YEAR"; fi
+    log_info "Bugworld iteration check: now (UTC) $_now; this is Bugworld $BUGWORLD_YEAR (Orchestrator ending $ORCH_YEAR_ENDING); next transition ${NEXT_TRANSITION:-beyond table}."
+}
+
+# DBPA strategy: if the requested port is occupied, bump by 10000.
+port_is_free() {
+    python3 - "$1" <<'EOF_PORTFREE'
+import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try:
+    s.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    sys.exit(1)
+s.close()
+EOF_PORTFREE
+}
+dbpa_resolve() {
+    local _port="$1" _label="$2"
+    while ! port_is_free "$_port"; do
+        if [ "$_port" -gt 55535 ]; then
+            log_fatal "DBPA: no free port for $_label at or above $1 within the TCP range. Nothing has been changed."
+        fi
+        log_warn "DBPA: port $_port ($_label) is occupied; bumping by 10000 to $((_port + 10000))." >&2
+        _port=$((_port + 10000))
+    done
+    printf '%s' "$_port"
+}
+
+resolve_fork() {
+    resolve_bugworld_year
+    if [ "$CHILD_TENANCY" = "true" ]; then
+        # Internal per-pair run: roots and ports were given by the parent.
+        validate_install_roots
+        return 0
+    fi
+    if [ -z "$FORK_MODE" ]; then
+        local _answer=""
+        log_section "THE FORK - WHERE WILL BUGWORLD LIVE?" >&2
+        log_info "Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine." >&2
+        log_info "  Orchestrator on $BUGWORLD_YEAR, unelevated UBI straight to canonical 2005." >&2
+        log_info "Scenario two: you cannot, or do not wish to, install at the root." >&2
+        log_info "  bugworld_project_0 (renameable) at a location you choose, 1-10 nested instances, 5000-series ports." >&2
+        printf 'Install at the root? Press Enter for yes (root), or type NO for a chosen location: ' >&2
+        read -r _answer || true
+        case "$_answer" in
+            ""|YES|yes|Y|y) FORK_MODE="root" ;;
+            NO|no|N|n) FORK_MODE="non-root" ;;
+            *) log_fatal "Please answer Enter (root) or NO (chosen location). Nothing has been changed." ;;
+        esac
+    fi
+    if [ "$FORK_MODE" = "root" ]; then
+        ROOT_PARENT="${ROOT_PARENT%/}"; [ -n "$ROOT_PARENT" ] || ROOT_PARENT="/"
+        if [ "$ROOT_PARENT" = "/" ]; then
+            DBUG_ROOT="/dbug"; BUGHUB_ROOT="/.bughub"
+        else
+            DBUG_ROOT="$ROOT_PARENT/dbug"; BUGHUB_ROOT="$ROOT_PARENT/.bughub"
+        fi
+        ALLOW_OUTSIDE_HOME=true
+        validate_install_roots
+        # Script test: does the pair already exist at the root?
+        if [ -e "$DBUG_ROOT" ] && [ -e "$BUGHUB_ROOT" ]; then
+            log_section "ALREADY INSTALLED AT THE ROOT"
+            log_info "dbug and .bughub already exist at $ROOT_PARENT — scenario one is already in place."
+            log_info "Nothing will be changed. Health check:"
+            if curl -fsS "http://127.0.0.1:$BUGWORLD_YEAR/bughub/v1/health"; then
+                printf '\n'; log_ok "Orchestrator answers on $BUGWORLD_YEAR."
+            else
+                log_warn "Orchestrator does not answer on $BUGWORLD_YEAR (services may be stopped)."
+            fi
+            exit 0
+        fi
+        if [ -e "$DBUG_ROOT" ] || [ -e "$BUGHUB_ROOT" ]; then
+            log_warn "Only half of the root pair exists at $ROOT_PARENT; the missing half will be rebuilt."
+        fi
+        ORCHESTRATOR_PORT="$BUGWORLD_YEAR"
+        UBI_PORT=2005
+        REQUESTED_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
+        REQUESTED_UBI_PORT="$UBI_PORT"
+        SENIORITY="${SENIORITY:-root}"
+        ORCHESTRATOR_PORT="$(dbpa_resolve "$ORCHESTRATOR_PORT" "Bughub Orchestrator")"
+        UBI_PORT="$(dbpa_resolve "$UBI_PORT" "unelevated UBI")"
+        log_info "Scenario one: root pair at $ROOT_PARENT, Orchestrator $ORCHESTRATOR_PORT, unelevated UBI $UBI_PORT."
+    fi
+    # Non-root questions (location / name / count) are asked after
+    # username and ENV, in resolve_project_questions below, so the
+    # question order is: fork, username, ENV, location, name, count,
+    # confirmation.
+}
+resolve_fork
+
+# ---------------------------------------------------------------------------
+# (Prerequisite checks live at the top of the script now — they run
+# before anything else, so a missing tool is caught before any work
+# begins. See the DEPENDENCY CHECK above.)
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# GUID generation — port of New-Fsc62Identifier (install_new_bugworld.ps1).
+# 16 crypto-random bytes (128-bit entropy), read as an unsigned
+# little-endian integer (the .ps1 appends a zero byte to force unsigned;
+# Python ints are arbitrary precision, so the plain little-endian value
+# is identical), converted to base 63 by repeated division: 22 digits,
+# each digit indexing the FSC62+ alphabet [a-z, 0-9, A-Z, -]. Exactly 22
+# digits are always emitted, even once the value reaches zero (digit 'a').
+# Alphabet order verified identical to Douglas's stated order
+# (install_new_bugworld.ps1 line 64). This method has NO uppercase
+# guarantee; validity is enforced by regenerating until the base name
+# satisfies the SPAS-30 DERIVED rule (S-02/S-03). It replaces the
+# char-picking method of initialize_ipo_regime.ps1 (New-Fsc62Identity).
+# ---------------------------------------------------------------------------
+new_fsc62_identifier() {
+    python3 - <<'EOF_GUIDGEN'
+import secrets
+
+alphabet = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"
+value = int.from_bytes(secrets.token_bytes(16), "little")
+digits = []
+for _ in range(22):
+    value, remainder = divmod(value, 63)
+    digits.append(alphabet[remainder])
+code = "".join(digits)
+assert len(code) == 22
+print(code)
+EOF_GUIDGEN
+}
+
+test_fsc62_identifier() {
+    local _identity="$1"
+    local _length="${2:-22}"
+    [ "${#_identity}" -eq "$_length" ] || return 1
+    case "$_identity" in
+        *[!a-zA-Z0-9-]*) return 1 ;;
+    esac
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Resolve GUIDs (R-02, corrected 2026-12-07 ~19:53 GMT; validity S-02/S-03).
+# GUID_A, GUID_B and GUID_C are GENERATED FRESH on every run from 128-bit
+# entropy via the base-63 conversion above. GUID_BA and GUID_CA are then
+# the first 11 characters of GUID_B and GUID_C respectively. There are no
+# --guid-ba / --guid-ca options and no default GUID values anywhere in
+# this script: eDE47BT-H6v and ayDxEiEh0dN were WORKED EXAMPLES ONLY.
+# Validity (SPAS-30 DERIVED rule, S-02): a base name must contain an
+# uppercase letter (superid) or at least one numeral (openid); a base
+# name with neither is invalid and the GUID is REGENERATED (S-03).
+# The same check is applied to GUID_C/GUID_CA as an assumption (R-12).
+# ---------------------------------------------------------------------------
+# generate_valid_guid: generate a 22-char FSC62+ identifier whose first
+# 11 characters satisfy the SPAS-30 DERIVED rule. Retries up to 100
+# times; a base name with neither uppercase nor numeral occurs about
+# once in 9,000 generations, so this loop essentially never retries.
+# The explicit character classes are used (not [A-Z]/[0-9] ranges) so
+# the test is identical in every locale.
+generate_valid_guid() {
+    local _attempt=0 _guid _base
+    while [ "$_attempt" -lt 100 ]; do
+        _guid="$(new_fsc62_identifier)"
+        _base="${_guid:0:11}"
+        if [[ "$_base" =~ [ABCDEFGHIJKLMNOPQRSTUVWXYZ] ]] || [[ "$_base" =~ [0123456789] ]]; then
+            printf '%s' "$_guid"
+            return 0
+        fi
+        _attempt=$((_attempt + 1))
+    done
+    return 1
+}
+
+GUID_A="$(new_fsc62_identifier)"
+GUID_B="$(generate_valid_guid)" || log_fatal "I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer's supply of random numbers."
+GUID_C="$(generate_valid_guid)" || log_fatal "I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer's supply of random numbers."
+test_fsc62_identifier "$GUID_A" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+test_fsc62_identifier "$GUID_B" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+test_fsc62_identifier "$GUID_C" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+
+# Two-part structure (Dbug, 2026-12-16): GUID_B = GUID_BA (public, first
+# 11) + GUID_BB (secret, second 11); GUID_C = GUID_CA (public) + GUID_CB
+# (secret); GUID_A = GUID_AA (completely secret, never revealed) + GUID_AB
+# (status unstated — treated as secret in this draft, OPEN-V22-3).
+# The secret second halves are deliberately NOT materialised as separate
+# variables and are never printed; the full GUID_A/B/C exist only in the
+# master vault (chmod 600). Client node = GUID_CA; Bugworld node = GUID_BA.
+GUID_BA="${GUID_B:0:11}"
+GUID_CA="${GUID_C:0:11}"
+test_fsc62_identifier "$GUID_BA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+test_fsc62_identifier "$GUID_CA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+
+# Instance UUID for the machine database: the PRIMARY instance row this
+# installer records (for the 5005 bootstrap lease) and the node_pts row
+# (for the materialized PTS). Generated fresh on every run; it is a
+# plain UUID, not a GUID, and it is not secret.
+INSTANCE_ID="$(node -e "console.log(require('node:crypto').randomUUID())")"
+
+# ---------------------------------------------------------------------------
+# Resolve user_name — v2.2 (Dbug, 2026-12-16): DISPLAY-ONLY.
+# The username is a friendly name the system uses to address the user
+# (as Muse calls Dbug "Dbug Pro"). It is NOT part of the encoding
+# systems and NOT the name of a node, so characters are left as open as
+# possible: upper/lower case, spaces, punctuation — e.g.
+# "Douglas Dixon Westbury". The old 2-20 lowercase [a-z0-9_-] rule,
+# which bled in from node-name discussions, is removed. The username is
+# never used in any path; it is JSON-escaped wherever it is stored.
+# Only empty names and control characters are refused (they cannot be
+# displayed or stored safely). A generous 256-character cap prevents
+# accidents; it is a safety cap, not an encoding rule.
+# TODO (future): structured name parts — title, first name, any number
+# of middle names, last name.
+# ---------------------------------------------------------------------------
+json_escape() {
+    python3 -c 'import json,sys; print(json.dumps(sys.argv[1])[1:-1])' "$1"
+}
+resolve_user_name() {
+    local _requested="$1"
+    if [ -z "$_requested" ]; then
+        local _default="${USER:-user}"
+        log_section "YOUR USERNAME" >&2
+        log_info "Your username is simply the name this system will use to address you." >&2
+        log_info "Use upper or lower case and spaces if you like — for example: Douglas Dixon Westbury" >&2
+        printf 'Type your username (press Enter to use %s): ' "$_default" >&2
+        read -r _requested || true
+        [ -n "$_requested" ] || _requested="$_default"
+    fi
+    # Trim leading/trailing whitespace only; keep the name as typed inside.
+    _requested="$(printf '%s' "$_requested" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    [ -n "$_requested" ] || log_fatal "That username is empty. Please run the installer again and type a name."
+    if printf '%s' "$_requested" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+        log_fatal "That username contains control characters, which cannot be displayed safely. Please run the installer again and type a name without them."
+    fi
+    [ "${#_requested}" -le 256 ] || log_fatal "That username is longer than 256 characters. Please run the installer again with a shorter name."
+    printf '%s' "$_requested"
+}
+USER_NAME="$(resolve_user_name "$USER_NAME")"
+USER_NAME_JSON="$(json_escape "$USER_NAME")"
+DISPLAY_NAME="$USER_NAME"
+DBUG_DISPLAY_NAME="dbug ($USER_NAME)"
+ADMIN_DISPLAY_NAME="admin ($USER_NAME)"
+DBUG_DISPLAY_NAME_JSON="$(json_escape "$DBUG_DISPLAY_NAME")"
+ADMIN_DISPLAY_NAME_JSON="$(json_escape "$ADMIN_DISPLAY_NAME")"
+
+# ---------------------------------------------------------------------------
+# Resolve ENV (R-03): any FSC62++ characters, non-empty, any length.
+# v2.2: ENV is one of the installer's questions (user-settable). Unlike
+# the username, ENV is part of paths/encoding, so its character set stays.
+# ---------------------------------------------------------------------------
+if [ "$ENV_GIVEN" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
+    printf '\n%s\n' "ENVIRONMENT (ENV)" >&2
+    printf '%s\n' "The ENV names this tenancy's environment. The usual value is 0." >&2
+    printf 'Type the ENV (press Enter to use 0): ' >&2
+    read -r ENV_VALUE || true
+fi
+if [ -z "$ENV_VALUE" ]; then ENV_VALUE="0"; fi
+ENV_VALUE="$(printf '%s' "$ENV_VALUE" | tr -d '[:space:]')"
+case "$ENV_VALUE" in
+    ''|*[!a-zA-Z0-9_-]*) log_fatal "The environment name '$ENV_VALUE' is not allowed. It may only use letters (a-z, A-Z), numbers (0-9), a dash (-) or an underscore (_). The usual value is 0. Please run the installer again with a name that fits, or leave it out to use 0." ;;
+esac
+
+# ---------------------------------------------------------------------------
+# SCENARIO TWO QUESTIONS + PARENT ORCHESTRATION (fork design, 2026-12-16).
+# Question order overall: fork, username, ENV, location, project name,
+# instance count, confirmation phrase. Enter accepts every default.
+# ---------------------------------------------------------------------------
+resolve_project_questions() {
+    [ "$FORK_MODE" = "non-root" ] || return 0
+    if [ -z "$CHOSEN_LOCATION" ]; then
+        log_section "CHOSEN LOCATION" >&2
+        printf 'Where shall bugworld_project_0 live? Press Enter for %s, or type a folder: ' "$HOME" >&2
+        read -r CHOSEN_LOCATION || true
+        [ -n "$CHOSEN_LOCATION" ] || CHOSEN_LOCATION="$HOME"
+    fi
+    CHOSEN_LOCATION="${CHOSEN_LOCATION%/}"; [ -n "$CHOSEN_LOCATION" ] || CHOSEN_LOCATION="/"
+    case "$CHOSEN_LOCATION" in /*) ;; *) log_fatal "The location '$CHOSEN_LOCATION' is not a full path starting with /. Nothing has been changed." ;; esac
+    [ -d "$CHOSEN_LOCATION" ] || log_fatal "The folder '$CHOSEN_LOCATION' does not exist. Nothing has been changed."
+    if [ "$PROJECT_NAME_GIVEN" != "true" ]; then
+        printf 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish: ' >&2
+        read -r PROJECT_NAME || true
+        [ -n "$PROJECT_NAME" ] || PROJECT_NAME="bugworld_project_0"
+    fi
+    case "$PROJECT_NAME" in
+        ""|*/*|.|..) log_fatal "That project name cannot be used as a folder name. Nothing has been changed." ;;
+    esac
+    if [ "$INSTANCE_COUNT_GIVEN" != "true" ]; then
+        printf 'How many Bugworld instances (1-10)? Press Enter for 1: ' >&2
+        read -r INSTANCE_COUNT || true
+        [ -n "$INSTANCE_COUNT" ] || INSTANCE_COUNT=1
+    fi
+    case "$INSTANCE_COUNT" in
+        1|2|3|4|5|6|7|8|9|10) ;;
+        *) log_fatal "Instance count must be between 1 and 10 (you gave '$INSTANCE_COUNT'). Nothing has been changed." ;;
+    esac
+    # Script test: does the project folder already exist there?
+    if [ "$CHOSEN_LOCATION" = "/" ]; then PROJECT_ROOT="/$PROJECT_NAME"; else PROJECT_ROOT="$CHOSEN_LOCATION/$PROJECT_NAME"; fi
+    if [ -e "$PROJECT_ROOT" ]; then
+        log_fatal "$PROJECT_ROOT already exists. This draft will not merge into or overwrite an existing project. Nothing has been changed."
+    fi
+}
+resolve_project_questions
+
+# Parent run for scenario two: confirm once, then create the nested
+# chain, invoking this script once per pair as a child tenancy (separate
+# tenancy each, services running on its 5000-series ports, DBPA applied).
+run_project_parent() {
+    [ "$FORK_MODE" = "non-root" ] || return 0
+    log_section "WHAT WILL HAPPEN - PLEASE READ THIS FIRST"
+    log_info "Scenario two: $INSTANCE_COUNT instance(s) under $PROJECT_ROOT"
+    log_info "Nested chain: $PROJECT_NAME, then bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) inside each level."
+    log_info "Each level holds .bughub, dbug and the next project folder (except the last)."
+    log_info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); DBPA bump +10000 if occupied."
+    log_info "Username: $USER_NAME (display only). ENV: $ENV_VALUE. Bugworld $BUGWORLD_YEAR."
+    printf '\n%s\n' "If you are happy with the plan above, type exactly this and press Enter:"
+    printf '%s\n' "    INITIALIZE IPO REGIME"
+    printf 'Type the words to go ahead: '
+    local _confirmation=""
+    read -r _confirmation || true
+    [ "$_confirmation" = "INITIALIZE IPO REGIME" ] || log_fatal "Those words did not match, so nothing has been changed."
+    local _level=0 _parent="$PROJECT_ROOT" _ubi _orch _log _status
+    while [ "$_level" -lt "$INSTANCE_COUNT" ]; do
+        local _pair=$((_level + 1))
+        _ubi=$((5005 + _level * 100)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING))
+        local _ubi_req="$_ubi" _orch_req="$_orch"
+        _ubi="$(dbpa_resolve "$_ubi" "pair $_pair unelevated UBI")"
+        _orch="$(dbpa_resolve "$_orch" "pair $_pair Orchestrator")"
+        mkdir -p "$_parent"
+        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UBI $_ubi, Orchestrator $_orch)"
+        _log="$(mktemp)"
+        set +e
+        bash "$0" --child-tenancy --allow-outside-home \
+            --dbug-root "$_parent/dbug" --bughub-root "$_parent/.bughub" \
+            --pair-index "$_pair" --seniority "pair_$_pair" \
+            --ubi-port "$_ubi" --orchestrator-port "$_orch" \
+            --env "$ENV_VALUE" --user-name "$USER_NAME" \
+            --protocol-version "$PROTOCOL_VERSION" --now-utc "${NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" > "$_log" 2>&1
+        _status=$?
+        set -e
+        cat "$_log"; rm -f "$_log"
+        if [ "$_status" -ne 0 ]; then
+            log_fatal "Instance $_pair could not be created (exit $_status). Earlier instances are left as they are; remove the project with the delete draft before retrying."
+        fi
+        # Record requested vs bound ports (DBPA evidence) in the pair config.
+        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" <<'EOF_BINDING'
+import json, sys
+path, pair, ubi_req, ubi, orch_req, orch = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
+json.dump({"pair_index": pair, "unelevated_ubi_requested": ubi_req, "unelevated_ubi_bound": ubi,
+           "orchestrator_requested": orch_req, "orchestrator_bound": orch,
+           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "orchestrator": (orch-orch_req)//10000}},
+          open(path, "w"), indent=2)
+EOF_BINDING
+        _level=$((_level + 1))
+        _parent="$_parent/bugworld_project_$_level"
+    done
+    log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
+    log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
+    log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
+    exit 0
+}
+run_project_parent
+
+# ---------------------------------------------------------------------------
+# Timestamps (port of the .ps1 ISO-8601 'o' format and yyMMdd-HHmmss-ffffff)
+# ---------------------------------------------------------------------------
+TIMESTAMP_ISO="$(date -u +"%Y-%m-%dT%H:%M:%S.%6NZ")"
+TIMESTAMP_FILE="$(date -u +"%y%m%d-%H%M%S-%6N")"
+MACHINE_NAME="$(hostname)"
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+WORKSPACE_ROOT="$DBUG_ROOT/workspace"
+SECRETS_ROOT="$WORKSPACE_ROOT/.secrets"
+SECRETS_ARCHIVE_ROOT="$SECRETS_ROOT/.archive"
+SESSIONS_ROOT="$WORKSPACE_ROOT/sessions"
+
+BUGWORLD_SESSION_ROOT="$SESSIONS_ROOT/$GUID_BA"
+BUGWORLD_ENV_ROOT="$BUGWORLD_SESSION_ROOT/$ENV_VALUE"
+BUGWORLD_CONFIG_ROOT="$BUGWORLD_ENV_ROOT/config"
+BUGWORLD_DB_ROOT="$BUGWORLD_ENV_ROOT/db"
+BUGWORLD_LOGS_ROOT="$BUGWORLD_ENV_ROOT/logs"
+
+CLIENT_SESSION_ROOT="$SESSIONS_ROOT/$GUID_CA"
+CLIENT_ENV_ROOT="$CLIENT_SESSION_ROOT/$ENV_VALUE"
+CLIENT_CONFIG_ROOT="$CLIENT_ENV_ROOT/config"
+CLIENT_DB_ROOT="$CLIENT_ENV_ROOT/db"
+CLIENT_LOGS_ROOT="$CLIENT_ENV_ROOT/logs"
+
+BUGHUB_CONFIG_ROOT="$BUGHUB_ROOT/config"
+BUGHUB_DB_ROOT="$BUGHUB_ROOT/db"
+BUGHUB_LOGS_ROOT="$BUGHUB_ROOT/logs"
+BUGHUB_RUNTIME_ROOT="$BUGHUB_ROOT/runtime"
+BUGHUB_ARCHIVE_ROOT="$BUGHUB_ROOT/.archive"
+BUGHUB_ARCHIVE_DOWNLOADS_ROOT="$BUGHUB_ARCHIVE_ROOT/downloads"
+BUGHUB_SRC_ROOT="$BUGHUB_ROOT/src"
+BUGHUB_SRC_CONFIG_ROOT="$BUGHUB_SRC_ROOT/config"
+BUGHUB_SRC_ROUTES_ROOT="$BUGHUB_SRC_ROOT/routes"
+BUGHUB_SRC_ARCHIVE_ROOT="$BUGHUB_SRC_ROOT/.archive"
+
+MASTER_VAULT_PATH="$SECRETS_ROOT/bugworld_session_vault.json"
+PUBLIC_RECORD_PATH="$SECRETS_ROOT/bugworld_session_${TIMESTAMP_FILE}.json"
+JOURNAL_PATH="$SECRETS_ARCHIVE_ROOT/ipo-regime-journal-${TIMESTAMP_FILE}.json"
+GUID_CA_POINTER_PATH="$BUGWORLD_CONFIG_ROOT/guid_ca.json"
+IPO_VALIDATOR_BA_PATH="$BUGWORLD_CONFIG_ROOT/ata_state.json"
+IPO_VALIDATOR_CA_PATH="$CLIENT_CONFIG_ROOT/ata_state.json"
+CLIENT_PROFILE_PATH="$CLIENT_CONFIG_ROOT/client_profile.json"
+IDENTITY_PATH="$BUGWORLD_CONFIG_ROOT/identity.json"
+
+BUGHUB_CONFIG_PATH="$BUGHUB_CONFIG_ROOT/bughub.json"
+BUGHUB_DB_PATH="$BUGHUB_DB_ROOT/bugbase.db"
+SESSION_DB_PATH="$BUGWORLD_DB_ROOT/bugbase.db"
+SCHEMA_PATH="$BUGHUB_RUNTIME_ROOT/bugbase-schema.sql"
+INITIALIZER_PATH="$BUGHUB_RUNTIME_ROOT/initialize-bugbase.js"
+INITIALIZER_CONFIG_PATH="$BUGHUB_RUNTIME_ROOT/initialize-bugbase.json"
+SEED_SCRIPT_PATH="$BUGHUB_RUNTIME_ROOT/seed-ipo-bootstrap-lease.js"
+SEED_CONFIG_PATH="$BUGHUB_RUNTIME_ROOT/seed-ipo-bootstrap-lease.json"
+RECORD_PTS_SCRIPT_PATH="$BUGHUB_RUNTIME_ROOT/record-pts.js"
+RECORD_PTS_CONFIG_PATH="$BUGHUB_RUNTIME_ROOT/record-pts.json"
+
+# ---------------------------------------------------------------------------
+# File helpers — never overwrite an existing file (port of New-TextFile).
+# Restricted files: chmod 600. Restricted directories: chmod 700 (A-08).
+# ---------------------------------------------------------------------------
+make_dir() {
+    local _path="$1"
+    local _restricted="${2:-0}"
+    if [ ! -d "$_path" ]; then
+        mkdir -p "$_path"
+        log_ok "Created directory: $_path"
+    else
+        log_info "Directory already exists: $_path"
+    fi
+    if [ "$_restricted" = "1" ]; then chmod 700 "$_path"; fi
+}
+
+write_new_file() {
+    # write_new_file <path> <restricted 0|1> ; content arrives on stdin.
+    local _path="$1"
+    local _restricted="${2:-0}"
+    local _parent
+    _parent="$(dirname "$_path")"
+    [ -d "$_parent" ] || mkdir -p "$_parent"
+    if [ -e "$_path" ]; then
+        log_warn "File already exists and was not overwritten: $_path"
+        return 0
+    fi
+    cat > "$_path"
+    if [ "$_restricted" = "1" ]; then chmod 600 "$_path"; fi
+    log_ok "Created file: $_path"
+}
+
+# ---------------------------------------------------------------------------
+# Recovery journal — port of New-RecoveryJournal / Save-RecoveryJournal
+# (initialize_ipo_regime.ps1). Written before mutation (in_progress) and
+# rewritten at the end (completed). The combined script adds
+# bughub_created, orchestrator_started, ubi_pts_materialized and
+# ubi_server_started, which the .ps1 journal does not have.
+# ---------------------------------------------------------------------------
+write_journal() {
+    local _status="$1"
+    local _bughub_created="${2:-false}"
+    local _orchestrator_started="${3:-false}"
+    local _ubi_pts="${4:-false}"
+    local _ubi_server="${5:-false}"
+    local _completed_at=""
+    if [ "$_status" = "completed" ]; then
+        _completed_at=", \"completed_at\": \"$(date -u +"%Y-%m-%dT%H:%M:%S.%6NZ")\""
+    fi
+    cat > "$JOURNAL_PATH" <<EOF_JOURNAL
+{
+  "schema_version": 1,
+  "operation": "initialize_ipo_regime",
+  "status": "$_status"${_completed_at},
+  "started_at": "$TIMESTAMP_ISO",
+  "machine_name": "$MACHINE_NAME",
+  "dbug_root": "$DBUG_ROOT",
+  "environment": "$ENV_VALUE",
+  "protocol_version": "$PROTOCOL_VERSION",
+  "client_user_name": "$USER_NAME_JSON",
+  "fork_mode": "$FORK_MODE", "pair_index": "${PAIR_INDEX:-}", "orchestrator_port": $ORCHESTRATOR_PORT, "ubi_port": $UBI_PORT,
+  "quiet_tenancy": $QUIET_TENANCY,
+  "guid_ba": "$GUID_BA",
+  "guid_ca": "$GUID_CA",
+  "bughub_root": "$BUGHUB_ROOT",
+  "existing_bughub_detected": $EXISTING_BUGHUB_DETECTED,
+  "services_installed": true,
+  "peer_mode_enabled": false,
+  "bughub_created": $_bughub_created,
+  "orchestrator_started": $_orchestrator_started,
+  "ubi_pts_materialized": $_ubi_pts,
+  "ubi_server_started": $_ubi_server,
+  "canonical_bugbase_created": true,
+  "steps_completed": []
+}
+EOF_JOURNAL
+    chmod 600 "$JOURNAL_PATH"
+}
+
+# ---------------------------------------------------------------------------
+# Create the optional second pair by running THIS script quietly against
+# the chosen location. The child generates its own GUID_A/B/C (separate
+# tenancy), materialises folders/vault/PTS/server.py, and binds NO ports.
+# Only its public codes (GUID_BA/GUID_CA) are read back, from its printed
+# summary. Secret parts are never printed by either run.
+# ---------------------------------------------------------------------------
+# ===========================================================================
+# MAIN FLOW
+# ===========================================================================
+log_section "BUGWORLD 2026 - SETTING UP YOUR TENANCY"
+log_info "This installer sets up your own tenancy: your folders, your secret codes, a control service, and your server. Six steps, in order."
+
+# ---------------------------------------------------------------------------
+# STEP 1 — HIERARCHY CHECK (R-07 step 1, R-08 sibling-pair rule)
+#   If the chosen control folder does not exist, HALT and OFFER
+#   reinstatement of the pair. On YES, proceed (the script creates it
+#   and the sibling dbug). On anything else, exit without creating
+#   anything. Behaviour on decline (exit 1, no changes) is UNRULED
+#   (OPEN-18). If it exists, detect the control-plane markers (port of
+#   Test-ExistingBugHubRoot) and report that it will not be modified.
+#   $HOME/dbug/ already exists on this VM (PERSISTENCE_TEST.txt,
+#   README.md); the .ps1 refusal on an existing dbug root is superseded
+#   by the scaffold (R-10).
+# ---------------------------------------------------------------------------
+EXISTING_BUGHUB_DETECTED=false
+BUGHUB_CREATED=false
+log_section "Step 1 of 6 - Checking the main control folder"
+if [ ! -d "$BUGHUB_ROOT" ]; then
+    log_section "The main control folder is missing"
+    log_warn "There is no main control folder yet at: $BUGHUB_ROOT"
+    log_warn "Without it there is no main control service (the 'biggest brother') to keep tenancies in order, and their port numbers could clash."
+    printf 'There is no main control folder yet, so there is nothing keeping tenancies in order.\n'
+    _reinstate_answer="YES"
+    log_info "It will be made now, together with your tenancy folders (the confirmation phrase below covers this)."
+    if [ "$_reinstate_answer" != "YES" ]; then
+        log_warn "Understood — nothing has been changed."
+        log_warn "If you change your mind, run the installer again and answer YES."
+        exit 1
+    fi
+    log_ok "Reinstatement accepted. The primary pair will be created."
+    BUGHUB_CREATED=true
+else
+    EXISTING_BUGHUB_DETECTED=true
+    log_section "The main control folder already exists"
+    log_warn "A main control folder already exists at: $BUGHUB_ROOT"
+    _config_marker="$BUGHUB_CONFIG_ROOT/bughub.json"
+    _database_marker="$BUGHUB_DB_ROOT/bugbase.db"
+    _service_marker="$BUGHUB_ROOT/services"
+    if [ -e "$_config_marker" ] || [ -e "$_database_marker" ] || [ -d "$_service_marker" ]; then
+        log_info "It looks like a control folder."
+    else
+        log_warn "It does not look like a control folder I recognise."
+    fi
+    printf '\n%s\n' "This script will not overwrite any file that is already there."
+    printf '%s\n' "Only missing folders and files will be created."
+    printf '\n%s\n' "Your tenancy can still be set up safely."
+fi
+
+if [ -d "$DBUG_ROOT" ]; then
+    log_section "Your tenancy folder already exists"
+    log_info "Your tenancy folder already exists at: $DBUG_ROOT"
+    log_info "Your tenancy will be set up inside it. Files that are already there will not be overwritten."
+fi
+log_ok "Done: the main control folder is sorted. Next: your tenancy's folders and secret codes."
+
+# ---------------------------------------------------------------------------
+# INITIALIZATION PLAN (printed before the confirmation phrase, as in the .ps1)
+# ---------------------------------------------------------------------------
+log_section "WHAT WILL HAPPEN - PLEASE READ THIS FIRST"
+log_info "Your tenancy's folders will live under: $DBUG_ROOT"
+log_info "The control service's folders will live under: $BUGHUB_ROOT"
+log_info "Working files: $WORKSPACE_ROOT"
+log_info "Secret codes (locked away): $SECRETS_ROOT"
+log_info "Session folders: $SESSIONS_ROOT"
+log_info "Environment: $ENV_VALUE (your tenancy's environment name; 0 is the usual one)"
+log_info "Rules version (protocol version): $PROTOCOL_VERSION"
+log_info "Your user name: $USER_NAME"
+log_info "Your tenancy's public code (GUID_BA - the public code that names your tenancy's folders): $GUID_BA"
+log_info "Your public client code (GUID_CA - the public code that names your client folders): $GUID_CA"
+log_info "Your display name: $DISPLAY_NAME (unelevated: $DBUG_DISPLAY_NAME; elevated: $ADMIN_DISPLAY_NAME)"
+log_info "Fork mode: $FORK_MODE. Pair index: ${PAIR_INDEX:-root}. Seniority: ${SENIORITY:-root}."
+log_info "Control service (the orchestrator - the program that keeps tenancies in order): http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health"
+log_info "Your server (UNELEVATED_UBI - the program that will answer for your tenancy): port $UBI_PORT (DBPA-resolved)"
+if [ "$EXISTING_BUGHUB_DETECTED" = "true" ]; then
+    log_info "Main control folder: already there; its files will not be changed."
+else
+    log_info "Main control folder: not there yet; it will be created by this script."
+fi
+printf '\n%s\n' "What this script will do, in order:"
+printf '%s\n' "  1. Make your tenancy's folders and secret codes."
+printf '%s\n' "  2. Install and start the control service (the orchestrator) on port $ORCHESTRATOR_PORT."
+printf '%s\n' "  3. Build your server's path (the PTS) and start your server on port $UBI_PORT."
+printf '%s\n' "It will not switch on peer mode, and it will not overwrite any file that already exists."
+printf '\n'
+
+printf '\n%s\n' "One last check before anything is made. If you are happy with the plan above, type exactly this and press Enter:"
+printf '%s\n' "    INITIALIZE IPO REGIME"
+printf '%s\n' "Anything else stops the script safely and changes nothing."
+if [ "$CONFIRMED" = "true" ] || [ "$QUIET_TENANCY" = "true" ]; then
+    _confirmation="INITIALIZE IPO REGIME"
+else
+    printf 'Type the words to go ahead: '
+    read -r _confirmation || true
+fi
+if [ "$_confirmation" != "INITIALIZE IPO REGIME" ]; then
+    log_fatal "Those words did not match, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME"
+fi
+
+
+# ---------------------------------------------------------------------------
+# STEP 2 — MATERIALIZE dbug/workspace (R-07 step 2; scaffold layout)
+#   sessions/{GUID_BA}/{ENV}/config : ata_state.json, guid_ca.json, identity.json
+#   sessions/{GUID_BA}/{ENV}/db     : bugbase.db (see OPEN-02)
+#   sessions/{GUID_BA}/{ENV}/logs   : (empty)
+#   sessions/{GUID_CA}/{ENV}/config : ata_state.json, client_profile.json
+#   sessions/{GUID_CA}/{ENV}/db     : (empty)
+#   sessions/{GUID_CA}/{ENV}/logs   : (empty)
+#   workspace/.secrets/             : bugworld_session_vault.json (A-06),
+#                                     bugworld_session_<timestamp>.json
+#   workspace/.secrets/.archive/    : ipo-regime-journal-<timestamp>.json
+#   NOTE: no channel/ tree is created (A-07, OPEN-05).
+# ---------------------------------------------------------------------------
+log_section "Step 2 of 6 - Making your tenancy's folders"
+make_dir "$DBUG_ROOT"
+make_dir "$WORKSPACE_ROOT"
+make_dir "$SECRETS_ROOT" 1
+make_dir "$SECRETS_ARCHIVE_ROOT" 1
+make_dir "$SESSIONS_ROOT"
+make_dir "$BUGWORLD_SESSION_ROOT"
+make_dir "$BUGWORLD_ENV_ROOT"
+make_dir "$BUGWORLD_CONFIG_ROOT"
+make_dir "$BUGWORLD_DB_ROOT"
+make_dir "$BUGWORLD_LOGS_ROOT"
+make_dir "$CLIENT_SESSION_ROOT"
+make_dir "$CLIENT_ENV_ROOT"
+make_dir "$CLIENT_CONFIG_ROOT"
+make_dir "$CLIENT_DB_ROOT"
+make_dir "$CLIENT_LOGS_ROOT"
+
+log_section "Writing the safety journal (a note of what this run did, so it can be undone if needed)"
+mkdir -p "$(dirname "$JOURNAL_PATH")"
+write_journal "in_progress" "$BUGHUB_CREATED" false false false
+log_ok "Safety journal written: $JOURNAL_PATH"
+
+log_section "Making the locked vault for your secret codes, and the public record (which holds only your public tenancy code)"
+# Master vault, schema v2 (port of initialize_ipo_regime.ps1; filename A-06).
+write_new_file "$MASTER_VAULT_PATH" 1 <<EOF_VAULT
+{
+  "schema_version": 2,
+  "created_at": "$TIMESTAMP_ISO",
+  "GUID_A": "$GUID_A",
+  "GUID_B": "$GUID_B",
+  "GUID_C": "$GUID_C",
+  "GUID_BA": "$GUID_BA",
+  "GUID_CA": "$GUID_CA",
+  "environment": "$ENV_VALUE",
+  "protocol_version": "$PROTOCOL_VERSION",
+  "client_user_name": "$USER_NAME_JSON",
+  "client_profile_schema_version": 1,
+  "peer_mode_enabled": false
+}
+EOF_VAULT
+
+# Dated public record, schema v1 (port of initialize_ipo_regime.ps1).
+write_new_file "$PUBLIC_RECORD_PATH" 0 <<EOF_PUBLIC
+{
+  "schema_version": 1,
+  "created_at": "$TIMESTAMP_ISO",
+  "GUID_BA": "$GUID_BA",
+  "environment": "$ENV_VALUE",
+  "protocol_version": "$PROTOCOL_VERSION",
+  "peer_mode_enabled": false
+}
+EOF_PUBLIC
+
+log_section "Making your tenancy's session folders"
+# GUID_CA pointer, schema v1 (port of initialize_ipo_regime.ps1).
+write_new_file "$GUID_CA_POINTER_PATH" 0 <<EOF_GUIDCA
+{
+  "schema_version": 1,
+  "GUID_CA": "$GUID_CA",
+  "created_at": "$TIMESTAMP_ISO"
+}
+EOF_GUIDCA
+
+# Peer-channel identity, schema v2 (port of initialize_ipo_regime.ps1).
+# Placed in the BA session config per the scaffold (A-07, OPEN-05).
+# listen_port 0 and peer_mode_enabled false: peer mode is disabled.
+write_new_file "$IDENTITY_PATH" 0 <<EOF_IDENTITY
+{
+  "schema_version": 2,
+  "machine_name": "$MACHINE_NAME",
+  "guid_ba": "$GUID_BA",
+  "guid_ca": "$GUID_CA",
+  "environment": "$ENV_VALUE",
+  "protocol_version": "$PROTOCOL_VERSION",
+  "dbug_root": "$DBUG_ROOT",
+  "listen_host": "127.0.0.1",
+  "listen_port": 0,
+  "peer_mode_enabled": false,
+  "created_at": "$TIMESTAMP_ISO",
+  "updated_at": "$TIMESTAMP_ISO"
+}
+EOF_IDENTITY
+
+log_section "Making your profile and the empty checklist"
+# Client profile, schema v1 (port of initialize_ipo_regime.ps1).
+write_new_file "$CLIENT_PROFILE_PATH" 0 <<EOF_PROFILE
+{
+  "schema_version": 1,
+  "created_at": "$TIMESTAMP_ISO",
+  "user_name": "$USER_NAME_JSON",
+  "display_name": "$USER_NAME_JSON",
+  "dbug_display_name": "$DBUG_DISPLAY_NAME_JSON",
+  "admin_display_name": "$ADMIN_DISPLAY_NAME_JSON",
+  "theme": "dark",
+  "preferences": {
+    "notifications": true
+  }
+}
+EOF_PROFILE
+
+# Empty IPO validator (port of initialize_ipo_regime.ps1: empty content).
+# The scaffold places ata_state.json in BOTH session configs.
+write_new_file "$IPO_VALIDATOR_BA_PATH" 0 <<'EOF_ATA_BA'
+EOF_ATA_BA
+write_new_file "$IPO_VALIDATOR_CA_PATH" 0 <<'EOF_ATA_CA'
+EOF_ATA_CA
+log_ok "Done: your tenancy's folders, secret codes and profile are made. Next: the control service's folders and files."
+
+# ---------------------------------------------------------------------------
+# STEP 3 — MATERIALIZE .bughub (R-07 step 3; scaffold layout + A-04/A-05)
+#   config/bughub.json (year_port 2026 under orchestrator; shape settled for this phase, OPEN-04)
+#   .archive/downloads/ (immutable provenance, SPAS-13)
+#   db/bugbase.db (A-04; created with the initialize_bughub.ps1 schema)
+#   logs/, runtime/ (A-05)
+#   runtime/bugbase-schema.sql, runtime/initialize-bugbase.js,
+#   runtime/initialize-bugbase.json (ports of initialize_bughub.ps1)
+#   runtime/seed-ipo-bootstrap-lease.js (NEW in v2: seeds the 5005 lease)
+#   runtime/record-pts.js (NEW in v2: records the PTS in node_pts)
+#   src/service.manifest.json, src/package.json, src/config/defaults.json,
+#   src/config.js, src/database.js, src/logger.js, src/portAllocator.js,
+#   src/routes/*.js, src/serviceFactory.js, src/main.js
+#   (ports of build_bughub_orchestrator.ps1; adaptations A-01/A-02/A-03)
+#   NOTE: the scaffold says src/main.ts (OPEN-03); this draft writes
+#   JavaScript main.js and does not invent a TypeScript rewrite.
+# ---------------------------------------------------------------------------
+log_section "Step 3 of 6 - Making the control service's folders"
+make_dir "$BUGHUB_ROOT"
+make_dir "$BUGHUB_CONFIG_ROOT"
+make_dir "$BUGHUB_DB_ROOT"
+make_dir "$BUGHUB_LOGS_ROOT"
+make_dir "$BUGHUB_RUNTIME_ROOT"
+make_dir "$BUGHUB_ARCHIVE_ROOT"
+make_dir "$BUGHUB_ARCHIVE_DOWNLOADS_ROOT"
+make_dir "$BUGHUB_SRC_ROOT"
+make_dir "$BUGHUB_SRC_CONFIG_ROOT"
+make_dir "$BUGHUB_SRC_ROUTES_ROOT"
+make_dir "$BUGHUB_SRC_ARCHIVE_ROOT"
+
+log_section "Writing the control service's settings"
+# config/bughub.json — NO script in the set writes this file (OPEN-04).
+# v2 shape: the live v1 layout (orchestrator block with year_port and
+# rollover, primary_bugworld block) plus the fields the ported
+# orchestrator's config.js requires (machine_name, database.driver,
+# control.listen_host/listen_port/api_prefix,
+# port_doctrine.secondary_lease_range_start/end). year_port now sits
+# under orchestrator, as in the live file and the v2-candidate, instead
+# of at the top level. The rollover instant is the real one from the
+# live file (2027-02-06T00:00:00Z), not the candidate's placeholder.
+# port_doctrine also records the settled anchors (UCI 2004, UBI 2005).
+# schema_version stays 1: this file follows the live v1 layout; the
+# v2-candidate's schema_version 2 describes a different, unadopted shape
+# (UCI 2002 pre-swap, UBI 2008, peer_api 2007, placeholder instant).
+write_new_file "$BUGHUB_CONFIG_PATH" 0 <<EOF_BUGHUBJSON
+
+{
+  "schema_version": 1,
+  "machine_name": "$MACHINE_NAME",
+  "orchestrator": {
+    "year_port": $BUGWORLD_YEAR,
+    "rollover": {
+      "new_year_port": 2027,
+      "iso_instant": "2027-02-06T15:56:07.253204Z",
+      "prior_year_port": 2026, "fork_mode": "$FORK_MODE",
+      "source": "local_config",
+      "grace_days": 7
+    },
+    "legacy_fallback_port": 19001,
+    "port_class": "machine_control_plane"
+  },
+  "database": {
+    "driver": "node:sqlite"
+  },
+  "control": {
+    "listen_host": "127.0.0.1",
+    "listen_port": $ORCHESTRATOR_PORT,
+    "api_prefix": "/bughub/v1"
+  },
+  "port_doctrine": {
+    "fork_mode": "$FORK_MODE",
+    "pair_index": ${PAIR_INDEX:-null},
+    "seniority": "${SENIORITY:-root}",
+    "orchestrator_port": $ORCHESTRATOR_PORT,
+    "unelevated_ubi_port": $UBI_PORT,
+    "dbpa_bump": 10000, "bugworld_year": $BUGWORLD_YEAR, "orchestrator_year_ending": ${ORCH_YEAR_ENDING:-26},
+    "cells": {"direction": "downward", "max_cells": 6, "tens_digits": [9,8,7,6,5,4], "zero_port_reserved": true},
+    "secondary_lease_range_start": null,
+    "secondary_lease_range_end": null,
+    "unpromoted_uci_port": 2004,
+    "unpromoted_ubi_port": 2005
+  },
+  "primary_bugworld": {
+    "uniqueness_check": true,
+    "root": "$DBUG_ROOT",
+    "authenticity_check": true
+  }
+}
+EOF_BUGHUBJSON
+
+# .bughub/config.json generated from the inline transition table.
+cat > "$BUGHUB_ROOT/config.json" <<EOF_CONFIGJSON
+{
+  "bugworld_year": $BUGWORLD_YEAR,
+  "orchestrator_ending": $ORCH_YEAR_ENDING,
+  "transition_instant": "${TRANSITION_INSTANT:-}",
+  "next_transition": "${NEXT_TRANSITION:-}",
+  "fork_mode": "$FORK_MODE",
+  "pair_index": ${PAIR_INDEX:-null},
+  "orchestrator_port": $ORCHESTRATOR_PORT,
+  "unelevated_ubi_port": $UBI_PORT
+}
+EOF_CONFIGJSON
+
+log_section "Writing the control service's database plan"
+# Bugbase schema — port of New-BughubSchemaFile (initialize_bughub.ps1),
+# with the v2 corrections: bugworld_instances follows the live database
+# shape (OPEN-12, fixed), port_allocations carries block_id, and the
+# UCI anchor in the machine registry insert is 2004, the settled
+# post-swap value (OPEN-10; the .ps1 wrote the pre-swap 2002).
+write_new_file "$SCHEMA_PATH" 0 <<'EOF_SCHEMA'
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS machine_registry (
+    machine_id TEXT PRIMARY KEY,
+    machine_name TEXT NOT NULL,
+    bughub_root TEXT NOT NULL,
+    database_path TEXT NOT NULL,
+    first_foundation_start INTEGER NOT NULL,
+    first_foundation_end INTEGER NOT NULL,
+    second_foundation_start INTEGER NOT NULL,
+    second_foundation_end INTEGER NOT NULL,
+    machine_control_start INTEGER NOT NULL,
+    machine_control_end INTEGER NOT NULL,
+    unpromoted_uci_port INTEGER NOT NULL,
+    unpromoted_ubi_port INTEGER NOT NULL,
+    bughub_control_port INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bugworld_instances (
+    instance_id TEXT PRIMARY KEY,
+    instance_name TEXT NOT NULL,
+    root_path TEXT NOT NULL UNIQUE,
+    is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+    guid_ba TEXT,
+    guid_ca TEXT,
+    status TEXT NOT NULL DEFAULT 'registered',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    workspace_root TEXT,
+    protocol_version TEXT,
+    health TEXT DEFAULT 'unknown',
+    registered_at TEXT,
+    last_heartbeat_at TEXT,
+    deregistered_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS port_allocations (
+    allocation_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    service_name TEXT NOT NULL,
+    port INTEGER NOT NULL UNIQUE,
+    protocol TEXT NOT NULL DEFAULT 'tcp',
+    allocation_mode TEXT NOT NULL,
+    lease_state TEXT NOT NULL DEFAULT 'active',
+    allocated_at TEXT NOT NULL,
+    released_at TEXT,
+    block_id TEXT,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS port_allocation_blocks (
+    block_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    start_port INTEGER NOT NULL,
+    end_port INTEGER NOT NULL,
+    service_count INTEGER NOT NULL,
+    allocation_mode TEXT NOT NULL,
+    lease_state TEXT NOT NULL DEFAULT 'active',
+    allocated_at TEXT NOT NULL,
+    released_at TEXT,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS orchestration_links (
+    link_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    local_orchestrator_port INTEGER NOT NULL,
+    bughub_endpoint TEXT NOT NULL,
+    connection_state TEXT NOT NULL DEFAULT 'disconnected',
+    last_seen_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS lifecycle_events (
+    event_id TEXT PRIMARY KEY,
+    instance_id TEXT,
+    event_type TEXT NOT NULL,
+    event_status TEXT NOT NULL DEFAULT 'recorded',
+    payload_json TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS port_reservations (
+    reservation_id TEXT PRIMARY KEY,
+    range_start INTEGER NOT NULL,
+    range_end INTEGER NOT NULL,
+    scope TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    authority TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    reserved_at TEXT NOT NULL,
+    released_at TEXT,
+    UNIQUE (range_start, range_end, scope)
+);
+
+CREATE TABLE IF NOT EXISTS node_pts (
+    pts_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    node_base_name TEXT NOT NULL,
+    node_classification TEXT NOT NULL,
+    pts_type TEXT NOT NULL CHECK (pts_type IN ('UCI', 'UBI', 'OTHER')),
+    pts_path TEXT NOT NULL UNIQUE,
+    materialization_state TEXT NOT NULL DEFAULT 'not_materialized' CHECK (materialization_state IN ('not_materialized', 'materialized', 'materialization_failed')),
+    materialized_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_activations (
+    activation_id TEXT PRIMARY KEY,
+    pts_id TEXT NOT NULL,
+    activation_service_name TEXT NOT NULL,
+    activation_service_port INTEGER NOT NULL,
+    health_endpoint TEXT NOT NULL,
+    underlying_node TEXT NOT NULL,
+    process_id INTEGER,
+    started_at TEXT NOT NULL,
+    readiness_state TEXT NOT NULL DEFAULT 'activating' CHECK (readiness_state IN ('activating', 'ready', 'failed', 'stopped')),
+    health_state TEXT NOT NULL DEFAULT 'unknown' CHECK (health_state IN ('unknown', 'not_materialized', 'materialized_not_ready', 'activating', 'healthy', 'failed', 'stopped')),
+    last_health_checked_at TEXT,
+    FOREIGN KEY (pts_id) REFERENCES node_pts (pts_id)
+);
+
+CREATE TABLE IF NOT EXISTS cassette_provenance (
+    provenance_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    cassette_name TEXT NOT NULL,
+    cassette_version TEXT NOT NULL,
+    cassette_sha256 TEXT NOT NULL,
+    cassette_path TEXT NOT NULL,
+    grammar_version TEXT NOT NULL,
+    inserted_at TEXT,
+    loaded_at TEXT,
+    load_state TEXT NOT NULL DEFAULT 'created' CHECK (load_state IN ('created', 'validated', 'inserted', 'loaded', 'failed', 'retired')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS acquisition_artifacts (
+    artifact_id TEXT PRIMARY KEY,
+    instance_id TEXT,
+    artifact_name TEXT NOT NULL,
+    artifact_version TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    repository TEXT NOT NULL,
+    release_tag TEXT NOT NULL,
+    commit_sha TEXT NOT NULL,
+    archive_sha256 TEXT NOT NULL,
+    signature_verified INTEGER NOT NULL DEFAULT 0 CHECK (signature_verified IN (0, 1)),
+    incoming_path TEXT NOT NULL,
+    verified_path TEXT NOT NULL,
+    downloaded_at TEXT NOT NULL,
+    verified_at TEXT NOT NULL,
+    retention_policy TEXT NOT NULL DEFAULT 'retain_provenance_indefinitely',
+    FOREIGN KEY (instance_id) REFERENCES acquisition_artifacts (artifact_id)
+);
+
+CREATE TABLE IF NOT EXISTS acquisition_provenance_archive (
+    provenance_id TEXT PRIMARY KEY,
+    artifact_id TEXT NOT NULL,
+    archive_record_path TEXT NOT NULL UNIQUE,
+    recorded_at TEXT NOT NULL,
+    FOREIGN KEY (artifact_id) REFERENCES acquisition_artifacts (artifact_id)
+);
+
+CREATE TABLE IF NOT EXISTS early_ipo_gates (
+    gate_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    gate_name TEXT NOT NULL,
+    required_state TEXT NOT NULL,
+    observed_state TEXT NOT NULL,
+    passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+    checked_at TEXT NOT NULL,
+    details_json TEXT,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_port_allocations_instance ON port_allocations (instance_id);
+CREATE INDEX IF NOT EXISTS idx_port_allocations_port ON port_allocations (port);
+CREATE INDEX IF NOT EXISTS idx_port_allocation_blocks_instance ON port_allocation_blocks (instance_id);
+CREATE INDEX IF NOT EXISTS idx_orchestration_links_instance ON orchestration_links (instance_id);
+CREATE INDEX IF NOT EXISTS idx_lifecycle_events_instance ON lifecycle_events (instance_id);
+CREATE INDEX IF NOT EXISTS idx_node_pts_type ON node_pts (instance_id, pts_type);
+CREATE INDEX IF NOT EXISTS idx_mcp_activations_service ON mcp_activations (activation_service_name, activation_service_port);
+
+INSERT INTO port_reservations (reservation_id, range_start, range_end, scope, owner, authority, reason, reserved_at)
+VALUES
+    ('spas-0000-series', 0, 999, 'spas_hardcoded', 'First System groups and pre-millennial PTS', 'SPAS', 'Hard-coded SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-1000-series', 1000, 1999, 'spas_hardcoded', 'First System millennial PTS', 'SPAS', 'Hard-coded SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-2000-ff', 2001, 2009, 'spas_hardcoded', 'First Foundation', 'SPAS', 'Canonical BUGWORLD services.', datetime('now')),
+    ('spas-2000-sf', 2011, 2019, 'spas_hardcoded', 'Second Foundation', 'SPAS', 'Canonical BUGWORLD services.', datetime('now')),
+    ('spas-2000-machine', 2020, 2029, 'spas_hardcoded', 'Machine Control Plane', 'SPAS', 'Includes .bughub orchestrator (2026). UCI and UBI are First Foundation identity anchors at ports 2004 and 2005.', datetime('now')),
+    ('spas-3000-series', 3000, 3999, 'spas_cassette', 'Optional Third System PTS', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-4000-series', 4000, 4999, 'spas_hardcoded', 'Promoted clients, admin triad, and DSA promoted allocations', 'SPAS', 'Hard-coded SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('bughub-secondary-lease-pool', 5000, 5999, 'bughub_secondary_lease', 'Custom applications; client reserved; not SPAS', 'BUGHUB', 'Initial BUGHUB secondary BUGWORLD dynamic lease pool.', datetime('now')),
+    ('spas-6000-series', 6000, 6999, 'spas_cassette', 'SAL nodes', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-7000-series', 7000, 7999, 'spas_cassette', 'NCZ unpromoted PTS', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-8000-series', 8000, 8999, 'spas_cassette', 'NCZ promoted APTS', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-9000-series', 9000, 9999, 'spas_cassette', 'HAL nodes', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now'));
+EOF_SCHEMA
+
+# Node initializer — verbatim port of New-BughubInitializerFile
+# (initialize_bughub.ps1). Creates the machine database if it does not
+# exist; refuses to overwrite an existing database.
+write_new_file "$INITIALIZER_PATH" 0 <<'EOF_INITJS'
+'use strict';
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const configPath = process.argv[2];
+
+function fail(message) { console.error('FATAL ' + message); process.exit(1); }
+function info(message) { console.log('INFO ' + message); }
+function ok(message) { console.log('OK ' + message); }
+
+try {
+    if (!configPath) fail('Configuration path was not supplied.');
+    if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (!config.databasePath) fail('Configuration is missing databasePath.');
+    if (!config.schemaPath) fail('Configuration is missing schemaPath.');
+    if (!config.machineName) fail('Configuration is missing machineName.');
+    if (!config.bughubRoot) fail('Configuration is missing bughubRoot.');
+    if (fs.existsSync(config.databasePath)) {
+        console.log('WARN Database already exists: ' + config.databasePath);
+        console.log('WARN This initializer will not overwrite or alter the existing database.');
+        process.exit(0);
+    }
+    if (!fs.existsSync(config.schemaPath)) fail('Schema file not found: ' + config.schemaPath);
+
+    info('Creating machine database: ' + config.databasePath);
+    const database = new DatabaseSync(config.databasePath);
+    database.exec(fs.readFileSync(config.schemaPath, 'utf8'));
+
+    const insertMachine = database.prepare([
+        'INSERT INTO machine_registry (machine_id, machine_name, bughub_root, database_path,',
+        'first_foundation_start, first_foundation_end, second_foundation_start, second_foundation_end,',
+        'machine_control_start, machine_control_end, unpromoted_uci_port, unpromoted_ubi_port, bughub_control_port,',
+        'schema_version, created_at, updated_at) VALUES (',
+        'lower(hex(randomblob(16))), ?, ?, ?, 2001, 2009, 2011, 2019, 2020, 2029, 2004, 2005, 2026, 1, datetime(\'now\'), datetime(\'now\'))'
+    ].join('\n'));
+
+    insertMachine.run(config.machineName, config.bughubRoot, config.databasePath);
+
+    const tables = database.prepare('SELECT name FROM sqlite_master WHERE type = \'table\' ORDER BY name').all();
+    for (const table of tables) info('Table created: ' + table.name);
+
+    const registry = database.prepare([
+        'SELECT machine_name, bughub_root, first_foundation_start, first_foundation_end,',
+        'second_foundation_start, second_foundation_end, machine_control_start, machine_control_end,',
+        'unpromoted_uci_port, unpromoted_ubi_port, bughub_control_port, schema_version FROM machine_registry'
+    ].join('\n')).get();
+
+    ok('Machine registry created.');
+    ok('Machine name: ' + registry.machine_name);
+    ok('First Foundation range: ' + registry.first_foundation_start + '-' + registry.first_foundation_end);
+    ok('Second Foundation range: ' + registry.second_foundation_start + '-' + registry.second_foundation_end);
+    ok('Machine Control range: ' + registry.machine_control_start + '-' + registry.machine_control_end);
+    ok('UCI identity anchor: activate-client-node at port ' + registry.unpromoted_uci_port);
+    ok('UBI identity anchor: activate-bugworld-node at port ' + registry.unpromoted_ubi_port);
+    ok('Machine Control: .bughub orchestrator at port ' + registry.bughub_control_port);
+    ok('Database schema version: ' + registry.schema_version);
+    ok('No BUGWORLD instances were created, started, stopped, or modified.');
+    database.close();
+} catch (error) {
+    fail(error && error.message ? error.message : String(error));
+}
+EOF_INITJS
+
+# Initializer config — port of New-BughubConfigFile (initialize_bughub.ps1),
+# with databasePath under db/ (A-04) instead of the .bughub root.
+write_new_file "$INITIALIZER_CONFIG_PATH" 0 <<EOF_INITJSON
+{
+  "databasePath": "$BUGHUB_DB_PATH",
+  "schemaPath": "$SCHEMA_PATH",
+  "machineName": "$MACHINE_NAME",
+  "bughubRoot": "$BUGHUB_ROOT"
+}
+EOF_INITJSON
+
+log_section "Writing the bootstrap-lease seeder and the PTS recorder"
+# runtime/seed-ipo-bootstrap-lease.js — NEW in v2 (OPEN-14, Douglas's
+# ruling 2026-12-07 ~21:22 GMT; v2 working draft "UBI on the leased
+# 5005"). Records the prior lease agreement for the UBI bootstrap port
+# (5005) in the machine database: the PRIMARY instance row, one block
+# row for cell 5000-5009 (mode ipo_bootstrap), one allocation row for
+# port 5005, and one lifecycle_events row. Idempotent: if port 5005
+# already holds an active lease, it leaves it alone.
+write_new_file "$SEED_SCRIPT_PATH" 0 <<'EOF_SEEDJS'
+'use strict';
+
+// seed-ipo-bootstrap-lease.js — NEW in v2.
+//
+// Records the prior lease agreement for the UBI bootstrap port (5005)
+// in the machine database, from the beginning of the installation
+// (Douglas's ruling, 2026-12-07 ~21:22 GMT; v2 working draft:
+// "UBI on the leased 5005").
+//
+// What it writes, in one transaction:
+//   - the PRIMARY instance row in bugworld_instances (if not already
+//     there; matched by root_path, so a re-run reuses the existing row)
+//   - one block row in port_allocation_blocks for cell 5000-5009,
+//     allocation_mode 'ipo_bootstrap', lease_state 'active'
+//   - one row in port_allocations for port 5005, service 'ubi-bootstrap',
+//     mode 'ipo_bootstrap', lease_state 'active', carrying the block_id
+//   - one row in lifecycle_events, event_type 'ipo_bootstrap_lease_seeded'
+//
+// The block mode 'ipo_bootstrap' is admin-p's suggestion (2026-12-07
+// ~21:30 GMT), not a ruling; it marks this lease as the bootstrap
+// lease so it is never confused with an ordinary secondary lease.
+// The lease is released in one transaction when UBI moves to 2005 or
+// the test ends (a later step, not this script).
+//
+// Idempotent: if port 5005 already holds an active lease, the script
+// leaves it alone and exits 0. It also adds the block_id column and the
+// instance-registry columns if they are missing (the same migration the
+// real database.js performs), so it works against an older database.
+//
+// Usage: node seed-ipo-bootstrap-lease.js <config.json>
+// Config: databasePath, instanceId, instanceName, rootPath,
+// workspaceRoot, guidBa, guidCa, protocolVersion.
+
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+
+function fail(message) { console.error('FATAL ' + message); process.exit(1); }
+function info(message) { console.log('INFO ' + message); }
+function ok(message) { console.log('OK ' + message); }
+
+function ensureColumn(database, tableName, columnName, columnDefinition) {
+    const columns = database.prepare(`
+        PRAGMA table_info(${tableName})
+    `).all().map(column => column.name);
+
+    if (!columns.includes(columnName)) {
+        database.exec(`
+            ALTER TABLE ${tableName}
+            ADD COLUMN ${columnName} ${columnDefinition}
+        `);
+    }
+}
+
+const configPath = process.argv[2];
+
+if (!configPath) fail('Configuration path was not supplied.');
+if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
+
+const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+
+for (const key of ['databasePath', 'instanceId', 'instanceName', 'rootPath', 'workspaceRoot', 'guidBa', 'guidCa', 'protocolVersion']) {
+    if (!config[key]) fail('Configuration is missing ' + key + '.');
+}
+
+const database = new DatabaseSync(config.databasePath);
+
+database.exec('PRAGMA foreign_keys = ON;');
+
+// Make sure the columns this seed needs exist (same migration as the
+// real database.js; harmless if they already exist).
+ensureColumn(database, 'port_allocations', 'block_id', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'guid_ba', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'guid_ca', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'workspace_root', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'protocol_version', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'health', "TEXT DEFAULT 'unknown'");
+ensureColumn(database, 'bugworld_instances', 'registered_at', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'last_heartbeat_at', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
+
+const existing = database.prepare(`
+    SELECT allocation_id, block_id
+    FROM port_allocations
+    WHERE port = ?
+      AND lease_state = 'active'
+`).get(config.ubiPort);
+
+if (existing) {
+    console.log('WARN Port ' + config.ubiPort + ' already has an active lease (block ' + existing.block_id + '); leaving it alone.');
+    database.close();
+    process.exit(0);
+}
+
+const now = new Date().toISOString();
+const blockId = crypto.randomUUID();
+
+database.exec('BEGIN');
+
+try {
+    database.prepare(`
+        INSERT OR IGNORE INTO bugworld_instances (
+            instance_id, instance_name, root_path, workspace_root,
+            guid_ba, guid_ca, protocol_version,
+            is_primary, status, health,
+            created_at, updated_at, registered_at, last_heartbeat_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'registered', 'unknown', ?, ?, ?, ?)
+    `).run(
+        config.instanceId,
+        config.instanceName,
+        config.rootPath,
+        config.workspaceRoot,
+        config.guidBa,
+        config.guidCa,
+        config.protocolVersion,
+        now, now, now, now
+    );
+
+    // Reuse the existing row if this root path was already registered
+    // (a re-run, or a database from an earlier install).
+    const instanceRow = database.prepare(`
+        SELECT instance_id
+        FROM bugworld_instances
+        WHERE root_path = ?
+    `).get(config.rootPath);
+
+    const instanceId = instanceRow.instance_id;
+
+    database.prepare(`
+        INSERT INTO port_allocation_blocks (
+            block_id, instance_id, start_port, end_port,
+            service_count, allocation_mode, lease_state, allocated_at
+         ) VALUES (?, ?, ?, ?, 1, 'ipo_bootstrap', 'active', ?)
+    `).run(blockId, instanceId, Math.floor(config.ubiPort/10)*10, Math.floor(config.ubiPort/10)*10+9, now);
+
+    database.prepare(`
+        INSERT INTO port_allocations (
+            allocation_id, instance_id, service_name, port, protocol,
+            allocation_mode, lease_state, allocated_at, block_id
+        ) VALUES (?, ?, 'ubi-bootstrap', ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
+    `).run(crypto.randomUUID(), instanceId, config.ubiPort, now, blockId);
+
+    database.prepare(`
+        INSERT INTO lifecycle_events (
+            event_id, instance_id, event_type, event_status, payload_json, created_at
+        ) VALUES (?, ?, 'ipo_bootstrap_lease_seeded', 'recorded', ?, ?)
+    `).run(
+        crypto.randomUUID(),
+        instanceId,
+        JSON.stringify({ block_id: blockId, port: config.ubiPort, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
+        now
+    );
+
+    database.exec('COMMIT');
+}
+catch (error) {
+    database.exec('ROLLBACK');
+    fail(error.message);
+}
+
+ok('IPO bootstrap lease seeded for port ' + config.ubiPort + ' (block ' + blockId + ').');
+info('Port ' + config.ubiPort + ' is held for the UBI server.');
+database.close();
+EOF_SEEDJS
+
+# runtime/record-pts.js — NEW in v2 (OPEN-15, partial). Records the
+# materialized UBI PTS in the node_pts table. Idempotent: if the PTS
+# path is already recorded, it leaves it alone. mcp_activations is NOT
+# recorded: the raw-TCP server has no health endpoint to record (OPEN-28).
+write_new_file "$RECORD_PTS_SCRIPT_PATH" 0 <<'EOF_RECORDPTSJS'
+'use strict';
+
+// record-pts.js — NEW in v2.
+//
+// Records the materialized UBI Path To Server (PTS) in the node_pts
+// table of the machine database (OPEN-15, partial).
+//
+// Idempotent: if the PTS path is already recorded, the script leaves
+// it alone and exits 0.
+//
+// mcp_activations is NOT recorded here: the raw-TCP server has no
+// health endpoint to record, and inventing one would be fabrication
+// (OPEN-28).
+//
+// Usage: node record-pts.js <config.json>
+// Config: databasePath, instanceId, nodeBaseName, nodeClassification,
+// ptsPath.
+
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+
+function fail(message) { console.error('FATAL ' + message); process.exit(1); }
+
+const configPath = process.argv[2];
+
+if (!configPath) fail('Configuration path was not supplied.');
+if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
+
+const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+
+for (const key of ['databasePath', 'instanceId', 'nodeBaseName', 'nodeClassification', 'ptsPath']) {
+    if (!config[key]) fail('Configuration is missing ' + key + '.');
+}
+
+const database = new DatabaseSync(config.databasePath);
+
+database.exec('PRAGMA foreign_keys = ON;');
+
+const existing = database.prepare(`
+    SELECT pts_id
+    FROM node_pts
+    WHERE pts_path = ?
+`).get(config.ptsPath);
+
+if (existing) {
+    console.log('WARN PTS already recorded: ' + config.ptsPath);
+    database.close();
+    process.exit(0);
+}
+
+const now = new Date().toISOString();
+
+database.prepare(`
+    INSERT INTO node_pts (
+        pts_id, instance_id, node_base_name, node_classification,
+        pts_type, pts_path, materialization_state, materialized_at,
+        created_at, updated_at
+    ) VALUES (?, ?, ?, ?, 'UBI', ?, 'materialized', ?, ?, ?)
+`).run(
+    crypto.randomUUID(),
+    config.instanceId,
+    config.nodeBaseName,
+    config.nodeClassification,
+    config.ptsPath,
+    now, now, now
+);
+
+console.log('OK PTS recorded: ' + config.ptsPath);
+database.close();
+EOF_RECORDPTSJS
+
+log_section "Setting up the control service's database"
+if [ ! -e "$BUGHUB_DB_PATH" ]; then
+    node "$INITIALIZER_PATH" "$INITIALIZER_CONFIG_PATH" || log_fatal "The control service's database could not be set up. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand."
+    [ -e "$BUGHUB_DB_PATH" ] || log_fatal "The control service's database file was expected at $BUGHUB_DB_PATH but is not there. Please run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand."
+    log_ok "Machine database: $BUGHUB_DB_PATH"
+else
+    log_warn "Database already exists: $BUGHUB_DB_PATH"
+fi
+
+log_section "Recording the bootstrap lease for port $UBI_PORT"
+# The prior lease agreement for the UBI bootstrap port, hard-coded into
+# the machine database from the beginning (Douglas's ruling 2026-12-07
+# ~21:22 GMT; v2 working draft: "UBI on the leased 5005"). The seed
+# config is written fresh on every run with plain cat (not
+# write_new_file): it holds this run's GUID_BA/GUID_CA, and an old copy
+# must never be reused.
+cat > "$SEED_CONFIG_PATH" <<EOF_SEEDJSON
+{
+  "databasePath": "$BUGHUB_DB_PATH",
+  "instanceId": "$INSTANCE_ID",
+  "instanceName": "PRIMARY",
+  "rootPath": "$DBUG_ROOT",
+  "workspaceRoot": "$WORKSPACE_ROOT",
+  "guidBa": "$GUID_BA",
+  "guidCa": "$GUID_CA",
+  "protocolVersion": "$PROTOCOL_VERSION",
+  "ubiPort": $UBI_PORT,
+  "pairIndex": ${PAIR_INDEX:-null},
+  "forkMode": "$FORK_MODE"
+}
+EOF_SEEDJSON
+chmod 600 "$SEED_CONFIG_PATH"
+node "$SEED_SCRIPT_PATH" "$SEED_CONFIG_PATH" || log_fatal "The bootstrap lease for port $UBI_PORT could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help."
+log_ok "Bootstrap lease recorded for port $UBI_PORT."
+
+# Session bugbase.db (scaffold: BA session db/ holds bugbase.db; OPEN-02).
+# Created with the same schema, WITHOUT a machine_registry row: this is a
+# session database, not a machine database. Its intended contents are
+# PENDING LOCK.
+if [ ! -e "$SESSION_DB_PATH" ]; then
+    node -e "const {DatabaseSync}=require('node:sqlite');const fs=require('node:fs');const db=new DatabaseSync(process.argv[1]);db.exec(fs.readFileSync(process.argv[2],'utf8'));db.close();" "$SESSION_DB_PATH" "$SCHEMA_PATH" || log_fatal "Your tenancy's database could not be set up at $SESSION_DB_PATH. Please run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand."
+    log_ok "Session database: $SESSION_DB_PATH"
+else
+    log_warn "Session database already exists: $SESSION_DB_PATH"
+fi
+
+log_section "Writing the control service's description file"
+# service.manifest.json — port of build_bughub_orchestrator.ps1, adapted:
+# listen_port 19001 -> 2026 (A-01); entry "src/main.js" -> "main.js"
+# because the manifest sits in src/ in this layout (A-02).
+# INSTALL LOCATION (Douglas, 2026-12-10): the manifest below carries
+# the database path as a literal. Only point it at the CHOSEN control
+# folder if this file was just made — never rewrite a file that already
+# exists (R-10). The .ps1 does the same .Replace; the bash draft never
+# did, so an alternative-location install used to keep the old path.
+_manifest_existed=false
+[ -e "$BUGHUB_SRC_ROOT/service.manifest.json" ] && _manifest_existed=true
+write_new_file "$BUGHUB_SRC_ROOT/service.manifest.json" 0 <<'EOF_MANIFEST'
+{
+  "schema_version": 1,
+  "name": "bughub-orchestrator",
+  "scope": "machine",
+  "language": "javascript",
+  "entry": "main.js",
+  "listen_host": "127.0.0.1",
+  "listen_port": 2026,
+  "port_class": "machine_control_plane",
+  "health_path": "/bughub/v1/health",
+  "api_prefix": "/bughub/v1",
+  "database": {
+    "scope": "machine",
+    "path": "$HOME/.bughub/db/bugbase.db",
+    "driver": "node:sqlite"
+  },
+  "logging": "winston-daily-rotate",
+  "dependencies": []
+}
+EOF_MANIFEST
+if [ "$_manifest_existed" = "false" ]; then
+    python3 - "$BUGHUB_SRC_ROOT/service.manifest.json" "$BUGHUB_DB_ROOT/bugbase.db" "$ORCHESTRATOR_PORT" <<'EOF_MANIFESTFIX'
+import json, sys
+path, dbpath, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
+data = json.load(open(path, encoding='utf-8'))
+data['listen_port'] = port
+data['database']['path'] = dbpath
+json.dump(data, open(path, 'w', encoding='utf-8'), indent=2)
+EOF_MANIFESTFIX
+fi
+
+log_section "Writing the control service's package list"
+# package.json — port of build_bughub_orchestrator.ps1, adapted (A-02):
+# scripts are "node main.js" / "node main.js --dry-run" because the
+# service root is src/ itself in the scaffold layout.
+write_new_file "$BUGHUB_SRC_ROOT/package.json" 0 <<'EOF_PACKAGE'
+{
+  "name": "bughub-orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node main.js",
+    "dry-run": "node main.js --dry-run"
+  },
+  "dependencies": {}
+}
+EOF_PACKAGE
+
+log_section "Writing the control service's default settings"
+# config/defaults.json — port of build_bughub_orchestrator.ps1, adapted:
+# listen_port 19001 -> 2026 (A-01).
+write_new_file "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" 0 <<'EOF_DEFAULTS'
+{
+  "listen_host": "127.0.0.1",
+  "listen_port": 2026,
+  "api_prefix": "/bughub/v1",
+  "secondary_lease_range_start": 5000,
+  "secondary_lease_range_end": 5999,
+  "allocation_modes": {
+    "100x10": 10,
+    "10x100": 100,
+    "1x1000": 1000
+  }
+}
+EOF_DEFAULTS
+python3 - "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" "$ORCHESTRATOR_PORT" "$UBI_PORT" "${PAIR_INDEX:-}" "${SENIORITY:-root}" <<'EOF_DEFAULTSFIX'
+import json, sys
+path, orch, ubi, pair, seniority = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5]
+data = {"listen_host": "127.0.0.1", "listen_port": orch, "orchestrator_port": orch,
+        "unelevated_ubi_port": ubi, "pair_index": int(pair) if pair else None,
+        "seniority": seniority, "api_prefix": "/bughub/v1",
+        "secondary_lease_range_start": None, "secondary_lease_range_end": None,
+        "allocation_modes": {"6x9": 54}, "max_cells_per_instance": 6,
+        "cell_tens_digits_downward": [9,8,7,6,5,4], "usable_ports_per_cell": 9}
+json.dump(data, open(path, 'w', encoding='utf-8'), indent=2)
+EOF_DEFAULTSFIX
+
+log_section "Writing the control service's settings reader"
+# src/config.js — port of build_bughub_orchestrator.ps1, adapted (A-02, A-03):
+# BUGHUB_ROOT default 'C:\.bughub' -> '$HOME/.bughub'; service root
+# is <bughub>/src, not <bughub>/services/orchestrator.
+# INSTALL LOCATION (Douglas, 2026-12-10): the fallback path below is a
+# literal for the usual place. Point it at the CHOSEN control folder
+# only if this file was just made — never rewrite one that already
+# exists (R-10). At run time the BUGHUB_ROOT setting (exported in
+# Step 4) is used first, so the fallback is only a safety net — but it
+# must still name the right folder. The .ps1 does the same .Replace.
+_configjs_existed=false
+[ -e "$BUGHUB_SRC_ROOT/config.js" ] && _configjs_existed=true
+write_new_file "$BUGHUB_SRC_ROOT/config.js" 0 <<'EOF_CONFIGJS'
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+function readJsonFile(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return null;
+    }
+
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function resolveConfig() {
+    const bughubRoot = process.env.BUGHUB_ROOT || '$HOME/.bughub';
+    const configPath = path.join(bughubRoot, 'config', 'bughub.json');
+    const machineConfig = readJsonFile(configPath);
+
+    if (!machineConfig) {
+        throw new Error(`BUGHUB machine configuration not found: ${configPath}`);
+    }
+
+    const serviceRoot = path.join(bughubRoot, 'src');
+    const defaultsPath = path.join(serviceRoot, 'config', 'defaults.json');
+    const serviceDefaults = readJsonFile(defaultsPath) || {};
+
+    const databasePath = path.join(bughubRoot, 'db', 'bugbase.db');
+
+    if (!fs.existsSync(databasePath)) {
+        throw new Error(`BUGHUB machine database not found: ${databasePath}`);
+    }
+
+    return {
+        schemaVersion: 1,
+        serviceName: 'bughub-orchestrator',
+        scope: 'machine',
+        bughubRoot,
+        configPath,
+        machineName: machineConfig.machine_name,
+        databasePath,
+        databaseDriver: machineConfig.database.driver,
+        listenHost: machineConfig.control.listen_host,
+        listenPort: machineConfig.control.listen_port,
+        apiPrefix: machineConfig.control.api_prefix,
+        pairIndex: machineConfig.port_doctrine.pair_index,
+        seniority: machineConfig.port_doctrine.seniority,
+        unelevatedUbiPort: machineConfig.port_doctrine.unelevated_ubi_port,
+        orchestratorPort: machineConfig.control.listen_port,
+        secondaryLeaseRangeStart: null,
+        secondaryLeaseRangeEnd: null,
+        allocationModes: serviceDefaults.allocation_modes || {},
+        dryRun: process.argv.includes('--dry-run')
+    };
+}
+
+module.exports = {
+    resolveConfig
+};
+EOF_CONFIGJS
+if [ "$_configjs_existed" = "false" ]; then
+    python3 - "$BUGHUB_SRC_ROOT/config.js" "$BUGHUB_ROOT" <<'EOF_CONFIGJSFIX'
+import sys
+path, root = sys.argv[1], sys.argv[2]
+text = open(path, encoding='utf-8').read()
+text = text.replace("'$HOME/.bughub'", "'" + root + "'")
+open(path, 'w', encoding='utf-8').write(text)
+EOF_CONFIGJSFIX
+fi
+
+log_section "Writing the control service's database file"
+# src/database.js — port of the REAL file (workspace/user/files/database.js),
+# including migrateInstanceRegistry: the eight instance-registry columns
+# are added if missing, so the database matches the live shape even if
+# it was created by an older schema (Q2).
+write_new_file "$BUGHUB_SRC_ROOT/database.js" 0 <<'EOF_DATABASEJS'
+'use strict';
+
+const { DatabaseSync } = require('node:sqlite');
+
+
+function ensureColumn(database, tableName, columnName, columnDefinition) {
+    const columns = database.prepare(`
+        PRAGMA table_info(${tableName})
+    `).all().map(column => column.name);
+
+    if (!columns.includes(columnName)) {
+        database.exec(`
+            ALTER TABLE ${tableName}
+            ADD COLUMN ${columnName} ${columnDefinition}
+        `);
+    }
+}
+
+
+function migrateInstanceRegistry(database) {
+    ensureColumn(database, 'bugworld_instances', 'guid_ba', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'guid_ca', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'workspace_root', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'protocol_version', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'health', "TEXT DEFAULT 'unknown'");
+    ensureColumn(database, 'bugworld_instances', 'registered_at', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'last_heartbeat_at', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
+}
+
+
+function openDatabase(databasePath) {
+    const database = new DatabaseSync(databasePath);
+
+
+    database.exec('PRAGMA journal_mode = WAL;');
+    database.exec('PRAGMA foreign_keys = ON;');
+
+
+    migrateInstanceRegistry(database);
+
+
+    return database;
+}
+
+
+module.exports = {
+    openDatabase
+};
+EOF_DATABASEJS
+
+log_section "Writing the control service's log writer"
+# src/logger.js — verbatim port of build_bughub_orchestrator.ps1.
+write_new_file "$BUGHUB_SRC_ROOT/logger.js" 0 <<'EOF_LOGGERJS'
+'use strict';
+
+function createLogger() {
+    function write(level, message, metadata = {}) {
+        const entry = {
+            timestamp: new Date().toISOString(),
+            level,
+            message,
+            ...metadata
+        };
+
+        console.log(JSON.stringify(entry));
+    }
+
+    return {
+        info: (message, metadata) => write('info', message, metadata),
+        warn: (message, metadata) => write('warn', message, metadata),
+        error: (message, metadata) => write('error', message, metadata)
+    };
+}
+
+module.exports = {
+    createLogger
+};
+EOF_LOGGERJS
+
+log_section "Writing the control service's port-handling file"
+# src/portAllocator.js — port of the REAL file (workspace/user/files/portAllocator.js),
+# the cellular allocator (10-port cells, live bind checks, any count 1-1000,
+# contiguous rejected). Replaces the draft's contiguous allocator (Q3).
+# The real file is the authority: the live database shows cellular rows.
+write_new_file "$BUGHUB_SRC_ROOT/portAllocator.js" 0 <<'EOF_ALLOCATORJS'
+'use strict';
+
+const crypto = require('node:crypto');
+const http = require('node:http');
+
+const CELL_SIZE = 10;
+
+function createPortAllocator(database, config, logger) {
+    function ensureAllocationSchema() {
+        const columns = database.prepare(`
+            PRAGMA table_info(port_allocations)
+        `).all().map(column => column.name);
+
+        if (!columns.includes('block_id')) {
+            database.exec(`
+                ALTER TABLE port_allocations
+                ADD COLUMN block_id TEXT
+            `);
+        }
+    }
+
+    ensureAllocationSchema();
+
+    function getAllocationMode(serviceCount) {
+        if (serviceCount <= 10) {
+            return '100x10';
+        }
+
+        if (serviceCount <= 100) {
+            return '10x100';
+        }
+
+        if (serviceCount <= 1000) {
+            return '1x1000';
+        }
+
+        return null;
+    }
+
+    function isPortAvailable(port) {
+        return new Promise(resolve => {
+            const server = http.createServer();
+
+            server.once('error', () => {
+                resolve(false);
+            });
+
+            server.once('listening', () => {
+                server.close(() => {
+                    resolve(true);
+                });
+            });
+
+            server.listen(port, '127.0.0.1');
+        });
+    }
+
+    function getPortConflict(port) {
+        const allocation = database.prepare(`
+            SELECT
+                allocation_id,
+                instance_id,
+                service_name,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocations
+            WHERE port = ?
+        `).get(port);
+
+        if (allocation && allocation.lease_state === 'active') {
+            return {
+                type: 'bughub_active_lease',
+                port,
+                authority: 'bughub',
+                allocation_id: allocation.allocation_id,
+                instance_id: allocation.instance_id,
+                service_name: allocation.service_name,
+                lease_state: allocation.lease_state,
+                allocated_at: allocation.allocated_at,
+                released_at: allocation.released_at,
+                message: `Port ${port} is already actively leased by BUGHUB.`,
+                workaround: 'Release the active BUGHUB lease through the controlled lease-release endpoint.'
+            };
+        }
+
+        if (allocation && allocation.lease_state === 'released') {
+            return {
+                type: 'external_localhost_listener',
+                port,
+                authority: 'external',
+                allocation_id: allocation.allocation_id,
+                instance_id: allocation.instance_id,
+                service_name: allocation.service_name,
+                lease_state: allocation.lease_state,
+                allocated_at: allocation.allocated_at,
+                released_at: allocation.released_at,
+                message: `Port ${port} was released by BUGHUB, but an unrelated service is still listening on 127.0.0.1:${port}.`,
+                workaround: 'Do not terminate the process automatically. Identify and stop the conflicting service through its own controlled lifecycle procedure.'
+            };
+        }
+
+        return {
+            type: 'external_localhost_listener',
+            port,
+            authority: 'external',
+            message: `Port ${port} is occupied by an unrelated service listening on 127.0.0.1:${port}.`,
+            workaround: 'Do not terminate the process automatically. Identify and stop the conflicting service through its own controlled lifecycle procedure.'
+        };
+    }
+
+    async function isCellBindable(cellStart) {
+        const cellEnd = cellStart + CELL_SIZE - 1;
+        const conflicts = [];
+
+        for (let port = cellStart; port <= cellEnd; port++) {
+            const available = await isPortAvailable(port);
+
+            if (!available) {
+                conflicts.push(getPortConflict(port));
+            }
+        }
+
+        return {
+            bindable: conflicts.length === 0,
+            conflicts
+        };
+    }
+
+    function isCellDatabaseAvailable(cellStart) {
+        const cellEnd = cellStart + CELL_SIZE - 1;
+
+        const activeCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM port_allocations
+            WHERE port BETWEEN ? AND ?
+              AND lease_state = 'active'
+        `).get(cellStart, cellEnd).count;
+
+        return activeCount === 0;
+    }
+
+    async function allocateCells(serviceCount) {
+        const poolStart = config.secondaryLeaseRangeStart;
+        const poolEnd = config.secondaryLeaseRangeEnd;
+
+        const cellsRequired = Math.ceil(serviceCount / CELL_SIZE);
+        const selectedCells = [];
+        const rejectedCells = [];
+
+        for (
+            let cellStart = poolStart;
+            cellStart + CELL_SIZE - 1 <= poolEnd;
+            cellStart += CELL_SIZE
+        ) {
+            if (selectedCells.length >= cellsRequired) {
+                break;
+            }
+
+            if (!isCellDatabaseAvailable(cellStart)) {
+                rejectedCells.push({
+                    cell_start: cellStart,
+                    cell_end: cellStart + CELL_SIZE - 1,
+                    reason: 'active_bughub_lease'
+                });
+
+                continue;
+            }
+
+            const bindCheck = await isCellBindable(cellStart);
+
+            if (!bindCheck.bindable) {
+                rejectedCells.push({
+                    cell_start: cellStart,
+                    cell_end: cellStart + CELL_SIZE - 1,
+                    reason: 'external_or_bind_conflict',
+                    conflicts: bindCheck.conflicts
+                });
+
+                continue;
+            }
+
+            selectedCells.push({
+                cell_start: cellStart,
+                cell_end: cellStart + CELL_SIZE - 1
+            });
+        }
+
+        return {
+            selectedCells,
+            rejectedCells,
+            cellsRequired
+        };
+    }
+
+    function getLeaseAllocations(blockId) {
+        return database.prepare(`
+            SELECT
+                allocation_id,
+                service_name,
+                port,
+                protocol,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocations
+            WHERE block_id = ?
+            ORDER BY port ASC
+        `).all(blockId);
+    }
+
+    function listLeases() {
+        const blocks = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                service_count,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocation_blocks
+            ORDER BY allocated_at DESC
+        `).all();
+
+        return {
+            status: 200,
+            body: {
+                lease_count: blocks.length,
+                allocation_strategy: 'cellular_non_contiguous',
+                cell_size: CELL_SIZE,
+                leases: blocks.map(block => ({
+                    ...block,
+                    allocation_count: getLeaseAllocations(block.block_id).length
+                }))
+            }
+        };
+    }
+
+    function getLease(blockId) {
+        if (!blockId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'block_id is required'
+                }
+            };
+        }
+
+        const block = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                service_count,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocation_blocks
+            WHERE block_id = ?
+        `).get(blockId);
+
+        if (!block) {
+            return {
+                status: 404,
+                body: {
+                    error: `Port block not found: ${blockId}`
+                }
+            };
+        }
+
+        const allocations = getLeaseAllocations(blockId);
+
+        const cells = [];
+        let currentCell = null;
+
+        for (const allocation of allocations) {
+            const cellStart = Math.floor(allocation.port / CELL_SIZE) * CELL_SIZE;
+            const cellEnd = cellStart + CELL_SIZE - 1;
+
+            if (!currentCell || currentCell.cell_start !== cellStart) {
+                currentCell = {
+                    cell_start: cellStart,
+                    cell_end: cellEnd
+                };
+
+                cells.push(currentCell);
+            }
+        }
+
+        return {
+            status: 200,
+            body: {
+                ...block,
+                allocation_strategy: 'cellular_non_contiguous',
+                cell_size: CELL_SIZE,
+                cells,
+                allocation_count: allocations.length,
+                allocations
+            }
+        };
+    }
+
+    async function verifyLease(blockId) {
+        if (!blockId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'block_id is required'
+                }
+            };
+        }
+
+        const block = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                service_count,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocation_blocks
+            WHERE block_id = ?
+        `).get(blockId);
+
+        if (!block) {
+            return {
+                status: 404,
+                body: {
+                    error: `Port block not found: ${blockId}`
+                }
+            };
+        }
+
+        if (block.lease_state !== 'active') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Port block is not active',
+                    block_id: block.block_id,
+                    lease_state: block.lease_state,
+                    message: 'Only an active lease can be verified.',
+                    workaround: 'Request a new lease if the required ports are needed again.'
+                }
+            };
+        }
+
+        const allocations = getLeaseAllocations(blockId)
+            .filter(allocation => allocation.lease_state === 'active');
+
+        const verificationStartedAt = new Date().toISOString();
+        const ports = [];
+        let verifiedCount = 0;
+        let conflictCount = 0;
+
+        for (const allocation of allocations) {
+            const available = await isPortAvailable(allocation.port);
+
+            if (available) {
+                verifiedCount++;
+
+                ports.push({
+                    port: allocation.port,
+                    state: 'verified',
+                    authority: 'bughub',
+                    allocation_id: allocation.allocation_id,
+                    service_name: allocation.service_name,
+                    message: `Port ${allocation.port} is recorded active by BUGHUB and is currently bindable.`
+                });
+
+                continue;
+            }
+
+            conflictCount++;
+
+            const conflict = getPortConflict(allocation.port);
+
+            ports.push({
+                port: allocation.port,
+                state: 'external_conflict',
+                authority: conflict.authority,
+                allocation_id: allocation.allocation_id,
+                service_name: allocation.service_name,
+                message: conflict.message,
+                workaround: conflict.workaround
+            });
+        }
+
+        const verificationCompletedAt = new Date().toISOString();
+        const verificationState = conflictCount === 0
+            ? 'verified'
+            : 'degraded';
+
+        logger.warn('Cellular port lease verification completed', {
+            block_id: blockId,
+            instance_id: block.instance_id,
+            verification_state: verificationState,
+            port_count: allocations.length,
+            verified_count: verifiedCount,
+            conflict_count: conflictCount
+        });
+
+        return {
+            status: 200,
+            body: {
+                block_id: block.block_id,
+                instance_id: block.instance_id,
+                lease_state: block.lease_state,
+                allocation_strategy: 'cellular_non_contiguous',
+                cell_size: CELL_SIZE,
+                verification_state: verificationState,
+                verification_started_at: verificationStartedAt,
+                verification_completed_at: verificationCompletedAt,
+                port_count: allocations.length,
+                verified_count: verifiedCount,
+                conflict_count: conflictCount,
+                ports,
+                policy: 'BUGHUB does not terminate unrelated processes automatically.',
+                note: 'Verification observes port availability only. It does not terminate, restart, close, or release another process.'
+            }
+        };
+    }
+
+    async function requestLease(instanceId, serviceCount, contiguous = false) {
+        if (!instanceId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'instance_id is required'
+                }
+            };
+        }
+
+        if (!Number.isInteger(serviceCount) || serviceCount < 1 || serviceCount > 1000) {
+            return {
+                status: 400,
+                body: {
+                    error: 'service_count must be an integer between 1 and 1000'
+                }
+            };
+        }
+
+        const instance = database.prepare(`
+            SELECT instance_id
+            FROM bugworld_instances
+            WHERE instance_id = ?
+        `).get(instanceId);
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${instanceId}`
+                }
+            };
+        }
+
+        const allocationMode = getAllocationMode(serviceCount);
+
+        if (!allocationMode) {
+            return {
+                status: 400,
+                body: {
+                    error: `service_count ${serviceCount} exceeds the supported maximum of 1000`
+                }
+            };
+        }
+
+        if (contiguous === true) {
+            return {
+                status: 400,
+                body: {
+                    error: 'Contiguous allocation is not supported by the cellular allocator',
+                    policy: 'BUGHUB uses non-contiguous 10-port cells so isolated external listeners do not invalidate large leases.',
+                    workaround: 'Submit the request without contiguous=true.'
+                }
+            };
+        }
+
+        const allocation = await allocateCells(serviceCount);
+
+        if (allocation.selectedCells.length < allocation.cellsRequired) {
+            logger.warn('Cellular port allocation incomplete', {
+                instance_id: instanceId,
+                service_count: serviceCount,
+                cells_required: allocation.cellsRequired,
+                cells_selected: allocation.selectedCells.length,
+                rejected_cells: allocation.rejectedCells
+            });
+
+            return {
+                status: 409,
+                body: {
+                    error: 'Insufficient bindable port cells available',
+                    requested_service_count: serviceCount,
+                    cells_required: allocation.cellsRequired,
+                    cells_available: allocation.selectedCells.length,
+                    cell_size: CELL_SIZE,
+                    allocation_strategy: 'cellular_non_contiguous',
+                    port_range: {
+                        start: config.secondaryLeaseRangeStart,
+                        end: config.secondaryLeaseRangeEnd
+                    },
+                    rejected_cells: allocation.rejectedCells,
+                    policy: 'BUGHUB does not terminate unrelated processes automatically.',
+                    workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, or request fewer services.'
+                }
+            };
+        }
+
+        const blockId = crypto.randomUUID();
+        const now = new Date().toISOString();
+
+        database.exec('BEGIN');
+
+        try {
+            database.prepare(`
+                INSERT INTO port_allocation_blocks (
+                    block_id,
+                    instance_id,
+                    start_port,
+                    end_port,
+                    service_count,
+                    allocation_mode,
+                    lease_state,
+                    allocated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+            `).run(
+                blockId,
+                instanceId,
+                allocation.selectedCells[0].cell_start,
+                allocation.selectedCells[allocation.selectedCells.length - 1].cell_end,
+                serviceCount,
+                allocationMode,
+                now
+            );
+
+            const allocations = [];
+            let serviceIndex = 0;
+
+            for (const selectedCell of allocation.selectedCells) {
+                for (
+                    let port = selectedCell.cell_start;
+                    port <= selectedCell.cell_end && serviceIndex < serviceCount;
+                    port++
+                ) {
+                    const serviceName = `service_${serviceIndex + 1}`;
+
+                    const existing = database.prepare(`
+                        SELECT allocation_id
+                        FROM port_allocations
+                        WHERE port = ?
+                    `).get(port);
+
+                    let allocationId;
+
+                    if (existing) {
+                        allocationId = existing.allocation_id;
+
+                        database.prepare(`
+                            UPDATE port_allocations
+                            SET instance_id = ?,
+                                service_name = ?,
+                                allocation_mode = ?,
+                                lease_state = 'active',
+                                allocated_at = ?,
+                                released_at = NULL,
+                                block_id = ?
+                            WHERE allocation_id = ?
+                        `).run(
+                            instanceId,
+                            serviceName,
+                            allocationMode,
+                            now,
+                            blockId,
+                            allocationId
+                        );
+                    }
+                    else {
+                        allocationId = crypto.randomUUID();
+
+                        database.prepare(`
+                            INSERT INTO port_allocations (
+                                allocation_id,
+                                instance_id,
+                                service_name,
+                                port,
+                                protocol,
+                                allocation_mode,
+                                lease_state,
+                                allocated_at,
+                                block_id
+                            )
+                            VALUES (?, ?, ?, ?, 'tcp', ?, 'active', ?, ?)
+                        `).run(
+                            allocationId,
+                            instanceId,
+                            serviceName,
+                            port,
+                            allocationMode,
+                            now,
+                            blockId
+                        );
+                    }
+
+                    allocations.push({
+                        allocation_id: allocationId,
+                        service_name: serviceName,
+                        port
+                    });
+
+                    serviceIndex++;
+                }
+            }
+
+            database.exec('COMMIT');
+
+            logger.info('Cellular port lease allocated', {
+                instance_id: instanceId,
+                block_id: blockId,
+                service_count: serviceCount,
+                cells_required: allocation.cellsRequired,
+                cells_selected: allocation.selectedCells.length,
+                allocation_strategy: 'cellular_non_contiguous'
+            });
+
+            return {
+                status: 201,
+                body: {
+                    block_id: blockId,
+                    instance_id: instanceId,
+                    allocation_mode: allocationMode,
+                    allocation_strategy: 'cellular_non_contiguous',
+                    cell_size: CELL_SIZE,
+                    service_count: serviceCount,
+                    cells_required: allocation.cellsRequired,
+                    cells: allocation.selectedCells,
+                    allocations
+                }
+            };
+        }
+        catch (error) {
+            database.exec('ROLLBACK');
+            logger.error('Cellular port lease failed', {
+                error: error.message
+            });
+
+            return {
+                status: 500,
+                body: {
+                    error: error.message
+                }
+            };
+        }
+    }
+
+    function releaseLease(blockId) {
+        if (!blockId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'block_id is required'
+                }
+            };
+        }
+
+        const block = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                lease_state
+            FROM port_allocation_blocks
+            WHERE block_id = ?
+        `).get(blockId);
+
+        if (!block) {
+            return {
+                status: 404,
+                body: {
+                    error: `Port block not found: ${blockId}`
+                }
+            };
+        }
+
+        if (block.lease_state !== 'active') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Port block is not active',
+                    block_id: block.block_id,
+                    lease_state: block.lease_state,
+                    message: 'This port block has already been released or is otherwise not active.',
+                    workaround: 'No further release action is required.'
+                }
+            };
+        }
+
+        const now = new Date().toISOString();
+
+        database.exec('BEGIN');
+
+        try {
+            database.prepare(`
+                UPDATE port_allocations
+                SET lease_state = 'released',
+                    released_at = ?
+                WHERE block_id = ?
+                  AND lease_state = 'active'
+            `).run(now, blockId);
+
+            database.prepare(`
+                UPDATE port_allocation_blocks
+                SET lease_state = 'released',
+                    released_at = ?
+                WHERE block_id = ?
+            `).run(now, blockId);
+
+            database.exec('COMMIT');
+
+            logger.info('Cellular port lease released', {
+                block_id: blockId,
+                instance_id: block.instance_id
+            });
+
+            return {
+                status: 200,
+                body: {
+                    block_id: blockId,
+                    instance_id: block.instance_id,
+                    lease_state: 'released',
+                    released_at: now,
+                    allocation_strategy: 'cellular_non_contiguous',
+                    message: 'BUGHUB lease records were released. The allocator does not terminate or close processes directly.',
+                    note: 'If an unrelated process still holds a port, it must be stopped through its own controlled lifecycle procedure before that port can be leased again.'
+                }
+            };
+        }
+        catch (error) {
+            database.exec('ROLLBACK');
+            logger.error('Cellular port release failed', {
+                error: error.message
+            });
+
+            return {
+                status: 500,
+                body: {
+                    error: error.message
+                }
+            };
+        }
+    }
+
+    return {
+        listLeases,
+        getLease,
+        requestLease,
+        verifyLease,
+        releaseLease
+    };
+}
+
+module.exports = {
+    createPortAllocator
+};
+EOF_ALLOCATORJS
+
+log_section "Writing the control service's health-check page"
+# src/routes/healthRoutes.js — verbatim port of build_bughub_orchestrator.ps1.
+write_new_file "$BUGHUB_SRC_ROUTES_ROOT/healthRoutes.js" 0 <<'EOF_HEALTHJS'
+'use strict';
+
+function registerHealthRoutes(router, config, startedAt) {
+    router.get(`${config.apiPrefix}/health`, () => {
+        return {
+            status: 200,
+            body: {
+                status: 'ok',
+                service: config.serviceName,
+                scope: config.scope,
+                machine_name: config.machineName,
+                bughub_root: config.bughubRoot,
+                schema_version: config.schemaVersion,
+                uptime: Math.floor((Date.now() - startedAt) / 1000),
+                timestamp: new Date().toISOString()
+            }
+        };
+    });
+}
+
+module.exports = {
+    registerHealthRoutes
+};
+EOF_HEALTHJS
+
+log_section "Writing the control service's machine pages"
+# src/routes/machineRoutes.js — verbatim port of build_bughub_orchestrator.ps1.
+write_new_file "$BUGHUB_SRC_ROUTES_ROOT/machineRoutes.js" 0 <<'EOF_MACHINEJS'
+'use strict';
+
+function registerMachineRoutes(router, config) {
+    router.get(`${config.apiPrefix}/machine`, () => {
+        return {
+            status: 200,
+            body: {
+                machine_name: config.machineName,
+                bughub_root: config.bughubRoot,
+                database_path: config.databasePath,
+                database_driver: config.databaseDriver,
+                listen_host: config.listenHost,
+                listen_port: config.listenPort,
+                api_prefix: config.apiPrefix,
+                secondary_lease_range_start: config.secondaryLeaseRangeStart,
+                secondary_lease_range_end: config.secondaryLeaseRangeEnd,
+                allocation_modes: config.allocationModes,
+                schema_version: config.schemaVersion
+            }
+        };
+    });
+}
+
+module.exports = {
+    registerMachineRoutes
+};
+EOF_MACHINEJS
+
+log_section "Writing the control service's booking pages"
+# src/routes/reservationRoutes.js — verbatim port of build_bughub_orchestrator.ps1.
+write_new_file "$BUGHUB_SRC_ROUTES_ROOT/reservationRoutes.js" 0 <<'EOF_RESERVATIONJS'
+'use strict';
+
+function registerReservationRoutes(router, database, config) {
+    router.get(`${config.apiPrefix}/reservations`, () => {
+        const reservations = database.prepare(`
+            SELECT
+                reservation_id,
+                range_start,
+                range_end,
+                scope,
+                owner,
+                authority,
+                reason,
+                reserved_at,
+                released_at
+            FROM port_reservations
+            ORDER BY range_start
+        `).all();
+
+        return {
+            status: 200,
+            body: {
+                reservations
+            }
+        };
+    });
+}
+
+module.exports = {
+    registerReservationRoutes
+};
+EOF_RESERVATIONJS
+
+log_section "Writing the control service's tenancy pages"
+# src/routes/instanceRoutes.js — port of the REAL file
+# (workspace/user/files/instanceRoutes.js): register (with reconcile on
+# re-register), heartbeat, deregister, list, get. This FIXES OPEN-12:
+# the real INSERT uses the live bugworld_instances shape, and the v2
+# schema now matches that shape (is_primary, workspace_root,
+# protocol_version, health, registered_at, last_heartbeat_at,
+# deregistered_at; status DEFAULT 'registered', no restrictive CHECK).
+write_new_file "$BUGHUB_SRC_ROUTES_ROOT/instanceRoutes.js" 0 <<'EOF_INSTANCEJS'
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+
+
+function getInstance(database, instanceId) {
+    return database.prepare(`
+        SELECT
+            instance_id,
+            instance_name,
+            root_path,
+            workspace_root,
+            guid_ba,
+            guid_ca,
+            protocol_version,
+            is_primary,
+            status,
+            health,
+            created_at,
+            updated_at,
+            registered_at,
+            last_heartbeat_at,
+            deregistered_at
+        FROM bugworld_instances
+        WHERE instance_id = ?
+    `).get(instanceId);
+}
+
+
+function countActiveLeases(database, instanceId) {
+    return database.prepare(`
+        SELECT COUNT(*) AS count
+        FROM port_allocation_blocks
+        WHERE instance_id = ?
+          AND lease_state = 'active'
+    `).get(instanceId).count;
+}
+
+
+function getActiveLeases(database, instanceId) {
+    return database.prepare(`
+        SELECT
+            block_id,
+            start_port,
+            end_port,
+            service_count,
+            allocation_mode,
+            lease_state,
+            allocated_at
+        FROM port_allocation_blocks
+        WHERE instance_id = ?
+          AND lease_state = 'active'
+        ORDER BY allocated_at DESC
+    `).all(instanceId);
+}
+
+
+function findExistingInstance(database, instanceId, rootPath) {
+    return database.prepare(`
+        SELECT instance_id
+        FROM bugworld_instances
+        WHERE instance_id = ?
+           OR root_path = ?
+        LIMIT 1
+    `).get(instanceId, rootPath);
+}
+
+
+function registerInstanceRoutes(router, database, config, logger, portAllocator) {
+    router.post(`${config.apiPrefix}/instances/register`, (body) => {
+        const instanceId = body.instance_id === undefined ? null : body.instance_id;
+        const instanceName = body.instance_name;
+        const rootPath = body.root_path;
+        const workspaceRoot = body.workspace_root === undefined ? null : body.workspace_root;
+        const guidBa = body.guid_ba === undefined ? null : body.guid_ba;
+        const guidCa = body.guid_ca === undefined ? null : body.guid_ca;
+        const protocolVersion = body.protocol_version === undefined ? null : body.protocol_version;
+        const isPrimary = body.is_primary === true;
+        const now = new Date().toISOString();
+
+
+        if (!instanceName || !rootPath) {
+            return {
+                status: 400,
+                body: {
+                    error: 'instance_name and root_path are required'
+                }
+            };
+        }
+
+
+        if (isPrimary) {
+            return {
+                status: 403,
+                body: {
+                    error: 'PRIMARY BUGWORLD instances are not eligible for .bughub port leasing'
+                }
+            };
+        }
+
+
+        if (!fs.existsSync(rootPath)) {
+            return {
+                status: 400,
+                body: {
+                    error: `root_path does not exist: ${rootPath}`
+                }
+            };
+        }
+
+
+        if (workspaceRoot && !fs.existsSync(workspaceRoot)) {
+            return {
+                status: 400,
+                body: {
+                    error: `workspace_root does not exist: ${workspaceRoot}`
+                }
+            };
+        }
+
+
+        const existing = findExistingInstance(database, instanceId, rootPath);
+
+
+        if (existing) {
+            const existingInstanceId = existing.instance_id;
+
+
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET instance_id = ?,
+                    instance_name = ?,
+                    root_path = ?,
+                    workspace_root = ?,
+                    guid_ba = ?,
+                    guid_ca = ?,
+                    protocol_version = ?,
+                    status = 'registered',
+                    health = 'unknown',
+                    updated_at = ?,
+                    registered_at = COALESCE(registered_at, ?),
+                    deregistered_at = NULL
+                WHERE instance_id = ?
+            `).run(
+                instanceId || existingInstanceId,
+                instanceName,
+                rootPath,
+                workspaceRoot,
+                guidBa,
+                guidCa,
+                protocolVersion,
+                now,
+                now,
+                existingInstanceId
+            );
+
+
+            logger.info('BUGWORLD instance registration reconciled', {
+                instance_id: instanceId || existingInstanceId,
+                root_path: rootPath
+            });
+
+
+            return {
+                status: 200,
+                body: {
+                    instance_id: instanceId || existingInstanceId,
+                    instance_name: instanceName,
+                    root_path: rootPath,
+                    workspace_root: workspaceRoot,
+                    guid_ba: guidBa,
+                    guid_ca: guidCa,
+                    protocol_version: protocolVersion,
+                    is_primary: false,
+                    status: 'registered',
+                    health: 'unknown',
+                    registered_at: now,
+                    reconciled: true
+                }
+            };
+        }
+
+
+        const newInstanceId = instanceId || crypto.randomUUID();
+
+
+        database.prepare(`
+            INSERT INTO bugworld_instances (
+                instance_id,
+                instance_name,
+                root_path,
+                workspace_root,
+                guid_ba,
+                guid_ca,
+                protocol_version,
+                is_primary,
+                status,
+                health,
+                created_at,
+                updated_at,
+                registered_at,
+                last_heartbeat_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'registered', 'unknown', ?, ?, ?, ?)
+        `).run(
+            newInstanceId,
+            instanceName,
+            rootPath,
+            workspaceRoot,
+            guidBa,
+            guidCa,
+            protocolVersion,
+            now,
+            now,
+            now,
+            now
+        );
+
+
+        logger.info('BUGWORLD instance registered', {
+            instance_id: newInstanceId,
+            root_path: rootPath
+        });
+
+
+        return {
+            status: 201,
+            body: {
+                instance_id: newInstanceId,
+                instance_name: instanceName,
+                root_path: rootPath,
+                workspace_root: workspaceRoot,
+                guid_ba: guidBa,
+                guid_ca: guidCa,
+                protocol_version: protocolVersion,
+                is_primary: false,
+                status: 'registered',
+                health: 'unknown',
+                registered_at: now,
+                reconciled: false
+            }
+        };
+    });
+
+
+    router.post(`${config.apiPrefix}/instances/:instanceId/heartbeat`, (body, parameters) => {
+        const instanceId = parameters.instanceId;
+        const now = new Date().toISOString();
+        const health = body.health || 'ok';
+
+
+        if (!['ok', 'degraded', 'unhealthy'].includes(health)) {
+            return {
+                status: 400,
+                body: {
+                    error: 'health must be one of: ok, degraded, unhealthy'
+                }
+            };
+        }
+
+
+        const instance = getInstance(database, instanceId);
+
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${instanceId}`
+                }
+            };
+        }
+
+
+        if (instance.status === 'deregistered') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance is deregistered',
+                    instance_id: instanceId,
+                    status: instance.status,
+                    workaround: 'Register the instance again before sending heartbeats.'
+                }
+            };
+        }
+
+
+        database.prepare(`
+            UPDATE bugworld_instances
+            SET health = ?,
+                last_heartbeat_at = ?,
+                updated_at = ?
+            WHERE instance_id = ?
+        `).run(health, now, now, instanceId);
+
+
+        logger.info('BUGWORLD instance heartbeat received', {
+            instance_id: instanceId,
+            health
+        });
+
+
+        return {
+            status: 200,
+            body: {
+                instance_id: instanceId,
+                status: instance.status,
+                health,
+                last_heartbeat_at: now
+            }
+        };
+    });
+
+
+    router.post(`${config.apiPrefix}/instances/:instanceId/deregister`, (body, parameters) => {
+        const instanceId = parameters.instanceId;
+        const releaseActiveLeases = body.release_active_leases === true;
+        const now = new Date().toISOString();
+
+
+        const instance = getInstance(database, instanceId);
+
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${instanceId}`
+                }
+            };
+        }
+
+
+        if (instance.status === 'deregistered') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance is already deregistered',
+                    instance_id: instanceId,
+                    status: instance.status,
+                    deregistered_at: instance.deregistered_at
+                }
+            };
+        }
+
+
+        const activeLeaseCount = countActiveLeases(database, instanceId);
+
+
+        if (activeLeaseCount > 0 && !releaseActiveLeases) {
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance owns active port leases',
+                    instance_id: instanceId,
+                    active_lease_count: activeLeaseCount,
+                    active_leases: getActiveLeases(database, instanceId),
+                    workaround: 'Release the active leases first, or submit the request with release_active_leases=true.'
+                }
+            };
+        }
+
+
+        const releasedLeases = [];
+
+
+        if (releaseActiveLeases) {
+            const activeLeases = getActiveLeases(database, instanceId);
+
+
+            for (const lease of activeLeases) {
+                const result = portAllocator.releaseLease(lease.block_id);
+
+
+                if (result.status === 200) {
+                    releasedLeases.push({
+                        block_id: lease.block_id,
+                        lease_state: 'released'
+                    });
+                }
+            }
+        }
+
+
+        database.prepare(`
+            UPDATE bugworld_instances
+            SET status = 'deregistered',
+                health = 'unknown',
+                updated_at = ?,
+                deregistered_at = ?
+            WHERE instance_id = ?
+        `).run(now, now, instanceId);
+
+
+        logger.info('BUGWORLD instance deregistered', {
+            instance_id: instanceId,
+            released_lease_count: releasedLeases.length
+        });
+
+
+        return {
+            status: 200,
+            body: {
+                instance_id: instanceId,
+                status: 'deregistered',
+                deregistered_at: now,
+                released_lease_count: releasedLeases.length,
+                released_leases: releasedLeases,
+                message: 'Instance registry record was marked deregistered. Historical registry and lease records remain retained.',
+                policy: 'BUGHUB does not delete BUGWORLD roots, workspaces, external backups, or unrelated files during deregistration.'
+            }
+        };
+    });
+
+
+    router.get(`${config.apiPrefix}/instances`, () => {
+        const instances = database.prepare(`
+            SELECT
+                instance_id,
+                instance_name,
+                root_path,
+                workspace_root,
+                guid_ba,
+                guid_ca,
+                protocol_version,
+                is_primary,
+                status,
+                health,
+                created_at,
+                updated_at,
+                registered_at,
+                last_heartbeat_at,
+                deregistered_at
+            FROM bugworld_instances
+            ORDER BY created_at DESC
+        `).all();
+
+
+        return {
+            status: 200,
+            body: {
+                instance_count: instances.length,
+                instances: instances.map(instance => ({
+                    ...instance,
+                    active_lease_count: countActiveLeases(database, instance.instance_id)
+                }))
+            }
+        };
+    });
+
+
+    router.get(`${config.apiPrefix}/instances/:instanceId`, (body, parameters) => {
+        const instance = getInstance(database, parameters.instanceId);
+
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${parameters.instanceId}`
+                }
+            };
+        }
+
+
+        return {
+            status: 200,
+            body: {
+                ...instance,
+                active_lease_count: countActiveLeases(database, instance.instance_id),
+                active_leases: getActiveLeases(database, instance.instance_id)
+            }
+        };
+    });
+}
+
+
+module.exports = {
+    registerInstanceRoutes
+};
+EOF_INSTANCEJS
+
+log_section "Writing the control service's port-lease pages"
+# src/routes/leaseRoutes.js — port of the REAL file
+# (workspace/user/files/leaseRoutes.js). This FIXES Q1, the startup-fatal
+# crash: the real file takes (router, config, portAllocator) and the
+# factory passes config. All five routes are restored (list, get,
+# request, verify, release).
+write_new_file "$BUGHUB_SRC_ROUTES_ROOT/leaseRoutes.js" 0 <<'EOF_LEASEJS'
+'use strict';
+
+function registerLeaseRoutes(router, config, portAllocator) {
+    router.get(`${config.apiPrefix}/port-leases`, () => {
+        return portAllocator.listLeases();
+    });
+
+    router.get(`${config.apiPrefix}/port-leases/:blockId`, (body, parameters) => {
+        return portAllocator.getLease(parameters.blockId);
+    });
+
+    router.post(`${config.apiPrefix}/port-leases/request`, async (body) => {
+        return await portAllocator.requestLease(
+            body.instance_id,
+            body.service_count,
+            body.contiguous === true
+        );
+    });
+
+    router.post(`${config.apiPrefix}/port-leases/:blockId/verify`, (body, parameters) => {
+        return portAllocator.verifyLease(parameters.blockId);
+    });
+
+    router.post(`${config.apiPrefix}/port-leases/:blockId/release`, (body, parameters) => {
+        return portAllocator.releaseLease(parameters.blockId);
+    });
+}
+
+module.exports = {
+    registerLeaseRoutes
+};
+EOF_LEASEJS
+
+log_section "Writing the control service's starter file"
+# src/serviceFactory.js — port of the REAL file
+# (workspace/user/files/serviceFactory.js). The real factory awaits async
+# route handlers (the cellular allocator is async), returns 500 (not 400)
+# on request-handling failure, and logs the request path. This is
+# required by the cellular allocator port (Q3).
+write_new_file "$BUGHUB_SRC_ROOT/serviceFactory.js" 0 <<'EOF_FACTORYJS'
+'use strict';
+
+const http = require('node:http');
+const { resolveConfig } = require('./config');
+const { openDatabase } = require('./database');
+const { createLogger } = require('./logger');
+const { createPortAllocator } = require('./portAllocator');
+const { registerHealthRoutes } = require('./routes/healthRoutes');
+const { registerMachineRoutes } = require('./routes/machineRoutes');
+const { registerReservationRoutes } = require('./routes/reservationRoutes');
+const { registerInstanceRoutes } = require('./routes/instanceRoutes');
+const { registerLeaseRoutes } = require('./routes/leaseRoutes');
+
+
+function createRouter() {
+    const routes = [];
+
+
+    return {
+        get(path, handler) {
+            routes.push({
+                method: 'GET',
+                path,
+                handler
+            });
+        },
+        post(path, handler) {
+            routes.push({
+                method: 'POST',
+                path,
+                handler
+            });
+        },
+        routes
+    };
+}
+
+
+function createService() {
+    const config = resolveConfig();
+    const logger = createLogger();
+    const startedAt = Date.now();
+
+
+    if (config.dryRun) {
+        logger.info('BUGHUB orchestrator dry-run validation started', {
+            bughub_root: config.bughubRoot,
+            database_path: config.databasePath,
+            listen_host: config.listenHost,
+            listen_port: config.listenPort
+        });
+
+
+        const database = openDatabase(config.databasePath);
+
+
+        const reservationCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM port_reservations
+        `).get().count;
+
+
+        const instanceCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM bugworld_instances
+        `).get().count;
+
+
+        const allocationCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM port_allocations
+        `).get().count;
+
+
+        database.close();
+
+
+        logger.info('BUGHUB orchestrator dry-run validation passed', {
+            reservation_count: reservationCount,
+            instance_count: instanceCount,
+            allocation_count: allocationCount
+        });
+
+
+        return {
+            start() {
+                logger.info('Dry-run complete. Service was not started.');
+            }
+        };
+    }
+
+
+    const database = openDatabase(config.databasePath);
+    const router = createRouter();
+    const portAllocator = createPortAllocator(database, config, logger);
+
+
+    registerHealthRoutes(router, config, startedAt);
+    registerMachineRoutes(router, config);
+    registerReservationRoutes(router, database, config);
+    registerInstanceRoutes(router, database, config, logger, portAllocator);
+    registerLeaseRoutes(router, config, portAllocator);
+
+
+    const server = http.createServer((request, response) => {
+        const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
+        const pathName = url.pathname;
+
+
+        for (const route of router.routes) {
+            if (route.method !== request.method) {
+                continue;
+            }
+
+
+            const parameterNames = [];
+            const routePattern = route.path
+                .replace(/:([A-Za-z0-9_]+)/g, (match, name) => {
+                    parameterNames.push(name);
+                    return '([^/]+)';
+                });
+
+
+            const match = pathName.match(new RegExp(`^${routePattern}$`));
+
+
+            if (!match) {
+                continue;
+            }
+
+
+            const parameters = {};
+
+
+            parameterNames.forEach((name, index) => {
+                parameters[name] = decodeURIComponent(match[index + 1]);
+            });
+
+
+            if (request.method === 'POST') {
+                let rawBody = '';
+
+
+                request.on('data', chunk => {
+                    rawBody += chunk;
+                });
+
+
+                request.on('end', async () => {
+                    try {
+                        const requestBody = rawBody
+                            ? JSON.parse(rawBody)
+                            : {};
+
+
+                        const result = await route.handler(requestBody, parameters);
+
+
+                        if (!result || typeof result.status !== 'number' || !result.body) {
+                            throw new Error('Route handler returned an invalid response');
+                        }
+
+
+                        response.writeHead(result.status, {
+                            'Content-Type': 'application/json'
+                        });
+
+
+                        response.end(JSON.stringify(result.body));
+                    }
+                    catch (error) {
+                        logger.error('Request handling failed', {
+                            path: pathName,
+                            error: error.message
+                        });
+
+
+                        response.writeHead(500, {
+                            'Content-Type': 'application/json'
+                        });
+
+
+                        response.end(JSON.stringify({
+                            error: 'Request handling failed',
+                            detail: error.message
+                        }));
+                    }
+                });
+
+
+                return;
+            }
+
+
+            Promise.resolve(route.handler({}, parameters))
+                .then(result => {
+                    if (!result || typeof result.status !== 'number' || !result.body) {
+                        throw new Error('Route handler returned an invalid response');
+                    }
+
+
+                    response.writeHead(result.status, {
+                        'Content-Type': 'application/json'
+                    });
+
+
+                    response.end(JSON.stringify(result.body));
+                })
+                .catch(error => {
+                    logger.error('Request handling failed', {
+                        path: pathName,
+                        error: error.message
+                    });
+
+
+                    response.writeHead(500, {
+                        'Content-Type': 'application/json'
+                    });
+
+
+                    response.end(JSON.stringify({
+                        error: 'Request handling failed',
+                        detail: error.message
+                    }));
+                });
+
+
+            return;
+        }
+
+
+        response.writeHead(404, {
+            'Content-Type': 'application/json'
+        });
+
+
+        response.end(JSON.stringify({
+            error: 'Endpoint not found'
+        }));
+    });
+
+
+    return {
+        start() {
+            server.listen(config.listenPort, config.listenHost, () => {
+                logger.info('BUGHUB orchestrator listening', {
+                    listen_host: config.listenHost,
+                    listen_port: config.listenPort,
+                    health_path: `${config.apiPrefix}/health`
+                });
+            });
+        }
+    };
+}
+
+
+module.exports = {
+    createService
+};
+EOF_FACTORYJS
+
+log_section "Writing the control service's main file"
+# src/main.js — verbatim port of build_bughub_orchestrator.ps1.
+# (The scaffold says src/main.ts; see OPEN-03. No TypeScript rewrite.)
+write_new_file "$BUGHUB_SRC_ROOT/main.js" 0 <<'EOF_MAINJS'
+'use strict';
+
+const { createService } = require('./serviceFactory');
+
+const service = createService();
+
+service.start();
+EOF_MAINJS
+log_ok "Done: the control service's folders and files are written. Next: installing its extra pieces and starting it."
+
+# ---------------------------------------------------------------------------
+# OVERLAY portAllocator v2.2 drafts (fork design): downward six cells,
+# zero-reserve, DBPA recording, everything through bugbase.db. Copied
+# from ../orchestrator/ when present (local repo layout); otherwise the
+# embedded older allocator remains and this is flagged as a stub.
+# ---------------------------------------------------------------------------
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ORCH_DRAFT_DIR="$SCRIPT_DIR/../orchestrator"
+if [ -f "$ORCH_DRAFT_DIR/portAllocator.v2.2-draft.js" ]; then
+    cp "$ORCH_DRAFT_DIR/portAllocator.v2.2-draft.js" "$BUGHUB_SRC_ROOT/portAllocator.js"
+    python3 - "$BUGHUB_SRC_ROOT/portAllocator.js" "$((5000 + ${ORCH_YEAR_ENDING:-26}))" <<'EOF_ALLOCYEAR'
+import re, sys
+path, base = sys.argv[1], sys.argv[2]
+text = open(path, encoding='utf-8').read()
+text = re.sub(r'const ORCHESTRATOR_BASE_PORT = \d+;',
+              f'const ORCHESTRATOR_BASE_PORT = {base}; // derived: 5000 + Bugworld year ending', text)
+open(path, 'w', encoding='utf-8').write(text)
+EOF_ALLOCYEAR
+    [ -f "$ORCH_DRAFT_DIR/database.v2.2-draft.js" ] && cp "$ORCH_DRAFT_DIR/database.v2.2-draft.js" "$BUGHUB_SRC_ROOT/database.js"
+    [ -f "$ORCH_DRAFT_DIR/serviceFactory.v2.2-draft.js" ] && cp "$ORCH_DRAFT_DIR/serviceFactory.v2.2-draft.js" "$BUGHUB_SRC_ROOT/serviceFactory.js"
+    [ -f "$ORCH_DRAFT_DIR/leaseRoutes.v2.2-draft.js" ] && cp "$ORCH_DRAFT_DIR/leaseRoutes.v2.2-draft.js" "$BUGHUB_SRC_ROUTES_ROOT/leaseRoutes.js"
+    log_ok "portAllocator v2.2 draft overlay applied (downward cells, bugbase.db leases)."
+else
+    log_warn "portAllocator v2.2 drafts not found beside this script; embedded older allocator kept (STUB for standalone use)."
+fi
+
+# ---------------------------------------------------------------------------
+# STEP 4 — INSTALL, DRY-RUN, START ORCHESTRATOR, VERIFY HEALTH (R-07 step 4)
+#   Per the .ps1 build script's "Next controlled validation": npm install,
+#   then node src/main.js --dry-run. In the scaffold layout the service
+#   root is .bughub/src/, so the commands run there as "node main.js"
+#   (A-02). The orchestrator must bind port 2026 (R-04).
+# ---------------------------------------------------------------------------
+ORCHESTRATOR_PID_FILE="$BUGHUB_RUNTIME_ROOT/orchestrator.pid"
+ORCHESTRATOR_LOG="$BUGHUB_LOGS_ROOT/orchestrator.log"
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_section "Step 4 of 6 - Quiet tenancy: control service NOT started (OPEN-V22-1 draft default)"
+    ORCHESTRATOR_STARTED=false
+else
+log_section "Step 4 of 6 - Installing the control service's extra pieces"
+export BUGHUB_ROOT
+(
+    cd "$BUGHUB_SRC_ROOT" || exit 1
+    npm install || log_fatal "The control service's extra pieces could not be installed. Please check that this computer is connected to the internet, then run the installer again. If it fails a second time, stop and ask for help."
+)
+log_ok "Extra pieces installed (none were needed, so this was quick)."
+
+log_section "Test-running the control service without starting it"
+(
+    cd "$BUGHUB_SRC_ROOT" || exit 1
+    node main.js --dry-run || log_fatal "The control service would not start in its test run. The details are in the lines just above. Please stop and ask for help — do not try to start it by hand."
+)
+log_ok "The test run passed - the control service starts cleanly."
+
+log_section "Starting the control service"
+(
+    cd "$BUGHUB_SRC_ROOT" || exit 1
+    nohup node main.js > "$ORCHESTRATOR_LOG" 2>&1 &
+    printf '%s' "$!" > "$ORCHESTRATOR_PID_FILE"
+)
+log_ok "The control service is running (its process number is in $ORCHESTRATOR_PID_FILE; its log is at $ORCHESTRATOR_LOG)"
+
+log_section "Checking the control service answers"
+ORCHESTRATOR_STARTED=false
+for _attempt in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health" >/dev/null 2>&1; then
+        ORCHESTRATOR_STARTED=true
+        break
+    fi
+    sleep 1
+done
+if [ "$ORCHESTRATOR_STARTED" != "true" ]; then
+    log_fatal "The control service started but did not answer within 30 seconds. Its log is at $ORCHESTRATOR_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
+fi
+log_ok "The control service answers: http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health"
+log_info "Next: building your server's path."
+fi
+
+# ---------------------------------------------------------------------------
+# STEP 5 — MATERIALIZE THE UBI PTS WITH EMBEDDED PYTHON (R-07 step 5)
+#   Memory wall ends at {ENV} (R-06). code_name = base_name when even,
+#   base_name + "-" when odd (OCCR, USER-RULED, S-01). One directory per code_name character;
+#   derived pair = last two characters combined; then mcp/server.py.
+#   The Python block below is delimited PTS-PYTHON-BEGIN / PTS-PYTHON-END
+#   so it can be extracted and tested on its own.
+# ---------------------------------------------------------------------------
+log_section "Step 5 of 6 - Building your server's path (the PTS - the path to your server's file)"
+# >>> PTS-PYTHON-BEGIN
+PTS_PATH="$(python3 - "$DBUG_ROOT" "$GUID_BA" "$ENV_VALUE" <<'EOF_PTS'
+import os
+import sys
+
+# PTS construction (SPAS-30/31; OCCR USER-RULED, S-01; node-type rule
+# DERIVED, S-02). build_pts is general: it takes the node type and the
+# code_name as inputs, so the same function also builds agent paths
+# (node_type "agent", code_name "-p" or "x-") inside a bugworld.
+#   node_type_for_fsc62 (FSC62+ names only): an uppercase letter present
+#     means superid; no uppercase letter and at least one numeral means
+#     openid; neither means None (invalid for both types — must be
+#     regenerated; generation guarantees this never happens here).
+#   derive_code_name (OCCR, USER-RULED): base_name when even,
+#     base_name + "-" when odd.
+def node_type_for_fsc62(base_name):
+    if any(c.isupper() for c in base_name):
+        return "superid"
+    if any(c.isdigit() for c in base_name):
+        return "openid"
+    return None
+
+def derive_code_name(base_name):
+    if len(base_name) % 2 == 1:
+        return base_name + "-"
+    return base_name
+
+def build_pts(dbug_root, node_type, base_name, env, code_name):
+    expansion = "/".join(code_name)
+    derived_pair = code_name[-2:]
+    return os.path.join(
+        dbug_root, node_type, base_name, env, expansion, derived_pair,
+        "mcp", "server.py",
+    )
+
+dbug_root = sys.argv[1]
+base_name = sys.argv[2]
+env = sys.argv[3]
+node_type = node_type_for_fsc62(base_name)
+if node_type is None:
+    sys.exit("invalid FSC62+ base_name: neither uppercase nor numeral: " + base_name)
+code_name = derive_code_name(base_name)
+pts_path = build_pts(dbug_root, node_type, base_name, env, code_name)
+os.makedirs(os.path.dirname(pts_path), exist_ok=True)
+print(pts_path)
+EOF_PTS
+)"
+# >>> PTS-PYTHON-END
+PTS_DIR="$(dirname "$PTS_PATH")"
+log_ok "Your server's path is built: $PTS_PATH"
+# Record the materialized PTS in node_pts (OPEN-15, partial). The node
+# type is derived from GUID_BA by the same SPAS-30 rule the PTS builder
+# uses (uppercase present means superid, else a numeral means openid).
+if [[ "$GUID_BA" =~ [ABCDEFGHIJKLMNOPQRSTUVWXYZ] ]]; then UBI_NODE_TYPE="superid"; else UBI_NODE_TYPE="openid"; fi
+cat > "$RECORD_PTS_CONFIG_PATH" <<EOF_RECORDPTSJSON
+{
+  "databasePath": "$BUGHUB_DB_PATH",
+  "instanceId": "$INSTANCE_ID",
+  "nodeBaseName": "$GUID_BA",
+  "nodeClassification": "$UBI_NODE_TYPE",
+  "ptsPath": "$PTS_PATH"
+}
+EOF_RECORDPTSJSON
+chmod 600 "$RECORD_PTS_CONFIG_PATH"
+node "$RECORD_PTS_SCRIPT_PATH" "$RECORD_PTS_CONFIG_PATH" || log_fatal "Your server's path could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help."
+log_ok "Your server's path is recorded."
+log_info "Next: writing and starting your server."
+
+# ---------------------------------------------------------------------------
+# STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (R-07 step 6)
+#   server.py is the real protocol server (OPEN-01, settled 2026-12-07
+#   from the dsa_1 file): raw TCP, one JSON message per connection with
+#   a 4-byte big-endian length prefix, replies framed the same way. It
+#   binds 127.0.0.1:5005 first, falling back to 2020, then 2010, then
+#   2000 (v2 working draft, PENDING LOCK, 2026-12-08); 2005 is the final
+#   anchor, kept separate. It answers {"status": "ok", "port": <bound
+#   port>}, or {"status": "ata_complete", "port": <bound port>} for
+#   FORCE_ATA_CLI. This is NOT standard MCP JSON-RPC. No other actions
+#   are invented.
+# ---------------------------------------------------------------------------
+log_section "Step 6 of 6 - Writing your server's file"
+SERVER_PY_PATH="$PTS_PATH"
+write_new_file "$SERVER_PY_PATH" 0 <<'EOF_SERVERPY'
+#!/usr/bin/env python3
+"""UNELEVATED_UBI server.
+
+Adapted from the real server.py at
+C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
+(the dsa_1 node server, uploaded by Douglas 2026-12-07).
+
+PROTOCOL (in plain words): this is NOT standard MCP JSON-RPC. It is a
+plain TCP server. Each message is a JSON object with a 4-byte big-endian
+length in front of it, and each reply is sent back the same way (a
+4-byte length, then JSON). One connection carries one message; the
+server answers and closes the connection.
+
+PORTS: this server listens on 127.0.0.1. It tries port 5005 first; if
+5005 is already in use, it falls back in order 2020, then 2010, then
+2000, and takes the first port it can bind (v2 working draft, PENDING
+LOCK, 2026-12-08). The port it actually binds is printed when it
+starts listening, and every reply carries that port. Port 2005 is the
+final anchor for this node and is kept separate in the code; this file
+never binds 2005.
+
+REPLIES: any message gets {"status": "ok", "port": <bound port>}. A
+message with action "FORCE_ATA_CLI" gets {"status": "ata_complete",
+"port": <bound port>} instead. That action is copied verbatim from the
+dsa_1 file; what it means for this node is UNVERIFIED.
+
+ADAPTATION (one fix, flagged here): the original file stopped the
+whole server when a connection arrived empty ("if not d: break").
+Here an empty connection is simply closed and the server keeps
+serving. Nothing else about the protocol was changed.
+
+OPEN (not decided):
+- Which actions this node needs beyond FORCE_ATA_CLI: UNVERIFIED.
+- Whether this server should listen on 127.0.0.1 only, or on
+  BUGWORLD_HOST=0.0.0.0 as the docker-compose.mcp.yml files do:
+  UNVERIFIED.
+"""
+import json
+import socket
+
+LISTEN_HOST = "127.0.0.1"
+# Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
+# try 5005 first; if it is taken, fall back in order 2020, 2010, 2000.
+# Port 2005 is the final anchor for this node and is kept separate;
+# this file never binds 2005.
+BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+
+def bind_first_available():
+    for port in BOOTSTRAP_PORTS:
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            server.bind((LISTEN_HOST, port))
+        except OSError:
+            server.close()
+            continue
+        return server, port
+    return None, None
+
+
+def main():
+    server, port = bind_first_available()
+    if server is None:
+        print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
+        raise SystemExit(1)
+    server.listen(5)
+    print("UNELEVATED_UBI listening on %s:%d" % (LISTEN_HOST, port), flush=True)
+    while True:
+        conn, addr = server.accept()
+        try:
+            data = conn.recv(4096)
+            if not data:
+                # Empty connection: close it and keep serving. (The
+                # original file broke out of the whole loop here, so one
+                # empty connection killed the server.)
+                print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+                continue
+            try:
+                length = int.from_bytes(data[:4], "big")
+                request = json.loads(data[4:4 + length].decode("utf-8"))
+            except (ValueError, IndexError, UnicodeDecodeError) as exc:
+                # Bad message: close that connection and keep serving.
+                print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
+                continue
+            response = {"status": "ok", "port": port}
+            if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
+                response["status"] = "ata_complete"
+            print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
+            payload = json.dumps(response).encode("utf-8")
+            conn.sendall(len(payload).to_bytes(4, "big") + payload)
+        finally:
+            conn.close()
+
+
+if __name__ == "__main__":
+    main()
+EOF_SERVERPY
+python3 - "$SERVER_PY_PATH" "$UBI_PORT" <<'EOF_SERVERPORT'
+import re, sys
+path, port = sys.argv[1], sys.argv[2]
+text = open(path, encoding='utf-8').read()
+text = re.sub(r'BOOTSTRAP_PORTS = \([^)]*\)', f'BOOTSTRAP_PORTS = ({port},)', text)
+open(path, 'w', encoding='utf-8').write(text)
+EOF_SERVERPORT
+chmod +x "$SERVER_PY_PATH"
+python3 -m py_compile "$SERVER_PY_PATH" || log_fatal "Your server's file could not be checked ($SERVER_PY_PATH). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand."
+log_ok "Your server's file is written and checks out: $SERVER_PY_PATH"
+
+UBI_BOUND_PORT=""
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_section "Quiet tenancy: server NOT started, no port bound (OPEN-V22-1 draft default)"
+else
+log_section "Starting your server"
+UBI_PID_FILE="$BUGHUB_RUNTIME_ROOT/ubi-server.pid"
+UBI_LOG="$BUGWORLD_LOGS_ROOT/ubi-server.log"
+nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
+printf '%s' "$!" > "$UBI_PID_FILE"
+log_ok "Your server is running (its process number is in $UBI_PID_FILE; its log is at $UBI_LOG)"
+
+log_section "Checking your server answers and the control service answers"
+UBI_PROBE="$(mktemp)"
+cat > "$UBI_PROBE" <<'EOF_UBIPROBE'
+import json, socket, sys
+port = int(sys.argv[1])
+with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+    payload = json.dumps({}).encode("utf-8")
+    s.sendall(len(payload).to_bytes(4, "big") + payload)
+    header = s.recv(4)
+    if len(header) != 4:
+        sys.exit(1)
+    length = int.from_bytes(header, "big")
+    body = b""
+    while len(body) < length:
+        chunk = s.recv(length - len(body))
+        if not chunk:
+            sys.exit(1)
+        body += chunk
+    reply = json.loads(body.decode("utf-8"))
+    assert reply.get("status") == "ok" and reply.get("port") == port, reply
+print("OK")
+EOF_UBIPROBE
+# Which port did the server actually bind? It tries 5005 first, then
+# 2020, 2010, 2000 (v2 working draft, PENDING LOCK). Read the port from
+# the line it prints when it starts listening.
+UBI_BOUND_PORT=""
+for _attempt in $(seq 1 30); do
+    if [ -f "$UBI_LOG" ]; then
+        UBI_BOUND_PORT="$(grep -o 'listening on 127.0.0.1:[0-9]*' "$UBI_LOG" | head -n 1 | sed 's/.*://')" || true
+        [ -n "$UBI_BOUND_PORT" ] && break
+    fi
+    sleep 1
+done
+[ -n "$UBI_BOUND_PORT" ] || log_fatal "Your server started but did not say which port it is on. Its log is at $UBI_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
+if [ "$UBI_BOUND_PORT" != "$UBI_PORT" ]; then
+    log_warn "Your server bound port $UBI_BOUND_PORT instead of $UBI_PORT."
+fi
+UBI_STARTED=false
+for _attempt in $(seq 1 30); do
+    if python3 "$UBI_PROBE" "$UBI_BOUND_PORT" >/dev/null 2>&1; then
+        UBI_STARTED=true
+        break
+    fi
+    sleep 1
+done
+rm -f "$UBI_PROBE"
+if [ "$UBI_STARTED" != "true" ]; then
+    log_fatal "Your server started but did not answer within 30 seconds. Its log is at $UBI_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
+fi
+log_ok "Your server answers on port $UBI_BOUND_PORT"
+if ! curl -fsS "http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health" >/dev/null 2>&1; then
+    log_fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its log at $ORCHESTRATOR_LOG, then run the installer again. If it fails again, stop and ask for help."
+fi
+log_ok "The control service answers at $ORCHESTRATOR_PORT"
+fi
+
+# ---------------------------------------------------------------------------
+# COMPLETION
+# ---------------------------------------------------------------------------
+if [ "$QUIET_TENANCY" = "true" ]; then
+    write_journal "completed" "$BUGHUB_CREATED" false true false
+else
+    write_journal "completed" "$BUGHUB_CREATED" true true true
+fi
+log_ok "Safety journal finished: $JOURNAL_PATH"
+
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_section "DONE - YOUR QUIET TENANCY IS READY"
+    log_ok "What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound."
+else
+    log_section "DONE - YOUR TENANCY IS READY"
+    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, and your server on port $UBI_BOUND_PORT."
+fi
+log_ok "Tenancy folders: $DBUG_ROOT"
+log_ok "Control service folders: $BUGHUB_ROOT"
+log_ok "Your tenancy's public code (GUID_BA): $GUID_BA"
+log_ok "Your public client code (GUID_CA): $GUID_CA"
+log_ok "Your user name: $USER_NAME"
+log_ok "Environment: $ENV_VALUE"
+log_ok "Rules version: $PROTOCOL_VERSION"
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_ok "Control service: not started (quiet tenancy). Server file: $PTS_PATH (not started)."
+else
+    log_ok "Control service: http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health (its process number is in $BUGHUB_RUNTIME_ROOT/orchestrator.pid)"
+    log_ok "Your server: 127.0.0.1:$UBI_BOUND_PORT (your server's file is at $PTS_PATH; its process number is in $BUGHUB_RUNTIME_ROOT/ubi-server.pid)"
+fi
+log_ok "Master vault (your secret codes, locked): $MASTER_VAULT_PATH"
+log_ok "Your profile: $CLIENT_PROFILE_PATH"
+log_ok "Checklist: $IPO_VALIDATOR_BA_PATH and $IPO_VALIDATOR_CA_PATH"
+log_ok "Control service database: $BUGHUB_DB_PATH"
+log_ok "Tenancy database: $SESSION_DB_PATH"
+log_ok "Peer mode: off"
+if [ "$QUIET_TENANCY" != "true" ]; then
+printf '\n%s\n' "To stop the two programs when you are done:"
+printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/ubi-server.pid)   (stops your server)"
+printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/orchestrator.pid)   (stops the control service)"
+fi
+printf '\n%s\n' "DRAFT v2.2 second draft (pre-foundation, not locked, local only): fork design and open points are in the header."
