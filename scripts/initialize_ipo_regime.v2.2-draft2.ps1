@@ -34,8 +34,49 @@
 # OVERLAY: ..\orchestrator\*.v2.2-draft.js beside this script's
 # folder are copied into each pair; without them the embedded older
 # allocator remains - STUB fallback for standalone use, flagged.
-# OPEN: seniority/deferral, root cell leasing, GUID_AB, DBPA read-back,
-# emergency 0-ending ports. Windows risks: execution policy, admin
+# HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
+# .bughub at the root (C:\.bughub) is the top / most senior dominant
+# Orchestrator, the "number one boss". Otherwise the Orchestrator in
+# bugworld_project_0 (or the renamed top folder) is most senior /
+# dominant; nested pairs are subsidiaries and defer up the chain to
+# the dominant, which leases and releases ports (through bugbase.db).
+# A renamed top folder is recognised by looking UP (a root .bughub or
+# an ancestor pair above it) and DOWN (bugworld_project_1 nested
+# inside it), never by its name alone.
+# DESIGN DECISION - NOT CONFIRMED: declaring seniority at install
+# time in the pair's config (config\bughub.json, config.json,
+# src\config\defaults.json; leases themselves live in bugbase.db)
+# is a Muse proposal, not a Dbug ruling. The hierarchy above is
+# Dbug's; this declaration mechanism still needs his confirmation.
+# CANONICAL SERVICES (root base 2000; scenario-two mirrors
+# 5000-5040, 5100-5140, ... 5900-5940, same offsets): 2000/2010/2020
+# emergency-reserved; 2001 tiangan-core, 2002 agent-dashboard,
+# 2003 alias-monitor, 2004 UCI, 2005 UBI, 2006 script-writer,
+# 2007 peer-api, 2008 bug-switch-control, 2009 first-foundation,
+# 2011 theia-blueprint, 2012 gaia-machine, 2013 operations-report,
+# 2014 encoder-model, 2015 secret-moon, 2016 bbc-book-editor,
+# 2017 multiplayer-api, 2018 bank-account-manager (settled),
+# 2019 second-foundation, 2021 DSA1, 2026 Orchestrator (year port).
+# This installer declares the map in config; it does not start the
+# services (developing them is a connector step, spec v2.2 draft).
+# OPEN: seniority declaration (above), deferral protocol details,
+# root cell leasing, GUID_AB, DBPA read-back,
+# emergency 0-ending ports. OPEN-V22-5 (node type, CORRECTION Dbug
+# 2026-12-16 voice): not every GUID_BA is superid. Uppercase present
+# => superid; all-digits GUID_BA (very unlikely) => id; every other
+# character mix is UNDEFINED in the pre-foundation documentation so
+# far and no type is invented for it (the earlier "no uppercase +
+# numeral => openid" rule was invented and is removed). DRAFT
+# DEFAULT, FLAGGED FOR DBUG'S RULING before the 2026-12-22 hard-lock:
+# stop before creating this tenancy. Trade-off: no-uppercase GUID_BA
+# is about (37/63)^11 = 0.29% (~3 in 1,000 installs; all-digits
+# ~1.6e-9), so stopping hits roughly 3 in 1,000 installs and can stop
+# a later child tenancy after earlier pairs exist; silently
+# regenerating would never stop but conditions the GUID distribution
+# on its first 11 characters. Framing (Dbug, 2026-12-16): muse.ai
+# users install Bugworld in their own Muse VM; the UBI MCP server
+# sits behind its own memory wall, services do not. Windows risks:
+# execution policy, admin
 # rights for C:\ root, long paths in nested PTS, process/PID and
 # port checks, Node/Python on PATH. UNTESTED - see header of delete.
 # ==============================================================================
@@ -181,6 +222,14 @@ param(
     [string]$NowUtc = '',
     [int]$PairIndex = 0,
     [string]$Seniority = '',
+    # Hierarchy declaration (Muse proposal, NOT confirmed - see header).
+    # Supplied by the scenario-two parent per pair; computed from the
+    # install location (look up / look down) when not supplied.
+    [string]$HierarchyRole = '',
+    [int]$SeniorityRank = 0,
+    [string]$DefersTo = '',
+    [string]$DominantBugHub = '',
+    [switch]$SubsidiariesExpected,
     [int]$OrchestratorPort = 0,
     [int]$UbiPort = 0,
     [switch]$ChildTenancy,
@@ -197,6 +246,13 @@ $ErrorActionPreference = 'Stop'
 # Fixed roots and constants (bash: R-01)
 # ============================================================================
 $Script:Fsc62Plus = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-'
+# Capture caller-supplied ports BEFORE the defaults below: $Script:X
+# and the param $X are the same script-scope variable, so assigning
+# the default would otherwise erase a passed -OrchestratorPort /
+# -UbiPort (nested pairs must keep their 5000-series ports). The
+# hierarchy params are likewise left untouched here for that reason.
+$Script:RequestedOrchestratorPort = $OrchestratorPort
+$Script:RequestedUbiPort = $UbiPort
 $Script:OrchestratorPort = 2026
 $Script:UbiPort = 2005
 $Script:ProtocolVersionDefault = '2026'
@@ -208,6 +264,25 @@ $Script:ForkMode = ''
 $Script:ProjectRoot = ''
 $Script:AlreadyInstalled = $false
 $Script:ProjectParentDone = $false
+$Script:ServiceBasePort = 2000
+# Canonical service map (Dbug 2026-12-16), root allocations. Scenario
+# two mirrors the same offsets on 5000-5040 ... 5900-5940. 2000, 2010
+# and 2020 are emergency-reserved (no service). The Orchestrator entry
+# is the Bugworld year port: 2026 now, 2027 after the transition; its
+# mirrored port follows the year ending, not a fixed offset.
+$Script:CanonicalServices = [ordered]@{
+    2001 = 'tiangan-core';       2002 = 'agent-dashboard'
+    2003 = 'alias-monitor';      2004 = 'UCI'
+    2005 = 'UBI';                2006 = 'script-writer'
+    2007 = 'peer-api';           2008 = 'bug-switch-control'
+    2009 = 'first-foundation';   2011 = 'theia-blueprint'
+    2012 = 'gaia-machine';       2013 = 'operations-report'
+    2014 = 'encoder-model';      2015 = 'secret-moon'
+    2016 = 'bbc-book-editor';    2017 = 'multiplayer-api'
+    2018 = 'bank-account-manager'; 2019 = 'second-foundation'
+    2021 = 'DSA1'
+}
+$Script:EmergencyPorts = @(2000, 2010, 2020)
 $Script:EnvironmentGiven = $Script:BoundParameters.ContainsKey('Environment')
 $Script:ProtocolVersionGiven = $Script:BoundParameters.ContainsKey('ProtocolVersion')
 $Script:ProjectNameGiven = $Script:BoundParameters.ContainsKey('ProjectName')
@@ -312,6 +387,8 @@ function Show-Usage {
     Write-Host 'Scenario two: bugworld_project_0 (renameable) at a chosen location,'
     Write-Host 'nested bugworld_project_1..9, 1-10 instances, 5000-series ports.'
     Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
+    Write-Host 'Hierarchy: root .bughub is the dominant number one boss; otherwise'
+    Write-Host 'the top project folder Orchestrator is dominant, subsidiaries defer up.'
     Write-Host 'You must type INITIALIZE IPO REGIME.'
 }
 
@@ -329,9 +406,11 @@ if ($Help) {
 # appended to force unsigned), converted to base 63 by repeated division:
 # 22 digits, each digit indexing the FSC62+ alphabet [a-z, 0-9, A-Z, -].
 # Exactly 22 digits are always emitted, even once the value reaches zero
-# (digit 'a'). This method has NO uppercase guarantee; validity is
-# enforced by regenerating until the base name satisfies the SPAS-30
-# DERIVED rule (S-02/S-03).
+# (digit 'a'). This method has NO uppercase guarantee and generation
+# applies NO character-mix filter and NO regeneration (the old filter
+# rested on the withdrawn invented openid rule; filtering would
+# silently condition the GUID distribution). GUID_BA is classified
+# after generation instead (OPEN-V22-5, see Get-NodeTypeForGuidBA).
 # ============================================================================
 function New-Fsc62Identifier {
     $alphabet = $Script:Fsc62Plus
@@ -356,26 +435,24 @@ function Test-Fsc62Identifier {
     return $true
 }
 
-# generate_valid_guid: a 22-char identifier whose first 11 characters
-# satisfy the SPAS-30 DERIVED rule (an uppercase letter or a numeral).
-# Retries up to 100 times; a base name with neither occurs about once
-# in 9,000 generations, so this loop essentially never retries.
-function New-ValidGuid {
-    for ($attempt = 0; $attempt -lt 100; $attempt++) {
-        $guid = New-Fsc62Identifier
-        $base = $guid.Substring(0, 11)
-        if (($base -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') -or ($base -cmatch '[0123456789]')) {
-            return $guid
-        }
-    }
+# Get-NodeTypeForGuidBA (CORRECTION Dbug 2026-12-16, OPEN-V22-5):
+# uppercase letter present => 'superid'; all digits => 'id'; every
+# other character mix => $null, because its node type is not yet
+# defined in the pre-foundation documentation and no type is invented
+# here. -cmatch is case-sensitive, so [A-Z] classes are exact.
+# Probability: no-uppercase in 11 chars over the 63-char alphabet is
+# about (37/63)^11 = 0.29% (~3 in 1,000 installs); all-digits is
+# (10/63)^11, about 1.6e-9.
+function Get-NodeTypeForGuidBA {
+    param([string]$GuidBA)
+    if ($GuidBA -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') { return 'superid' }
+    if ($GuidBA -cmatch '^[0123456789]+$') { return 'id' }
     return $null
 }
 
 $GuidA = New-Fsc62Identifier
-$GuidB = New-ValidGuid
-if (-not $GuidB) { Write-Fatal 'I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer''s supply of random numbers.' }
-$GuidC = New-ValidGuid
-if (-not $GuidC) { Write-Fatal 'I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer''s supply of random numbers.' }
+$GuidB = New-Fsc62Identifier
+$GuidC = New-Fsc62Identifier
 if (-not (Test-Fsc62Identifier $GuidA 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidB 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidC 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
@@ -384,6 +461,13 @@ $GuidBA = $GuidB.Substring(0, 11)
 $GuidCA = $GuidC.Substring(0, 11)
 if (-not (Test-Fsc62Identifier $GuidBA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidCA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+
+# Classify the Bugworld node (GUID_BA) now, before anything is created
+# for this tenancy (OPEN-V22-5). GUID_BA is public, so naming it in the
+# stop message reveals no secret. GUID_CA is not classified: whether
+# the same derivation applies to the client node is OPEN.
+$UbiNodeType = Get-NodeTypeForGuidBA $GuidBA
+if (-not $UbiNodeType) { Write-Fatal "Your new public Bugworld code is $GuidBA. Its character mix has no node type defined yet in the pre-foundation documentation (an uppercase letter would make it a superid node; all digits would make it an id node; other mixes are still to be defined). This draft does not invent a type, so it is stopping before creating this tenancy. This happens to roughly 3 installs in 1,000. Nothing for this tenancy has been created; running the installer again will make a fresh code. This behaviour is flagged for a design ruling before the documentation hard-lock on 2026-12-22 (OPEN-V22-5)." }
 
 # Instance UUID for the machine database: the PRIMARY instance row this
 # installer records (for the 5005 bootstrap lease) and the node_pts row
@@ -510,6 +594,110 @@ function Test-InstallRoot {
     }
 }
 
+# ---------------------------------------------------------------------------
+# HIERARCHY (Dbug 2026-12-16): central hub manages bindings; root
+# .bughub is top/most senior dominant ("number one boss"); otherwise
+# the bugworld_project_0 / renamed-top Orchestrator is dominant and
+# nested subsidiaries defer up the chain; the dominant leases and
+# releases. A renamed top folder is recognised by looking UP (root
+# .bughub, or an ancestor pair) and DOWN (bugworld_project_1 nested
+# inside it), not by name. DESIGN DECISION - NOT CONFIRMED: declaring
+# this seniority at install time in config (leases in bugbase.db) is
+# a Muse proposal awaiting Dbug's ruling; no deferral protocol is
+# invented here beyond recording who defers to whom.
+# ---------------------------------------------------------------------------
+function Get-AncestorBugHub {
+    param([string]$PairParent, [string]$OwnBugHub)
+    $cursor = Split-Path -Parent $PairParent
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $candidate = Join-Path $cursor '.bughub'
+        if (($candidate -ine $OwnBugHub) -and (Test-Path -LiteralPath $candidate -PathType Container)) {
+            return $candidate
+        }
+        $next = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($next) -or ($next -ieq $cursor)) { break }
+        $cursor = $next
+    }
+    return ''
+}
+
+function Resolve-Hierarchy {
+    $pairParent = Split-Path -Parent $script:BugHubRoot
+    $lookDown = (Test-Path -LiteralPath (Join-Path $pairParent 'bugworld_project_1\.bughub') -PathType Container)
+    $Script:SubsidiariesExpected = ($SubsidiariesExpected -or $lookDown)
+    if ($PairIndex -gt 0) { $Script:ServiceBasePort = 5000 + ($PairIndex - 1) * 100 }
+    elseif ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot) { $Script:ServiceBasePort = 2000 }
+    else { $Script:ServiceBasePort = 5000 }
+    if (-not [string]::IsNullOrWhiteSpace($HierarchyRole)) {
+        # Parent (scenario two) already resolved the chain.
+        $Script:HierarchyRole = $HierarchyRole
+        $Script:SeniorityRank = $SeniorityRank
+        $Script:DefersTo = $DefersTo
+        $Script:DominantBugHub = $DominantBugHub
+        return
+    }
+    if (($Script:ForkMode -eq 'root') -or ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot)) {
+        # Scenario one: the root .bughub is the number one boss.
+        $Script:HierarchyRole = 'dominant'
+        $Script:SeniorityRank = 1
+        $Script:DefersTo = ''
+        $Script:DominantBugHub = $script:BugHubRoot
+        return
+    }
+    $ancestor = Get-AncestorBugHub -PairParent $pairParent -OwnBugHub $script:BugHubRoot
+    if (-not [string]::IsNullOrWhiteSpace($ancestor)) {
+        $Script:HierarchyRole = 'subsidiary'
+        $Script:DefersTo = $ancestor
+        $Script:DominantBugHub = $ancestor
+        $Script:SeniorityRank = if ($PairIndex -gt 0) { $PairIndex + 1 } else { 2 }
+    } else {
+        # No root pair and no ancestor pair above: this top folder
+        # (bugworld_project_0 or renamed) holds the dominant.
+        $Script:HierarchyRole = 'dominant'
+        $Script:SeniorityRank = 1
+        $Script:DefersTo = ''
+        $Script:DominantBugHub = $script:BugHubRoot
+    }
+}
+
+function Get-HierarchyJson {
+    $defersToJson = if ([string]::IsNullOrWhiteSpace($Script:DefersTo)) { 'null' } else { '"' + $Script:DefersTo.Replace('\', '\\') + '"' }
+    $dominantJson = $Script:DominantBugHub.Replace('\', '\\')
+    $subsidiariesJson = if ($Script:SubsidiariesExpected) { 'true' } else { 'false' }
+    return @"
+{
+      "role": "$($Script:HierarchyRole)",
+      "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+      "seniority_rank": $($Script:SeniorityRank),
+      "dominant_bughub": "$dominantJson",
+      "defers_to": $defersToJson,
+      "subsidiaries_expected": $subsidiariesJson,
+      "central_hub_manages_bindings": true,
+      "dominant_leases_and_releases": true,
+      "recognised_by": "look_up_and_look_down_not_folder_name",
+      "seniority_declared_at_install": true,
+      "seniority_declaration_status": "claude_proposal_unconfirmed"
+    }
+"@
+}
+
+function Get-CanonicalServicesJson {
+    # Declared map only: this installer does not start these services.
+    $entries = @()
+    foreach ($canonicalPort in $Script:CanonicalServices.Keys) {
+        $mirroredPort = $Script:ServiceBasePort + ([int]$canonicalPort - 2000)
+        $entries += ('"' + $Script:CanonicalServices[$canonicalPort] + '": {"canonical_port": ' + $canonicalPort + ', "port": ' + $mirroredPort + '}')
+    }
+    $entries += ('"bughub-orchestrator": {"canonical_port": ' + $Script:BugworldYear + ', "port": ' + $Script:OrchestratorPort + '}')
+    $emergency = @()
+    foreach ($emergencyPort in $Script:EmergencyPorts) {
+        $emergency += ($Script:ServiceBasePort + ($emergencyPort - 2000))
+    }
+    return ('{"service_base_port": ' + $Script:ServiceBasePort +
+        ', "emergency_reserved_ports": [' + ($emergency -join ', ') +
+        '], "services": {' + ($entries -join ', ') + '}}')
+}
+
 function Resolve-Fork {
     Resolve-BugworldYear
     if ($ChildTenancy -or $Script:DbugRootGiven -or $Script:BugHubRootGiven) {
@@ -525,10 +713,10 @@ function Resolve-Fork {
             }
         }
         Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
-        if ($OrchestratorPort -gt 0) { $Script:OrchestratorPort = $OrchestratorPort }
+        if ($Script:RequestedOrchestratorPort -gt 0) { $Script:OrchestratorPort = $Script:RequestedOrchestratorPort }
         elseif (($script:DbugRoot -ieq $Script:DefaultDbugRoot)) { $Script:OrchestratorPort = $Script:BugworldYear }
         else { $Script:OrchestratorPort = 5000 + $Script:OrchYearEnding }
-        if ($UbiPort -gt 0) { $Script:UbiPort = $UbiPort }
+        if ($Script:RequestedUbiPort -gt 0) { $Script:UbiPort = $Script:RequestedUbiPort }
         elseif (($script:DbugRoot -ieq $Script:DefaultDbugRoot)) { $Script:UbiPort = 2005 }
         else { $Script:UbiPort = 5005 }
         if (-not $ChildTenancy -and -not $QuietTenancy) {
@@ -538,6 +726,7 @@ function Resolve-Fork {
         if ([string]::IsNullOrWhiteSpace($script:Seniority)) {
             $script:Seniority = if ($PairIndex -gt 0) { "pair_$PairIndex" } else { 'root' }
         }
+        Resolve-Hierarchy
         return
     }
     if ($Root -and $NonRoot) { Write-Fatal 'Give -Root or -NonRoot, not both. Nothing has been changed.' }
@@ -582,7 +771,9 @@ function Resolve-Fork {
         $Script:OrchestratorPort = Resolve-DbpaPort -Port $Script:BugworldYear -Label 'Bughub Orchestrator'
         $Script:UbiPort = Resolve-DbpaPort -Port 2005 -Label 'unelevated UBI'
         if ([string]::IsNullOrWhiteSpace($script:Seniority)) { $script:Seniority = 'root' }
+        Resolve-Hierarchy
         Write-Info "Scenario one: root pair at $rootParent, Orchestrator $($Script:OrchestratorPort), unelevated UBI $($Script:UbiPort)."
+        Write-Info 'Hierarchy: this root .bughub is the top / most senior dominant Orchestrator (the number one boss); subsidiaries defer to it and it leases/releases ports.'
     }
     # Non-root questions are asked after username and ENV, so the order
     # is: fork, username, ENV, location, project name, count, phrase.
@@ -704,12 +895,26 @@ function Resolve-ProjectQuestions {
 
 function Invoke-ProjectParent {
     if ($Script:ForkMode -ne 'non-root') { return }
+    # Hierarchy: look UP from the (possibly renamed) top folder. A root
+    # .bughub (C:\.bughub) or any ancestor pair above it outranks this
+    # project; otherwise the top folder's Orchestrator is dominant.
+    # Looking DOWN, bugworld_project_1 nested inside marks subsidiaries.
+    $aboveBugHub = Get-AncestorBugHub -PairParent $Script:ProjectRoot -OwnBugHub (Join-Path $Script:ProjectRoot '.bughub')
+    $topIsDominant = [string]::IsNullOrWhiteSpace($aboveBugHub)
+    $dominantBugHub = if ($topIsDominant) { Join-Path $Script:ProjectRoot '.bughub' } else { $aboveBugHub }
+    $rankOffset = if ($topIsDominant) { 0 } else { 1 }
     Write-Section 'WHAT WILL HAPPEN - PLEASE READ THIS FIRST'
     Write-Info "Scenario two: $($script:Instances) instance(s) under $($Script:ProjectRoot)"
     Write-Info "Nested chain: $($script:ProjectName), then bugworld_project_1 .. bugworld_project_$($script:Instances - 1) inside each level."
     Write-Info 'Each level holds .bughub, dbug and the next project folder (except the last).'
     Write-Info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$($Script:OrchYearEnding) (Bugworld $($Script:BugworldYear) ending); DBPA bump +10000 if occupied."
     Write-Info "Username: $UserName (display only). ENV: $Environment. Bugworld $($Script:BugworldYear)."
+    if ($topIsDominant) {
+        Write-Info "Hierarchy: no root .bughub above, so the Orchestrator in $($script:ProjectName) is the most senior / dominant; nested pairs are subsidiaries deferring up to it, and it leases/releases ports."
+    } else {
+        Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring up the chain to the dominant, which leases/releases ports."
+    }
+    Write-Info 'Seniority is declared in each pair''s config at install (Muse proposal, not yet confirmed by Dbug).'
     Write-Host ''
     Write-Host 'If you are happy with the plan above, type exactly this and press Enter:'
     Write-Host '    INITIALIZE IPO REGIME'
@@ -723,6 +928,7 @@ function Invoke-ProjectParent {
         Write-Fatal 'This script must be run as a file (pwsh -File ...) so it can invoke itself per instance. Nothing has been changed.'
     }
     $parent = $Script:ProjectRoot
+    $previousParent = ''
     for ($level = 0; $level -lt $script:Instances; $level++) {
         $pair = $level + 1
         $ubiRequested = 5005 + $level * 100
@@ -732,18 +938,26 @@ function Invoke-ProjectParent {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
         Write-Section "Instance $pair of $($script:Instances): $parent (UBI $ubi, Orchestrator $orch)"
         $nowArg = if ([string]::IsNullOrWhiteSpace($NowUtc)) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } else { $NowUtc }
+        $hierarchyRole = if (($level -eq 0) -and $topIsDominant) { 'dominant' } else { 'subsidiary' }
+        $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $previousParent '.bughub' }
+        $seniorityRank = $pair + $rankOffset
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
             '-ChildTenancy', '-AllowOutsideHome', '-Confirmed',
             '-DbugRoot', (Join-Path $parent 'dbug'),
             '-BugHubRoot', (Join-Path $parent '.bughub'),
             '-PairIndex', "$pair", '-Seniority', "pair_$pair",
+            '-HierarchyRole', $hierarchyRole, '-SeniorityRank', "$seniorityRank",
+            '-DefersTo', $defersTo, '-DominantBugHub', $dominantBugHub,
             '-UbiPort', "$ubi", '-OrchestratorPort', "$orch",
             '-Environment', $Environment, '-UserName', $UserName,
             '-ProtocolVersion', $ProtocolVersion, '-NowUtc', $nowArg)
+        if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
         & $hostExe @childArgs
         if ($LASTEXITCODE -ne 0) {
             Write-Fatal "Instance $pair could not be created (exit $LASTEXITCODE). Earlier instances are left as they are; remove the project with the delete draft before retrying."
         }
+        $defersToOrNull = $null
+        if (-not [string]::IsNullOrWhiteSpace($defersTo)) { $defersToOrNull = $defersTo }
         $binding = [ordered]@{
             pair_index = $pair
             unelevated_ubi_requested = $ubiRequested
@@ -754,9 +968,17 @@ function Invoke-ProjectParent {
                 ubi = [int](($ubi - $ubiRequested) / 10000)
                 orchestrator = [int](($orch - $orchRequested) / 10000)
             }
+            hierarchy = [ordered]@{
+                role = $hierarchyRole
+                seniority_rank = $seniorityRank
+                defers_to = $defersToOrNull
+                dominant_bughub = $dominantBugHub
+                seniority_declaration_status = 'claude_proposal_unconfirmed'
+            }
         }
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
         [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $previousParent = $parent
         $parent = Join-Path $parent "bugworld_project_$pair"
     }
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
@@ -1061,6 +1283,8 @@ Write-Info "Your tenancy's public code (GUID_BA - the public code that names you
 Write-Info "Your public client code (GUID_CA - the public code that names your client folders): $GuidCA"
 Write-Info "Your display name: $DisplayName (unelevated: $DbugDisplayName; elevated: $AdminDisplayName)"
 Write-Info "Fork mode: $($Script:ForkMode). Pair index: $(if ($PairIndex -gt 0) { $PairIndex } else { 'root' }). Seniority: $(if ($Seniority) { $Seniority } else { 'root' })."
+Write-Info "Hierarchy: role $($Script:HierarchyRole), seniority rank $($Script:SeniorityRank), dominant $($Script:DominantBugHub)$(if ($Script:DefersTo) { ", defers up to $($Script:DefersTo)" } else { ' (defers to nobody)' }). The dominant leases/releases ports; seniority declared in config at install (Muse proposal, unconfirmed)."
+Write-Info "Canonical services base $($Script:ServiceBasePort) (emergency $($Script:ServiceBasePort), $($Script:ServiceBasePort + 10), $($Script:ServiceBasePort + 20) reserved); map declared in config, services not started by this installer."
 Write-Info "Control service (the orchestrator - the program that keeps tenancies in order): http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
 Write-Info "Your server (UNELEVATED_UBI - the program that will answer for your tenancy): port $($Script:UbiPort) (DBPA-resolved)"
 if ($Script:ExistingBugHubDetected) {
@@ -1250,7 +1474,12 @@ Write-Section "Writing the control service's settings"
 # the ported orchestrator's config.js requires. year_port sits under
 # orchestrator. The rollover instant is the real one from the live file
 # (2027-02-06T00:00:00Z). port_doctrine records the settled anchors
-# (UCI 2004, UBI 2005). schema_version stays 1.
+# (UCI 2004, UBI 2005). schema_version stays 1. Hierarchy + canonical
+# services are declared here at install (seniority declaration is a
+# Muse proposal, NOT confirmed - see header); leases live in
+# db\bugbase.db and are managed by the dominant Orchestrator.
+$HierarchyJson = Get-HierarchyJson
+$CanonicalServicesJson = Get-CanonicalServicesJson
 $BugHubJson = @"
 {
   "schema_version": 1,
@@ -1286,7 +1515,9 @@ $BugHubJson = @"
     "secondary_lease_range_start": null,
     "secondary_lease_range_end": null,
     "unpromoted_uci_port": 2004,
-    "unpromoted_ubi_port": 2005
+    "unpromoted_ubi_port": 2005,
+    "hierarchy": $HierarchyJson,
+    "canonical_services": $CanonicalServicesJson
   },
   "primary_bugworld": {
     "uniqueness_check": true,
@@ -1307,7 +1538,9 @@ $ConfigJson = @"
   "fork_mode": "$($Script:ForkMode)",
   "pair_index": $PairIndexJson,
   "orchestrator_port": $($Script:OrchestratorPort),
-  "unelevated_ubi_port": $($Script:UbiPort)
+  "unelevated_ubi_port": $($Script:UbiPort),
+  "hierarchy": $HierarchyJson,
+  "canonical_services": $CanonicalServicesJson
 }
 "@
 Write-TextFile -Path (Join-Path $BugHubRoot 'config.json') -Content $ConfigJson
@@ -1979,7 +2212,9 @@ $DefaultsJson = @"
   "allocation_modes": { "6x9": 54 },
   "max_cells_per_instance": 6,
   "cell_tens_digits_downward": [9,8,7,6,5,4],
-  "usable_ports_per_cell": 9
+  "usable_ports_per_cell": 9,
+  "hierarchy": $HierarchyJson,
+  "canonical_services": $CanonicalServicesJson
 }
 "@
 Write-NewFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
@@ -3918,19 +4153,13 @@ Write-Info "Next: building your server's path."
 #   code_name character; derived pair = last two characters combined;
 #   then mcp/server.py. The bash installer computes this with embedded
 #   Python (EOF_PTS); here the same rules are computed in PowerShell.
-#   node_type (SPAS-30/31, DERIVED, S-02): an uppercase letter present
-#   means superid; no uppercase letter and at least one numeral means
-#   openid; neither means the base name is invalid (generation
-#   guarantees this never happens here).
+#   node_type (corrected Dbug 2026-12-16, OPEN-V22-5): $UbiNodeType was
+#   classified from GUID_BA at generation time by Get-NodeTypeForGuidBA
+#   (uppercase present => superid; all digits => id; other mixes
+#   stopped the installer before anything was created), so the type
+#   directory below and the node_pts classification always agree.
 # ---------------------------------------------------------------------------
 Write-Section "Step 5 of 6 - Building your server's path (the PTS - the path to your server's file)"
-if ($GuidBA -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') {
-    $UbiNodeType = 'superid'
-} elseif ($GuidBA -cmatch '[0123456789]') {
-    $UbiNodeType = 'openid'
-} else {
-    Write-Fatal "Invalid FSC62+ base_name: neither uppercase nor numeral: $GuidBA"
-}
 if ($GuidBA.Length % 2 -eq 1) {
     $CodeName = $GuidBA + '-'
 } else {

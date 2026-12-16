@@ -20,6 +20,25 @@
 # Safety: PID ownership via command line; a busy port held by another
 # program stops the script (Windows original is stricter than .sh,
 # which force-stops its own holder - kept stricter here).
+# HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
+# .bughub at the root (C:\.bughub) is the top / most senior dominant
+# Orchestrator, the "number one boss"; otherwise the Orchestrator in
+# bugworld_project_0 (or the renamed top folder) is dominant, nested
+# pairs are subsidiaries deferring up the chain, and the dominant
+# leases and releases ports (through bugbase.db). A renamed top
+# folder is recognised by looking UP (root .bughub / ancestor pair)
+# and DOWN (bugworld_project_1 nested inside), not by name. This
+# draft therefore deletes deepest pair first (subsidiaries before
+# the dominant) and warns when the dominant itself is being deleted
+# while subsidiaries or a root pair remain. It does NOT notify a
+# surviving dominant or release leases in its bugbase.db - that
+# protocol is OPEN. Seniority declared in config at install is a
+# Muse proposal, NOT confirmed (see initialize draft header).
+# Canonical services (2000/2010/2020 emergency; 2001 tiangan-core
+# ... 2018 bank-account-manager, 2019 second-foundation, 2021 DSA1,
+# 2026 Orchestrator; mirrors 5000-5040...5900-5940) are declared in
+# each pair's config; this draft only checks the pair's own
+# Orchestrator/UBI ports from that config, as before.
 # ==============================================================================
 <#
 .SYNOPSIS
@@ -172,6 +191,45 @@ function Test-DeleteRoots {
     }
 }
 
+# Hierarchy look-up: the nearest .bughub above a pair (root pair
+# C:\.bughub included), or '' if none. Look-down is the nested
+# bugworld_project_1 pair inside a top folder. Together they
+# recognise a renamed top folder without trusting its name.
+function Get-AncestorBugHub {
+    param([string]$PairParent, [string]$OwnBugHub)
+    $cursor = Split-Path -Parent $PairParent
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $candidate = Join-Path $cursor '.bughub'
+        if (($candidate -ine $OwnBugHub) -and (Test-Path -LiteralPath $candidate -PathType Container)) {
+            return $candidate
+        }
+        $next = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($next) -or ($next -ieq $cursor)) { break }
+        $cursor = $next
+    }
+    return ''
+}
+
+function Write-HierarchyNote {
+    param([string]$PairParent, [string]$OwnBugHub)
+    if ($OwnBugHub -ieq $Script:DefaultBugHubRoot) {
+        Write-Host 'Hierarchy: this is the root .bughub - the top / most senior dominant Orchestrator (the number one boss).' -ForegroundColor Yellow
+        Write-Host 'Subsidiaries defer to it and it leases/releases their ports; deleting it removes the central hub for any pairs that remain.' -ForegroundColor Yellow
+        return
+    }
+    $above = Get-AncestorBugHub -PairParent $PairParent -OwnBugHub $OwnBugHub
+    $below = Join-Path $PairParent 'bugworld_project_1\.bughub'
+    if (-not [string]::IsNullOrWhiteSpace($above)) {
+        Write-Host "Hierarchy: this pair is a subsidiary; it defers up to $above, and the dominant leases/releases ports."
+        Write-Host 'This draft does not notify the surviving dominant or release leases in its bugbase.db (protocol OPEN).'
+    } elseif (Test-Path -LiteralPath $below -PathType Container) {
+        Write-Host 'Hierarchy: no pair above and bugworld_project_1 nested below, so this top folder holds the dominant Orchestrator.' -ForegroundColor Yellow
+        Write-Host 'Deleting it while subsidiaries remain removes their central hub; delete the whole project (deepest first) instead where possible.' -ForegroundColor Yellow
+    } else {
+        Write-Host 'Hierarchy: no pair above or below; this pair is its own dominant Orchestrator.'
+    }
+}
+
 if ($Help) {
     Write-Host 'Usage: delete_ipo_regime.v2.2-draft2.ps1'
     Write-Host '       [-Project <bugworld_project_0 folder> |'
@@ -233,6 +291,8 @@ if (-not [string]::IsNullOrWhiteSpace($Project)) {
     foreach ($p in $pairs) { Write-Host "  $p\dbug + $p\.bughub" }
     Write-Host "then the project folder $projectRoot itself. This cannot be undone."
     Write-Host "It will NOT touch any pair outside $projectRoot."
+    Write-HierarchyNote -PairParent $projectRoot -OwnBugHub (Join-Path $projectRoot '.bughub')
+    Write-Host 'Order is deepest first: subsidiaries are removed before the dominant that leases/releases their ports.'
     if (-not $Confirmed) {
         Write-Host 'If you are sure, type exactly this and press Enter:'
         Write-Host '    DELETE BUGWORLD PROJECT'
@@ -288,7 +348,11 @@ $UbiPidFile = Join-Path $BugHubRoot 'runtime\ubi-server.pid'
 # Stop one service by its recorded process number, if it is still running.
 # The process is only stopped after checking it really is ours: its command
 # line must name our own files (main.js under .bughub for the control
-# service, server.py under dbug for your server). A number that now belongs
+# service, server.py under dbug for your server — matched on the dbug
+# root, never on the node-type directory, which is superid only when
+# GUID_BA has an uppercase letter, id when all digits, undefined
+# otherwise; correction Dbug 2026-12-16, OPEN-V22-5). A number that
+# now belongs
 # to another program is never stopped.
 # ============================================================================
 function Stop-ServiceByPidFile {
@@ -419,6 +483,9 @@ Write-Host "  $BugHubRoot"
 Write-Host ''
 Write-Host 'It will also stop the control service and your server if they are running.'
 Write-Host 'It will NOT delete your workspace, your notes, the installer, or the run logs.'
+if (-not $Confirmed) {
+    Write-HierarchyNote -PairParent (Split-Path -Parent $BugHubRoot) -OwnBugHub $BugHubRoot
+}
 if (($DbugRoot -ine $Script:DefaultDbugRoot) -or ($BugHubRoot -ine $Script:DefaultBugHubRoot)) {
     Write-Host ''
     Write-Host 'These are NOT the usual folders at the root of C:.' -ForegroundColor Yellow

@@ -31,8 +31,8 @@
       "icons/icon.ico"
     ],
     "resources": [
-      "scripts/initialize_ipo_regime.ps1",
-      "scripts/delete_ipo_regime.ps1",
+      "scripts/initialize_ipo_regime.v2.2-draft2.ps1",
+      "scripts/delete_ipo_regime.v2.2-draft2.ps1",
       "scripts/initialize_ipo_regime.v2.2-draft2.sh",
       "scripts/delete_ipo_regime.v2.2-draft2.sh",
       "orchestrator/portAllocator.v2.2-draft.js",

@@ -1,4 +1,8 @@
-// DBUG IPO Installer — plain-words frontend, v2.2 fork. No paid prompts, ever.
+// DBUG IPO Installer — plain-words frontend, v2.2 fork + hierarchy.
+// Root .bughub = top/most senior dominant; otherwise the top project
+// folder's Orchestrator is dominant and nested pairs are subsidiaries
+// deferring up. Seniority declared at install is a proposal, not yet
+// confirmed by Dbug — flagged wherever shown. No paid prompts, ever.
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
@@ -85,10 +89,33 @@ document.getElementById('btn-install').addEventListener('click', async () => {
     log(`— Installer finished, exit ${r.exit_code}, success: ${r.success} —`);
     const g = document.getElementById('guid-results');
     if (r.guid_ba || r.guid_ca) {
-      g.innerHTML = `<div class="ok">Public codes from the log:\n  GUID_BA: ${r.guid_ba || '(not found in log)'}\n  GUID_CA: ${r.guid_ca || '(not found in log)'}</div>`;
+      // Node type follows the GUID_BA characters (Dbug, 2026-12-16):
+      // uppercase present => superid node; all digits (very unlikely)
+      // => id node; every other mix is undefined yet (OPEN, flagged
+      // for a ruling before the 2026-12-22 hard-lock).
+      let nodeType = '';
+      if (r.guid_ba) {
+        if (/[A-Z]/.test(r.guid_ba)) nodeType = 'superid node (uppercase present)';
+        else if (/^[0-9]+$/.test(r.guid_ba)) nodeType = 'id node (all digits)';
+        else nodeType = 'node type undefined for this character mix (open — flagged)';
+      }
+      g.innerHTML = `<div class="ok">Public codes from the log:\n  GUID_BA: ${r.guid_ba || '(not found in log)'}${nodeType ? ' — ' + nodeType : ''}\n  GUID_CA: ${r.guid_ca || '(not found in log)'}</div>`;
     }
   } catch (e) { log('Error: ' + e); }
   setBusy(false);
+});
+
+document.getElementById('btn-hierarchy').addEventListener('click', async () => {
+  const box = document.getElementById('hierarchy-results');
+  box.textContent = 'Checking (read-only)…';
+  try {
+    const h = await invoke('hierarchy_check', { options: options() });
+    const declared = h.declared.map((d) => `  ${d.pair_folder}\n    ${d.declared}`).join('\n');
+    box.textContent =
+      `Hierarchy check for ${h.target}` +
+      (h.exit_code === null ? '' : ` (exit ${h.exit_code})`) +
+      `\n${h.report.trim()}\nDeclared at install (proposal, not yet confirmed by Dbug):\n${declared}`;
+  } catch (e) { box.textContent = 'Error: ' + e; }
 });
 
 document.getElementById('btn-health').addEventListener('click', async () => {
@@ -99,7 +126,7 @@ document.getElementById('btn-health').addEventListener('click', async () => {
     box.innerHTML =
       `<div>Bugworld ${h.bugworld_year} (Orchestrator ports end ${String(h.bugworld_year).slice(-2)})</div>` +
       h.entries.map((e) =>
-        `<div class="${e.ok ? 'ok' : 'bad'}">${e.label} on ${e.port}: ${e.ok ? 'OK' : 'not answering'}</div>`
+        `<div class="${e.ok ? 'ok' : 'bad'}">${e.label} on ${e.port}: ${e.ok ? 'OK' : 'not answering'} — ${e.role}</div>`
       ).join('');
   } catch (e) { box.textContent = 'Error: ' + e; }
 });

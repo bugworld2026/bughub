@@ -7,12 +7,37 @@
  * .bughub/src/config.js without Dbug Pro's approval.
  *
  * Changes from the current config.js:
- * - The Orchestrator listen port is derived from this pair's index:
- *   5026+(pair-1)*100 pre-foundation. Port 2026 is forgotten at this
- *   stage (it returns at First Foundation stabilisation).
- * - config.pairIndex and config.seniority are read from
- *   port_doctrine in config/bughub.json (pair_index, seniority).
- *   The root/home pair has top seniority.
+ * - The Orchestrator listen port is derived from this pair's index
+ *   and the Bugworld year: pair 1 is 5026 in Bugworld 2026, 5027
+ *   in Bugworld 2027, stepping by 100 per pair. Port 2026 is
+ *   forgotten at this stage (it returns at First Foundation
+ *   stabilisation). The Bugworld year is declared in
+ *   port_doctrine.bugworld_year (default 2026), never derived from
+ *   the calendar date, because Bugworld years turn at the Chinese
+ *   New Year new moon.
+ * - Hierarchy (Dbug, 2026-12-16): one central hub manages
+ *   bindings. A .bughub at the root is top, most senior dominant
+ *   ("number one boss"); otherwise bugworld_project_0 (or the
+ *   user-renamed top folder) is most senior dominant; subsidiary
+ *   Orchestrators defer up the chain and the dominant leases and
+ *   releases ports. This config determines the hierarchy by
+ *   looking up (root .bughub / parent pair) and down (nested
+ *   bugworld_project_1), via portAllocator's determineHierarchy.
+ * - DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ *   declared at install in port_doctrine (seniority, and the
+ *   optional hierarchy object: role, depth, parent_bughub_root,
+ *   dominant_bughub_root) was Muse's proposal. It is treated as a
+ *   claim verified by look-up/down; config.seniority reports the
+ *   verified role when determined, config.declaredSeniority keeps
+ *   the declaration, and a mismatch is surfaced in
+ *   config.hierarchy.mismatch (the allocator then fails closed).
+ * - A subsidiary's dominant endpoint comes from
+ *   port_doctrine.dominant_orchestrator_url, else
+ *   dominant_orchestrator_port, else — when the dominant is a
+ *   project top folder — pair 1's Orchestrator port for the
+ *   Bugworld year. When the dominant is a root .bughub no port is
+ *   guessed (2026 canonical vs 5026 pre-foundation is an open
+ *   question); declare the URL/port at install.
  * - The secondary lease range (5000-5999) is removed: that whole
  *   range is reserved for the ten sibling pairs and their cells.
  *   secondaryLeaseRangeStart/End are returned as null so any old
@@ -26,8 +51,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// In the repo the allocator draft keeps its draft suffix; deployed
+// beside this file it is portAllocator.js. Support both names.
+let allocatorModule = null;
+
+try {
+    allocatorModule = require('./portAllocator.v2.2-draft');
+} catch {
+    allocatorModule = require('./portAllocator');
+}
+
+const { determineHierarchy, siblingPairPorts, DEFAULT_BUGWORLD_YEAR } = allocatorModule;
+
 const MAX_PAIRS = 10;
-const ORCHESTRATOR_BASE_PORT = 5026;
 const UBI_BASE_PORT = 5005;
 const PAIR_STEP = 100;
 
@@ -39,8 +75,8 @@ function readJsonFile(filePath) {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
-function orchestratorPortForPair(pairIndex) {
-    return ORCHESTRATOR_BASE_PORT + (pairIndex - 1) * PAIR_STEP;
+function orchestratorPortForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    return siblingPairPorts(pairIndex, bugworldYear).orchestrator_port;
 }
 
 function ubiPortForPair(pairIndex) {
@@ -67,7 +103,30 @@ function resolveConfig() {
     }
 
     const doctrine = machineConfig.port_doctrine || {};
-    const pairIndex = doctrine.pair_index === undefined ? 1 : doctrine.pair_index;
+    const bugworldYear = doctrine.bugworld_year === undefined
+        ? DEFAULT_BUGWORLD_YEAR
+        : doctrine.bugworld_year;
+
+    // Throws on an out-of-range declared year.
+    orchestratorPortForPair(1, bugworldYear);
+
+    const declaredSeniority = doctrine.seniority === undefined
+        ? null
+        : doctrine.seniority;
+    const hierarchyDeclaration = {
+        ...(doctrine.hierarchy || {}),
+        seniority: declaredSeniority,
+        pair_index: doctrine.pair_index === undefined ? null : doctrine.pair_index
+    };
+
+    const hierarchy = determineHierarchy({
+        bughubRoot,
+        declared: hierarchyDeclaration
+    });
+
+    const pairIndex = doctrine.pair_index === undefined
+        ? (hierarchy.inferred_pair_index || 1)
+        : doctrine.pair_index;
 
     if (!Number.isInteger(pairIndex) || pairIndex < 1 || pairIndex > MAX_PAIRS) {
         throw new Error(
@@ -75,10 +134,27 @@ function resolveConfig() {
         );
     }
 
-    const derivedListenPort = orchestratorPortForPair(pairIndex);
+    const derivedListenPort = orchestratorPortForPair(pairIndex, bugworldYear);
     const listenPortOverride = process.env.BUGHUB_LISTEN_PORT
         ? Number(process.env.BUGHUB_LISTEN_PORT)
         : null;
+
+    let dominantOrchestratorUrl = doctrine.dominant_orchestrator_url || null;
+
+    if (!dominantOrchestratorUrl && doctrine.dominant_orchestrator_port) {
+        dominantOrchestratorUrl =
+            `http://127.0.0.1:${doctrine.dominant_orchestrator_port}`;
+    }
+
+    if (!dominantOrchestratorUrl
+        && hierarchy.determined
+        && hierarchy.is_dominant === false
+        && ['bugworld_project_0_top', 'renamed_top_folder', 'project_top']
+            .includes(hierarchy.dominant_kind)) {
+        // Dominant is the top project folder: pair 1's Orchestrator.
+        dominantOrchestratorUrl =
+            `http://127.0.0.1:${orchestratorPortForPair(1, bugworldYear)}`;
+    }
 
     return {
         schemaVersion: 1,
@@ -95,7 +171,13 @@ function resolveConfig() {
         listenPortOverridden: listenPortOverride !== null,
         apiPrefix: machineConfig.control.api_prefix,
         pairIndex,
-        seniority: doctrine.seniority === undefined ? null : doctrine.seniority,
+        bugworldYear,
+        // Verified role wins; the declaration is kept alongside.
+        seniority: hierarchy.determined ? hierarchy.role : declaredSeniority,
+        declaredSeniority,
+        hierarchy,
+        hierarchyDeclaration,
+        dominantOrchestratorUrl,
         unelevatedUbiPort: ubiPortForPair(pairIndex),
         orchestratorPort: derivedListenPort,
         maxPairs: MAX_PAIRS,

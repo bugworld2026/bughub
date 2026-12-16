@@ -79,10 +79,49 @@
 #   and a warning is printed — that fallback is a STUB for standalone use
 #   until the allocator is embedded at lock time.
 #
-# OPEN (flagged, not settled): seniority/deferral protocol between
-#   Orchestrators; root pair cell leasing (pair_index null in root mode,
-#   allocator refuses leases without a pair_index); GUID_AB status;
-#   DBPA bump read-back at restart; emergency use of 0-ending ports.
+# HIERARCHY (Dbug, 2026-12-16): one central hub manages port bindings.
+#   .bughub at the root = top/most senior dominant ("number one boss").
+#   Otherwise the bugworld_project_0 (or user-renamed top folder)
+#   Orchestrator is the most senior dominant; nested subsidiaries defer
+#   up the chain; the dominant leases/releases ports. If a root pair
+#   already exists above a chosen-location project, that root pair stays
+#   dominant and the project top folder is its subsidiary.
+#   DESIGN DECISION, NOT CONFIRMED BY DBUG: seniority is declared at
+#   install time in config/bughub.json and in db/bugbase.db (tables
+#   hierarchy_declaration, canonical_service_ports; note the database
+#   lives at .bughub/db/bugbase.db in this layout, not config/).
+#   Verification is structural, by folder shape not folder name, so a
+#   renamed top folder works: look-up walks ancestors for a sibling
+#   pair (.bughub/dbug) above; look-down walks bugworld_project_1..9
+#   nested inside. --hierarchy-check / --check-project <folder> prints
+#   the declared-vs-observed report and changes nothing.
+#   FLAGGED: the deferral/lease protocol between Orchestrators (how a
+#   subsidiary asks the dominant to lease/release) is not yet defined;
+#   this draft declares and verifies the chain, it does not yet route
+#   lease requests up it. --port-offset <n> (default 0) is an internal
+#   test hook shifting scenario-two requested ports so throwaway tests
+#   never bind the live 5005/5026/5105/5126 ports.
+#
+# CANONICAL SERVICES MAP (Dbug, 2026-12-16; root base 2000, scenario-two
+#   mirrors 5000-5040, 5100-5140, ... 5900-5940; Orchestrator offset is
+#   the Bugworld year ending, 26 in 2026): 2000/2010/2020 emergency-
+#   reserved; 2001 tiangan-core, 2002 agent-dashboard, 2003 alias-
+#   monitor, 2004 UCI, 2005 UBI, 2006 script-writer, 2007 peer-api,
+#   2008 bug-switch-control, 2009 first-foundation, 2011 theia-
+#   blueprint, 2012 gaia-machine, 2013 operations-report, 2014 encoder-
+#   model, 2015 secret-moon, 2016 bbc-book-editor, 2017 multiplayer-
+#   api, 2018 bank-account-manager, 2019 second-foundation, 2021 DSA1,
+#   2026 Bughub Orchestrator. Written into every pair's bughub.json as
+#   canonical_services (mirrored to its hundred-block) and into
+#   bugbase.db canonical_service_ports. Offsets 22-25, 27-40 unallocated
+#   in this map (27-31 reserved by year endings through 2031).
+#
+# OPEN (flagged, not settled): deferral/lease protocol between
+#   Orchestrators (above); root pair cell leasing (pair_index null in
+#   root mode, allocator refuses leases without a pair_index);
+#   GUID_AB status; DBPA bump read-back at restart; emergency use of
+#   0-ending ports; whether seniority declaration belongs in
+#   bugbase.db, bughub.json, or both (draft writes both).
 # ==============================================================================
 # ==============================================================================
 # initialize_ipo_regime.v2.2-draft.sh — DRAFT v2.2, PRE-FOUNDATION
@@ -138,6 +177,28 @@
 #     bootstrap lease in its own machine database (this draft inherits the
 #     tested script's seeding inside the second pair's own database; it
 #     binds no port).
+#   OPEN-V22-5 (node type, CORRECTION Dbug 2026-12-16 voice): not every
+#     GUID_BA is a superid node. Uppercase letter present => superid;
+#     all-digits GUID_BA (very unlikely) => id. Every other character
+#     mix (no uppercase, not all digits: lowercase/dash/digit mixes) is
+#     UNDEFINED — definitions to be nailed down in the pre-foundation
+#     documentation; this draft does NOT invent a type for them (the
+#     earlier "no uppercase + numeral => openid" rule was invented and
+#     is removed). DRAFT DEFAULT, FLAGGED FOR DBUG'S RULING before the
+#     2026-12-22 hard-lock: the installer STOPS with a clear message
+#     before creating this tenancy. Trade-off, stated plainly: a
+#     no-uppercase GUID_BA occurs about (37/63)^11 = 0.29% of the time
+#     (~3 in 1,000 installs; all-digits is ~1.6e-9, negligible), so
+#     stopping will hit roughly 3 in 1,000 installs, and in a
+#     multi-instance run it can stop a later child tenancy after
+#     earlier pairs exist. The alternative, silently regenerating
+#     GUID_B until a defined type appears, never stops but changes the
+#     GUID entropy distribution (it conditions GUID_B on its first 11
+#     characters). A provisional placeholder type would invent a
+#     definition, so it is not used. Dbug to rule: stop, regenerate,
+#     or define the missing mixes. Framing (Dbug, 2026-12-16):
+#     muse.ai users install Bugworld in their own Muse VM; the UBI
+#     MCP server sits behind its own memory wall, services do not.
 # ==============================================================================
 # ==============================================================================
 # initialize_ipo_regime_v2.sh — COMBINED IPO REGIME INITIALIZATION (v2)
@@ -389,14 +450,20 @@
 #         the activate-bugworld-node service. 5005 is the initial
 #         bootstrap port only; port 2005 remains the final anchor, and
 #         the two are kept separate in code (see OPEN-17).
-#   R-12  NODE-TYPE DERIVATION (SPAS-30 DERIVED rule, SPAS v2 patch
-#         2026-12-07): for an FSC62+ name, an uppercase letter present
-#         means superid; no uppercase letter and at least one numeral
-#         means openid; neither means the name is invalid for both
-#         types and must be REGENERATED. Applied to GUID_B/GUID_BA at
-#         generation time (see S-02/S-03). The same validity check is
-#         applied to GUID_C/GUID_CA as an ASSUMPTION — the client
-#         node's type is not stated in the patch.
+#   R-12  NODE-TYPE DERIVATION (CORRECTED, Dbug 2026-12-16 voice;
+#         supersedes the SPAS-30 DERIVED rule as previously written
+#         here): for GUID_BA, an uppercase letter present means
+#         superid; an all-digits GUID_BA means id; every other
+#         character mix is UNDEFINED in the pre-foundation
+#         documentation so far and must not be assigned an invented
+#         type (the previous "no uppercase + numeral means openid"
+#         rule was invented and is withdrawn). Draft handling of an
+#         undefined mix: stop before creating this tenancy
+#         (OPEN-V22-5, flagged for Dbug's ruling). GUID_CA is not
+#         classified by this draft at all: whether the same
+#         derivation applies to the client node is OPEN, and the old
+#         assumed validity check on GUID_C rested on the withdrawn
+#         rule, so it is removed.
 #   R-13  DESIGN — "make this easy for new users like me" (Douglas,
 #         2026-12-07 ~20:07 GMT). See the DESIGN section below.
 #   R-14  PHASE — "initial probationary onboarding" regime phase
@@ -559,17 +626,18 @@
 #         2026-12-07). code_name = base_name when the base_name length
 #         is even; code_name = base_name + "-" when odd. Settled
 #         2026-12-07.
-#   S-02  (was OPEN-13) Node-type derivation: SPAS-30 DERIVED rule (SPAS
-#         v2 patch 2026-12-07). For an FSC62+ name: an uppercase letter
-#         present means superid; no uppercase letter and at least one
-#         numeral means openid; neither means the name is invalid for
-#         both types and must be regenerated. Settled 2026-12-07.
-#   S-03  (was OPEN-19) Uppercase guarantee: settled as a consequence of
-#         S-02. A GUID_BA with neither an uppercase letter nor a numeral
-#         must be REGENERATED, not merely warned about. Generation code
-#         now enforces this (see the GUID resolution section). The
-#         ~1-in-120,000 chance of a base name with no uppercase letter
-#         is handled by regeneration, not warning. Settled 2026-12-07.
+#   S-02  (was OPEN-13) Node-type derivation: SUPERSEDED 2026-12-16 by
+#         Dbug's correction (see R-12 / OPEN-V22-5). The rule previously
+#         recorded here (uppercase => superid; no uppercase + numeral
+#         => openid; neither => regenerate) is withdrawn: the openid
+#         branch was invented. Corrected rule: uppercase present =>
+#         superid; all digits => id; other mixes undefined (OPEN).
+#   S-03  (was OPEN-19) Uppercase guarantee: SUPERSEDED 2026-12-16 with
+#         S-02. There is no uppercase guarantee and no regeneration:
+#         a no-uppercase GUID_BA occurs about (37/63)^11 = 0.29% of
+#         the time (~3 in 1,000, not 1 in 120,000 as previously
+#         written here), and unless it is all digits (~1.6e-9) its
+#         node type is undefined, so this draft stops (OPEN-V22-5).
 #
 # RENUMBERING NOTE (2026-12-07): the OPEN list was renumbered when
 # S-01/S-02/S-03 were settled and new items added. Old OPEN-14 is now
@@ -842,6 +910,18 @@ INSTANCE_COUNT=1
 INSTANCE_COUNT_GIVEN=false
 PAIR_INDEX=""
 SENIORITY=""
+HIERARCHY_ROLE=""            # dominant | subsidiary (declared, see header)
+SENIORITY_RANK=""            # 0 = most senior dominant; +1 per level down
+DOMINANT_BUGHUB_ROOT=""
+DOMINANT_ORCHESTRATOR_PORT=""
+PARENT_BUGHUB_ROOT=""
+PARENT_ORCHESTRATOR_PORT=""
+PROJECT_ROOT_PATH=""
+TOP_FOLDER_NAME=""
+TOTAL_INSTANCES=""
+PORT_OFFSET=0
+HIERARCHY_CHECK=false
+CHECK_PROJECT_PATH=""
 CHILD_TENANCY=false
 CONFIRMED=false
 
@@ -929,6 +1009,11 @@ Questions (Enter accepts defaults): root run asks 4 — fork, username,
 ENV, confirmation phrase. Chosen-location run asks 7 — fork, username,
 ENV, location, project name, instance count, confirmation phrase.
 Options supplied are not asked. You must type INITIALIZE IPO REGIME.
+Hierarchy: root .bughub is the dominant central hub; otherwise the
+top project folder's Orchestrator is dominant and nested pairs are
+subsidiaries deferring up the chain. --hierarchy-check (with --root
+or --non-root) or --check-project <folder> reports the chain and
+changes nothing. --port-offset <n> is an internal test hook.
 EOF_USAGE
 }
 
@@ -948,6 +1033,18 @@ while [ $# -gt 0 ]; do
         --now-utc)            NOW_UTC="$2"; shift 2 ;;
         --pair-index)         PAIR_INDEX="$2"; shift 2 ;;
         --seniority)          SENIORITY="$2"; shift 2 ;;
+        --hierarchy-role)     HIERARCHY_ROLE="$2"; shift 2 ;;
+        --seniority-rank)     SENIORITY_RANK="$2"; shift 2 ;;
+        --dominant-bughub-root) DOMINANT_BUGHUB_ROOT="$2"; shift 2 ;;
+        --dominant-orchestrator-port) DOMINANT_ORCHESTRATOR_PORT="$2"; shift 2 ;;
+        --parent-bughub-root) PARENT_BUGHUB_ROOT="$2"; shift 2 ;;
+        --parent-orchestrator-port) PARENT_ORCHESTRATOR_PORT="$2"; shift 2 ;;
+        --project-root)       PROJECT_ROOT_PATH="$2"; shift 2 ;;
+        --top-folder-name)    TOP_FOLDER_NAME="$2"; shift 2 ;;
+        --total-instances)    TOTAL_INSTANCES="$2"; shift 2 ;;
+        --port-offset)        PORT_OFFSET="$2"; shift 2 ;;
+        --hierarchy-check)    HIERARCHY_CHECK=true; shift ;;
+        --check-project)      CHECK_PROJECT_PATH="$2"; HIERARCHY_CHECK=true; shift 2 ;;
         --orchestrator-port)  ORCHESTRATOR_PORT="$2"; REQUESTED_ORCHESTRATOR_PORT="$2"; shift 2 ;;
         --ubi-port)           UBI_PORT="$2"; REQUESTED_UBI_PORT="$2"; shift 2 ;;
         --child-tenancy)      CHILD_TENANCY=true; FORK_MODE="child"; CONFIRMED=true; shift ;;
@@ -1054,12 +1151,126 @@ dbpa_resolve() {
     printf '%s' "$_port"
 }
 
+# ---------------------------------------------------------------------------
+# HIERARCHY (Dbug, 2026-12-16): one central hub manages port bindings.
+# Root .bughub = most senior dominant ("number one boss"); otherwise the
+# top project folder's Orchestrator is dominant; subsidiaries defer up.
+# Declared at install in bughub.json + bugbase.db — Muse's proposal,
+# NOT confirmed by Dbug (flagged design decision). Verification is by
+# folder SHAPE (.bughub/dbug pair), never by folder name, so a renamed
+# top folder is detected exactly like bugworld_project_0.
+# ---------------------------------------------------------------------------
+pair_at() { [ -d "$1/.bughub" ] || [ -d "$1/dbug" ]; }
+
+# Nearest ancestor folder (starting at $1, walking up to /) that holds a
+# sibling pair. Echoes the folder, or nothing. Callers pass a folder
+# ABOVE their own pair so a pair never detects itself as its own senior.
+find_senior_above() {
+    local _dir="${1%/}"; [ -n "$_dir" ] || _dir="/"
+    while :; do
+        if pair_at "$_dir"; then printf '%s' "$_dir"; return 0; fi
+        [ "$_dir" = "/" ] && return 0
+        _dir="$(dirname "$_dir")"
+    done
+}
+
+# Nested subsidiary chain inside a project top folder: echoes each
+# bugworld_project_N folder that holds a pair, top-down.
+list_subsidiaries() {
+    local _level="$1" _n=1
+    while [ "$_n" -le 9 ]; do
+        _level="$_level/bugworld_project_$_n"
+        pair_at "$_level" || return 0
+        printf '%s\n' "$_level"
+        _n=$((_n + 1))
+    done
+}
+
+# Declared orchestrator port of an existing pair, from its bughub.json.
+declared_orchestrator_port() {
+    python3 - "$1/.bughub/config/bughub.json" <<'EOF_DECLPORT' 2>/dev/null || true
+import json, sys
+try:
+    c = json.load(open(sys.argv[1]))
+    print(c["control"]["listen_port"])
+except Exception:
+    pass
+EOF_DECLPORT
+}
+
+# Canonical services map as JSON for a hundred-block base (2000 root,
+# 5000/5100/... scenario two). Orchestrator offset = year ending.
+canonical_services_json() {
+    python3 - "$1" "${ORCH_YEAR_ENDING:-26}" <<'EOF_CANON'
+import json, sys
+base, ending = int(sys.argv[1]), int(sys.argv[2])
+services = [
+    (0, "emergency-reserved", True), (1, "tiangan-core", False),
+    (2, "agent-dashboard", False), (3, "alias-monitor", False),
+    (4, "uci", False), (5, "ubi", False), (6, "script-writer", False),
+    (7, "peer-api", False), (8, "bug-switch-control", False),
+    (9, "first-foundation", False), (10, "emergency-reserved", True),
+    (11, "theia-blueprint", False), (12, "gaia-machine", False),
+    (13, "operations-report", False), (14, "encoder-model", False),
+    (15, "secret-moon", False), (16, "bbc-book-editor", False),
+    (17, "multiplayer-api", False), (18, "bank-account-manager", False),
+    (19, "second-foundation", False), (20, "emergency-reserved", True),
+    (21, "dsa1", False), (ending, "bughub-orchestrator", False),
+]
+print(json.dumps({
+    "base": base, "span": [base, base + 40],
+    "orchestrator_offset": ending,
+    "services": [{"offset": o, "port": base + o, "name": n,
+                  "emergency_reserved": e} for o, n, e in services],
+}))
+EOF_CANON
+}
+
+# Look-up / look-down verification report for the pair whose folders sit
+# in $1 (its parent folder). $2 = declared role (may be empty).
+# Warns, never fails: a mismatch is flagged for Dbug, not silently fixed.
+hierarchy_report() {
+    local _own_parent="${1%/}" _declared="${2:-}"
+    local _above _subs
+    if [ "$_own_parent" = "/" ]; then _above=""; else _above="$(find_senior_above "$(dirname "$_own_parent")")"; fi
+    _subs="$(list_subsidiaries "$_own_parent")"
+    log_info "Hierarchy check for pair at $_own_parent (declared role: ${_declared:-not declared}):"
+    if [ -n "$_above" ]; then
+        log_info "  look-up: senior pair above at $_above (.bughub: $_above/.bughub) — this pair defers up to it."
+        if [ "$_declared" = "dominant" ]; then
+            log_warn "  MISMATCH (flagged): declared dominant, but a senior pair exists above at $_above; the senior above is the dominant central hub."
+        fi
+    else
+        log_info "  look-up: no senior pair above — this pair is the most senior dominant (central hub) for its chain."
+        if [ "$_declared" = "subsidiary" ]; then
+            log_warn "  MISMATCH (flagged): declared subsidiary, but no senior pair was found above."
+        fi
+    fi
+    if [ -n "$_subs" ]; then
+        log_info "  look-down: subsidiary pair(s) nested below:"
+        printf '%s\n' "$_subs" | while read -r _sub; do log_info "    $_sub"; done
+    else
+        log_info "  look-down: no nested subsidiary pairs below."
+    fi
+}
+
 resolve_fork() {
     resolve_bugworld_year
     if [ "$CHILD_TENANCY" = "true" ]; then
         # Internal per-pair run: roots and ports were given by the parent.
         validate_install_roots
         return 0
+    fi
+    if [ -n "$CHECK_PROJECT_PATH" ]; then
+        # Report-only: structural look-up/look-down, renamed top folder OK.
+        CHECK_PROJECT_PATH="${CHECK_PROJECT_PATH%/}"
+        [ -d "$CHECK_PROJECT_PATH" ] || log_fatal "No folder at $CHECK_PROJECT_PATH to check. Nothing has been changed."
+        pair_at "$CHECK_PROJECT_PATH" || log_fatal "$CHECK_PROJECT_PATH holds no sibling pair (.bughub/dbug), so it is not a Bugworld project top folder. Nothing has been changed."
+        log_section "HIERARCHY CHECK - $CHECK_PROJECT_PATH"
+        log_info "Top folder name: $(basename "$CHECK_PROJECT_PATH") (name does not matter; shape decides)."
+        hierarchy_report "$CHECK_PROJECT_PATH" ""
+        log_ok "Hierarchy check complete. Nothing has been changed."
+        exit 0
     fi
     if [ -z "$FORK_MODE" ]; then
         local _answer=""
@@ -1085,6 +1296,22 @@ resolve_fork() {
         fi
         ALLOW_OUTSIDE_HOME=true
         validate_install_roots
+        HIERARCHY_ROLE="dominant"; SENIORITY_RANK=0
+        DOMINANT_BUGHUB_ROOT="$BUGHUB_ROOT"; PARENT_BUGHUB_ROOT=""
+        if [ "$HIERARCHY_CHECK" = "true" ]; then
+            log_section "HIERARCHY CHECK - ROOT PAIR AT $ROOT_PARENT"
+            if pair_at "$ROOT_PARENT"; then
+                log_info "Root pair present at $ROOT_PARENT: it is the top/most senior dominant (number one boss)."
+            else
+                log_info "No root pair at $ROOT_PARENT yet: installing here would make it the dominant central hub."
+            fi
+            hierarchy_report "$ROOT_PARENT" "dominant"
+            if pair_at "$ROOT_PARENT/bugworld_project_0"; then
+                log_info "  look-down: project at $ROOT_PARENT/bugworld_project_0 is a subsidiary of this root dominant."
+            fi
+            log_ok "Hierarchy check complete. Nothing has been changed."
+            exit 0
+        fi
         # Script test: does the pair already exist at the root?
         if [ -e "$DBUG_ROOT" ] && [ -e "$BUGHUB_ROOT" ]; then
             log_section "ALREADY INSTALLED AT THE ROOT"
@@ -1107,7 +1334,10 @@ resolve_fork() {
         SENIORITY="${SENIORITY:-root}"
         ORCHESTRATOR_PORT="$(dbpa_resolve "$ORCHESTRATOR_PORT" "Bughub Orchestrator")"
         UBI_PORT="$(dbpa_resolve "$UBI_PORT" "unelevated UBI")"
+        DOMINANT_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         log_info "Scenario one: root pair at $ROOT_PARENT, Orchestrator $ORCHESTRATOR_PORT, unelevated UBI $UBI_PORT."
+        log_info "Hierarchy: this root .bughub is the most senior dominant (central hub); it leases/releases ports."
+        hierarchy_report "$ROOT_PARENT" "dominant"
     fi
     # Non-root questions (location / name / count) are asked after
     # username and ENV, in resolve_project_questions below, so the
@@ -1163,40 +1393,46 @@ test_fsc62_identifier() {
 }
 
 # ---------------------------------------------------------------------------
-# Resolve GUIDs (R-02, corrected 2026-12-07 ~19:53 GMT; validity S-02/S-03).
+# Resolve GUIDs (R-02, corrected 2026-12-07 ~19:53 GMT; node-type
+# correction Dbug 2026-12-16, R-12 / OPEN-V22-5).
 # GUID_A, GUID_B and GUID_C are GENERATED FRESH on every run from 128-bit
 # entropy via the base-63 conversion above. GUID_BA and GUID_CA are then
 # the first 11 characters of GUID_B and GUID_C respectively. There are no
 # --guid-ba / --guid-ca options and no default GUID values anywhere in
 # this script: eDE47BT-H6v and ayDxEiEh0dN were WORKED EXAMPLES ONLY.
-# Validity (SPAS-30 DERIVED rule, S-02): a base name must contain an
-# uppercase letter (superid) or at least one numeral (openid); a base
-# name with neither is invalid and the GUID is REGENERATED (S-03).
-# The same check is applied to GUID_C/GUID_CA as an assumption (R-12).
+# Generation applies NO character-mix filter and NO regeneration: the
+# old filter (uppercase or numeral, from the withdrawn invented openid
+# rule) is removed, because filtering/regenerating would silently
+# condition the GUID distribution. Instead GUID_BA is classified after
+# generation: uppercase present => superid; all digits => id; any other
+# mix => node type UNDEFINED, and this draft stops before creating this
+# tenancy (OPEN-V22-5, flagged for Dbug's ruling before hard-lock).
+# GUID_CA is not classified (OPEN: whether the same derivation applies
+# to the client node is not yet defined).
 # ---------------------------------------------------------------------------
-# generate_valid_guid: generate a 22-char FSC62+ identifier whose first
-# 11 characters satisfy the SPAS-30 DERIVED rule. Retries up to 100
-# times; a base name with neither uppercase nor numeral occurs about
-# once in 9,000 generations, so this loop essentially never retries.
-# The explicit character classes are used (not [A-Z]/[0-9] ranges) so
-# the test is identical in every locale.
-generate_valid_guid() {
-    local _attempt=0 _guid _base
-    while [ "$_attempt" -lt 100 ]; do
-        _guid="$(new_fsc62_identifier)"
-        _base="${_guid:0:11}"
-        if [[ "$_base" =~ [ABCDEFGHIJKLMNOPQRSTUVWXYZ] ]] || [[ "$_base" =~ [0123456789] ]]; then
-            printf '%s' "$_guid"
-            return 0
-        fi
-        _attempt=$((_attempt + 1))
-    done
+# node_type_for_guid_ba: print "superid" or "id" for a GUID_BA whose
+# node type is defined; return 1 (printing nothing) for every other
+# character mix, whose type is not yet defined. Explicit character
+# classes (not [A-Z]/[0-9] ranges) so the test is identical in every
+# locale. Probability note: no-uppercase in 11 chars over the 63-char
+# FSC62+ alphabet is about (37/63)^11 = 0.29% (~3 in 1,000 installs);
+# all-digits is (10/63)^11, about 1.6e-9. So the undefined branch is
+# reached roughly 3 times in 1,000 installs — see OPEN-V22-5.
+node_type_for_guid_ba() {
+    if [[ "$1" =~ [ABCDEFGHIJKLMNOPQRSTUVWXYZ] ]]; then
+        printf '%s' "superid"
+        return 0
+    fi
+    if [[ "$1" =~ ^[0123456789]+$ ]]; then
+        printf '%s' "id"
+        return 0
+    fi
     return 1
 }
 
 GUID_A="$(new_fsc62_identifier)"
-GUID_B="$(generate_valid_guid)" || log_fatal "I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer's supply of random numbers."
-GUID_C="$(generate_valid_guid)" || log_fatal "I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer's supply of random numbers."
+GUID_B="$(new_fsc62_identifier)"
+GUID_C="$(new_fsc62_identifier)"
 test_fsc62_identifier "$GUID_A" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
 test_fsc62_identifier "$GUID_B" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
 test_fsc62_identifier "$GUID_C" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
@@ -1212,6 +1448,12 @@ GUID_BA="${GUID_B:0:11}"
 GUID_CA="${GUID_C:0:11}"
 test_fsc62_identifier "$GUID_BA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
 test_fsc62_identifier "$GUID_CA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+
+# Classify the Bugworld node (GUID_BA) now, before anything is created
+# for this tenancy (OPEN-V22-5). GUID_BA is public, so naming it in the
+# stop message reveals no secret. An undefined character mix stops the
+# installer: no node type is invented for it.
+UBI_NODE_TYPE="$(node_type_for_guid_ba "$GUID_BA")" || log_fatal "Your new public Bugworld code is $GUID_BA. Its character mix has no node type defined yet in the pre-foundation documentation (an uppercase letter would make it a superid node; all digits would make it an id node; other mixes are still to be defined). This draft does not invent a type, so it is stopping before creating this tenancy. This happens to roughly 3 installs in 1,000. Nothing for this tenancy has been created; running the installer again will make a fresh code. This behaviour is flagged for a design ruling before the documentation hard-lock on 2026-12-22 (OPEN-V22-5)." 
 
 # Instance UUID for the machine database: the PRIMARY instance row this
 # installer records (for the 5005 bootstrap lease) and the node_pts row
@@ -1315,8 +1557,28 @@ resolve_project_questions() {
         1|2|3|4|5|6|7|8|9|10) ;;
         *) log_fatal "Instance count must be between 1 and 10 (you gave '$INSTANCE_COUNT'). Nothing has been changed." ;;
     esac
+    case "$PORT_OFFSET" in
+        ''|*[!0-9]*) log_fatal "--port-offset must be a whole number (you gave '$PORT_OFFSET'). Nothing has been changed." ;;
+    esac
     # Script test: does the project folder already exist there?
     if [ "$CHOSEN_LOCATION" = "/" ]; then PROJECT_ROOT="/$PROJECT_NAME"; else PROJECT_ROOT="$CHOSEN_LOCATION/$PROJECT_NAME"; fi
+    if [ "$HIERARCHY_CHECK" = "true" ]; then
+        log_section "HIERARCHY CHECK - $PROJECT_ROOT"
+        if pair_at "$PROJECT_ROOT"; then
+            log_info "Project pair present at $PROJECT_ROOT (top folder name: $PROJECT_NAME)."
+            hierarchy_report "$PROJECT_ROOT" ""
+        else
+            log_info "No project pair at $PROJECT_ROOT yet."
+            _senior="$(find_senior_above "$CHOSEN_LOCATION")"
+            if [ -n "$_senior" ]; then
+                log_info "  look-up: senior pair above at $_senior — a project installed here would be its subsidiary; the senior above stays dominant."
+            else
+                log_info "  look-up: no senior pair above — a project installed here would have its top folder Orchestrator as dominant central hub."
+            fi
+        fi
+        log_ok "Hierarchy check complete. Nothing has been changed."
+        exit 0
+    fi
     if [ -e "$PROJECT_ROOT" ]; then
         log_fatal "$PROJECT_ROOT already exists. This draft will not merge into or overwrite an existing project. Nothing has been changed."
     fi
@@ -1333,6 +1595,24 @@ run_project_parent() {
     log_info "Nested chain: $PROJECT_NAME, then bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) inside each level."
     log_info "Each level holds .bughub, dbug and the next project folder (except the last)."
     log_info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); DBPA bump +10000 if occupied."
+    # Hierarchy: a senior pair above the chosen location (root .bughub
+    # is the number one boss) stays dominant; otherwise this project's
+    # top folder Orchestrator is the dominant central hub.
+    local _senior_above _top_role _top_rank _dominant_root _dominant_port
+    _senior_above="$(find_senior_above "$CHOSEN_LOCATION")"
+    if [ -n "$_senior_above" ]; then
+        _top_role="subsidiary"; _top_rank=1
+        _dominant_root="$_senior_above/.bughub"
+        _dominant_port="$(declared_orchestrator_port "$_senior_above")"
+        log_info "Hierarchy: senior pair above at $_senior_above is the dominant central hub; $PROJECT_NAME will be its subsidiary and defer up to it."
+    else
+        _top_role="dominant"; _top_rank=0
+        _dominant_root="$PROJECT_ROOT/.bughub"; _dominant_port=""
+        log_info "Hierarchy: no senior pair above, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); nested pairs defer up to it."
+    fi
+    if [ "$PORT_OFFSET" -ne 0 ]; then
+        log_warn "Test hook: --port-offset $PORT_OFFSET shifts requested ports (live ports untouched)."
+    fi
     log_info "Username: $USER_NAME (display only). ENV: $ENV_VALUE. Bugworld $BUGWORLD_YEAR."
     printf '\n%s\n' "If you are happy with the plan above, type exactly this and press Enter:"
     printf '%s\n' "    INITIALIZE IPO REGIME"
@@ -1341,9 +1621,10 @@ run_project_parent() {
     read -r _confirmation || true
     [ "$_confirmation" = "INITIALIZE IPO REGIME" ] || log_fatal "Those words did not match, so nothing has been changed."
     local _level=0 _parent="$PROJECT_ROOT" _ubi _orch _log _status
+    local _prev_parent="$_parent" _prev_orch="" _manifest_entries=""
     while [ "$_level" -lt "$INSTANCE_COUNT" ]; do
         local _pair=$((_level + 1))
-        _ubi=$((5005 + _level * 100)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING))
+        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
         local _ubi_req="$_ubi" _orch_req="$_orch"
         _ubi="$(dbpa_resolve "$_ubi" "pair $_pair unelevated UBI")"
         _orch="$(dbpa_resolve "$_orch" "pair $_pair Orchestrator")"
@@ -1351,9 +1632,28 @@ run_project_parent() {
         log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UBI $_ubi, Orchestrator $_orch)"
         _log="$(mktemp)"
         set +e
+        local _role _rank _parent_root _parent_port
+        if [ "$_pair" -eq 1 ]; then
+            _role="$_top_role"; _rank="$_top_rank"
+            if [ -n "$_senior_above" ]; then _parent_root="$_dominant_root"; _parent_port="$_dominant_port";
+            else _parent_root=""; _parent_port=""; fi
+            # Only a dominant top folder's own port is the dominant port;
+            # an external dominant with no readable config stays unknown.
+            if [ "$_top_role" = "dominant" ] && [ -z "$_dominant_port" ]; then _dominant_port="$_orch"; fi
+        else
+            _role="subsidiary"; _rank=$((_top_rank + _level))
+            _parent_root="$_prev_parent/.bughub"; _parent_port="$_prev_orch"
+        fi
         bash "$0" --child-tenancy --allow-outside-home \
             --dbug-root "$_parent/dbug" --bughub-root "$_parent/.bughub" \
             --pair-index "$_pair" --seniority "pair_$_pair" \
+            --hierarchy-role "$_role" --seniority-rank "$_rank" \
+            --dominant-bughub-root "$_dominant_root" \
+            --dominant-orchestrator-port "$_dominant_port" \
+            --parent-bughub-root "$_parent_root" \
+            --parent-orchestrator-port "$_parent_port" \
+            --project-root "$PROJECT_ROOT" --top-folder-name "$PROJECT_NAME" \
+            --total-instances "$INSTANCE_COUNT" --port-offset "$PORT_OFFSET" \
             --ubi-port "$_ubi" --orchestrator-port "$_orch" \
             --env "$ENV_VALUE" --user-name "$USER_NAME" \
             --protocol-version "$PROTOCOL_VERSION" --now-utc "${NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" > "$_log" 2>&1
@@ -1372,15 +1672,107 @@ json.dump({"pair_index": pair, "unelevated_ubi_requested": ubi_req, "unelevated_
            "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "orchestrator": (orch-orch_req)//10000}},
           open(path, "w"), indent=2)
 EOF_BINDING
+        _manifest_entries="$_manifest_entries
+$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root"
+        _prev_parent="$_parent"; _prev_orch="$_orch"
         _level=$((_level + 1))
         _parent="$_parent/bugworld_project_$_level"
     done
+    # Hierarchy manifest in the top pair: the whole declared chain.
+    # (If the dominant is an external root pair, its own manifest is
+    # NOT rewritten by this draft — flagged: dominant-side registration
+    # protocol still to be defined.)
+    printf '%s\n' "$_manifest_entries" | python3 -c '
+import json, sys
+dominant_root, dominant_port, top_role, project_root, top_name = sys.argv[1:6]
+pairs = []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root = line.split("|")
+    pairs.append({"pair_index": int(pair), "role": role,
+                  "seniority_rank": int(rank), "pair_parent": parent,
+                  "bughub_root": parent + "/.bughub",
+                  "unelevated_ubi_port": int(ubi),
+                  "orchestrator_port": int(orch),
+                  "parent_bughub_root": parent_root or None})
+json.dump({"design_status": "proposed_not_confirmed",
+           "central_hub": "dominant leases/releases ports; subsidiaries defer up the chain",
+           "dominant_bughub_root": dominant_root,
+           "dominant_orchestrator_port": int(dominant_port) if dominant_port else None,
+           "project_root": project_root, "top_folder_name": top_name,
+           "top_role": top_role, "pairs": pairs},
+          open(sys.argv[6], "w"), indent=2)
+' "$_dominant_root" "$_dominant_port" "$_top_role" "$PROJECT_ROOT" "$PROJECT_NAME" \
+        "$PROJECT_ROOT/.bughub/config/hierarchy.json"
+    log_ok "Hierarchy manifest: $PROJECT_ROOT/.bughub/config/hierarchy.json (dominant: $_dominant_root)"
+    hierarchy_report "$PROJECT_ROOT" "$_top_role"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
     log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
     log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
     exit 0
 }
 run_project_parent
+
+# ---------------------------------------------------------------------------
+# HIERARCHY DECLARATION for this pair (root or child tenancy).
+# Parent runs pass role/rank/dominant/parent explicitly; a standalone
+# run derives them structurally (look-up). Declared in bughub.json and
+# bugbase.db — Muse's proposal, NOT confirmed by Dbug (flagged).
+# ---------------------------------------------------------------------------
+PAIR_PARENT="$(dirname "$BUGHUB_ROOT")"
+if [ -z "$HIERARCHY_ROLE" ]; then
+    _senior_above="$(find_senior_above "$(dirname "$PAIR_PARENT")")"
+    if [ "$FORK_MODE" = "root" ] || [ -z "$_senior_above" ]; then
+        HIERARCHY_ROLE="dominant"; SENIORITY_RANK="${SENIORITY_RANK:-0}"
+        DOMINANT_BUGHUB_ROOT="${DOMINANT_BUGHUB_ROOT:-$BUGHUB_ROOT}"
+        DOMINANT_ORCHESTRATOR_PORT="${DOMINANT_ORCHESTRATOR_PORT:-$ORCHESTRATOR_PORT}"
+    else
+        HIERARCHY_ROLE="subsidiary"; SENIORITY_RANK="${SENIORITY_RANK:-1}"
+        PARENT_BUGHUB_ROOT="${PARENT_BUGHUB_ROOT:-$_senior_above/.bughub}"
+        DOMINANT_BUGHUB_ROOT="${DOMINANT_BUGHUB_ROOT:-$_senior_above/.bughub}"
+        DOMINANT_ORCHESTRATOR_PORT="${DOMINANT_ORCHESTRATOR_PORT:-$(declared_orchestrator_port "$_senior_above")}"
+    fi
+fi
+[ -n "$SENIORITY_RANK" ] || SENIORITY_RANK=0
+[ -n "$DOMINANT_BUGHUB_ROOT" ] || DOMINANT_BUGHUB_ROOT="$BUGHUB_ROOT"
+# An external dominant with no readable config keeps an unknown (null)
+# port; only the dominant itself defaults to its own Orchestrator port.
+if [ "$HIERARCHY_ROLE" = "dominant" ] && [ -z "$DOMINANT_ORCHESTRATOR_PORT" ]; then
+    DOMINANT_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
+fi
+DOMINANT_ORCHESTRATOR_PORT_JSON="${DOMINANT_ORCHESTRATOR_PORT:-null}"
+[ -n "$TOP_FOLDER_NAME" ] || TOP_FOLDER_NAME="$(basename "${PROJECT_ROOT_PATH:-$PAIR_PARENT}")"
+if [ -n "$PAIR_INDEX" ]; then
+    CANONICAL_BASE=$((5000 + (PAIR_INDEX - 1) * 100 + PORT_OFFSET))
+else
+    CANONICAL_BASE=2000
+fi
+if [ -n "$PARENT_BUGHUB_ROOT" ]; then
+    PARENT_BUGHUB_ROOT_JSON="\"$PARENT_BUGHUB_ROOT\""
+else
+    PARENT_BUGHUB_ROOT_JSON="null"
+fi
+CANONICAL_SERVICES_JSON="$(canonical_services_json "$CANONICAL_BASE")"
+HIERARCHY_JSON="$(python3 - "$HIERARCHY_ROLE" "$SENIORITY_RANK" "$DOMINANT_BUGHUB_ROOT" \
+    "$DOMINANT_ORCHESTRATOR_PORT" "$PARENT_BUGHUB_ROOT" "$PARENT_ORCHESTRATOR_PORT" \
+    "$PROJECT_ROOT_PATH" "$TOP_FOLDER_NAME" "$TOTAL_INSTANCES" <<'EOF_HIERJSON'
+import json, sys
+role, rank, dom_root, dom_port, par_root, par_port, proj, top, total = sys.argv[1:10]
+print(json.dumps({
+    "design_status": "proposed_not_confirmed",
+    "role": role, "seniority_rank": int(rank),
+    "central_hub": role == "dominant",
+    "leases_managed_by": "dominant",
+    "dominant_bughub_root": dom_root,
+    "dominant_orchestrator_port": int(dom_port) if dom_port else None,
+    "parent_bughub_root": par_root or None,
+    "parent_orchestrator_port": int(par_port) if par_port else None,
+    "project_root": proj or None, "top_folder_name": top or None,
+    "total_instances": int(total) if total else None,
+}))
+EOF_HIERJSON
+)"
 
 # ---------------------------------------------------------------------------
 # Timestamps (port of the .ps1 ISO-8601 'o' format and yyMMdd-HHmmss-ffffff)
@@ -1601,6 +1993,8 @@ log_info "Your tenancy's public code (GUID_BA - the public code that names your 
 log_info "Your public client code (GUID_CA - the public code that names your client folders): $GUID_CA"
 log_info "Your display name: $DISPLAY_NAME (unelevated: $DBUG_DISPLAY_NAME; elevated: $ADMIN_DISPLAY_NAME)"
 log_info "Fork mode: $FORK_MODE. Pair index: ${PAIR_INDEX:-root}. Seniority: ${SENIORITY:-root}."
+log_info "Hierarchy: role $HIERARCHY_ROLE, rank $SENIORITY_RANK; dominant central hub $DOMINANT_BUGHUB_ROOT (Orchestrator port ${DOMINANT_ORCHESTRATOR_PORT:-unknown}) leases/releases ports."
+hierarchy_report "$PAIR_PARENT" "$HIERARCHY_ROLE"
 log_info "Control service (the orchestrator - the program that keeps tenancies in order): http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health"
 log_info "Your server (UNELEVATED_UBI - the program that will answer for your tenancy): port $UBI_PORT (DBPA-resolved)"
 if [ "$EXISTING_BUGHUB_DETECTED" = "true" ]; then
@@ -1823,6 +2217,12 @@ write_new_file "$BUGHUB_CONFIG_PATH" 0 <<EOF_BUGHUBJSON
     "fork_mode": "$FORK_MODE",
     "pair_index": ${PAIR_INDEX:-null},
     "seniority": "${SENIORITY:-root}",
+    "hierarchy_role": "$HIERARCHY_ROLE",
+    "seniority_rank": $SENIORITY_RANK,
+    "dominant_bughub_root": "$DOMINANT_BUGHUB_ROOT",
+    "dominant_orchestrator_port": $DOMINANT_ORCHESTRATOR_PORT_JSON,
+    "parent_bughub_root": $PARENT_BUGHUB_ROOT_JSON,
+    "central_hub": $([ "$HIERARCHY_ROLE" = "dominant" ] && echo true || echo false),
     "orchestrator_port": $ORCHESTRATOR_PORT,
     "unelevated_ubi_port": $UBI_PORT,
     "dbpa_bump": 10000, "bugworld_year": $BUGWORLD_YEAR, "orchestrator_year_ending": ${ORCH_YEAR_ENDING:-26},
@@ -1832,6 +2232,8 @@ write_new_file "$BUGHUB_CONFIG_PATH" 0 <<EOF_BUGHUBJSON
     "unpromoted_uci_port": 2004,
     "unpromoted_ubi_port": 2005
   },
+  "hierarchy": $HIERARCHY_JSON,
+  "canonical_services": $CANONICAL_SERVICES_JSON,
   "primary_bugworld": {
     "uniqueness_check": true,
     "root": "$DBUG_ROOT",
@@ -1850,7 +2252,9 @@ cat > "$BUGHUB_ROOT/config.json" <<EOF_CONFIGJSON
   "fork_mode": "$FORK_MODE",
   "pair_index": ${PAIR_INDEX:-null},
   "orchestrator_port": $ORCHESTRATOR_PORT,
-  "unelevated_ubi_port": $UBI_PORT
+  "unelevated_ubi_port": $UBI_PORT,
+  "hierarchy": $HIERARCHY_JSON,
+  "canonical_services": $CANONICAL_SERVICES_JSON
 }
 EOF_CONFIGJSON
 
@@ -2435,6 +2839,44 @@ chmod 600 "$SEED_CONFIG_PATH"
 node "$SEED_SCRIPT_PATH" "$SEED_CONFIG_PATH" || log_fatal "The bootstrap lease for port $UBI_PORT could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help."
 log_ok "Bootstrap lease recorded for port $UBI_PORT."
 
+# Hierarchy declaration in bugbase.db (design decision, NOT confirmed):
+# this pair's role/rank/dominant/parent plus the canonical services map
+# mirrored to this pair's hundred-block. Idempotent.
+python3 - "$BUGHUB_DB_PATH" "$HIERARCHY_JSON" "$CANONICAL_SERVICES_JSON" \
+    "$FORK_MODE" "${PAIR_INDEX:-}" "${SENIORITY:-root}" <<'EOF_HIERDB' || log_fatal "The hierarchy declaration could not be recorded in $BUGHUB_DB_PATH. Please look at the lines just above."
+import json, sqlite3, sys, datetime
+db_path, hier, canon, fork, pair, seniority = sys.argv[1:7]
+h, c = json.loads(hier), json.loads(canon)
+db = sqlite3.connect(db_path)
+db.executescript('''
+CREATE TABLE IF NOT EXISTS hierarchy_declaration (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    design_status TEXT NOT NULL, role TEXT NOT NULL,
+    seniority_rank INTEGER NOT NULL, central_hub INTEGER NOT NULL,
+    dominant_bughub_root TEXT, dominant_orchestrator_port INTEGER,
+    parent_bughub_root TEXT, parent_orchestrator_port INTEGER,
+    project_root TEXT, top_folder_name TEXT, total_instances INTEGER,
+    fork_mode TEXT, pair_index INTEGER, seniority TEXT,
+    declared_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS canonical_service_ports (
+    offset INTEGER NOT NULL, port INTEGER NOT NULL, name TEXT NOT NULL,
+    emergency_reserved INTEGER NOT NULL, base INTEGER NOT NULL,
+    PRIMARY KEY (base, offset));
+''')
+db.execute("INSERT OR REPLACE INTO hierarchy_declaration VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    (h["design_status"], h["role"], h["seniority_rank"], 1 if h["central_hub"] else 0,
+     h["dominant_bughub_root"], h["dominant_orchestrator_port"],
+     h["parent_bughub_root"], h["parent_orchestrator_port"],
+     h["project_root"], h["top_folder_name"], h["total_instances"],
+     fork, int(pair) if pair else None, seniority,
+     datetime.datetime.now(datetime.timezone.utc).isoformat()))
+db.executemany("INSERT OR REPLACE INTO canonical_service_ports VALUES (?,?,?,?,?)",
+    [(s["offset"], s["port"], s["name"], 1 if s["emergency_reserved"] else 0, c["base"])
+     for s in c["services"]])
+db.commit(); db.close()
+print("OK Hierarchy declared in bugbase.db: role=%s rank=%s dominant=%s" % (h["role"], h["seniority_rank"], h["dominant_bughub_root"]))
+EOF_HIERDB
+
 # Session bugbase.db (scaffold: BA session db/ holds bugbase.db; OPEN-02).
 # Created with the same schema, WITHOUT a machine_registry row: this is a
 # session database, not a machine database. Its intended contents are
@@ -2527,12 +2969,16 @@ write_new_file "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" 0 <<'EOF_DEFAULTS'
   }
 }
 EOF_DEFAULTS
-python3 - "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" "$ORCHESTRATOR_PORT" "$UBI_PORT" "${PAIR_INDEX:-}" "${SENIORITY:-root}" <<'EOF_DEFAULTSFIX'
+python3 - "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" "$ORCHESTRATOR_PORT" "$UBI_PORT" "${PAIR_INDEX:-}" "${SENIORITY:-root}" "$HIERARCHY_ROLE" "$SENIORITY_RANK" "$DOMINANT_BUGHUB_ROOT" "$DOMINANT_ORCHESTRATOR_PORT" <<'EOF_DEFAULTSFIX'
 import json, sys
 path, orch, ubi, pair, seniority = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5]
+role, rank, dom_root, dom_port = sys.argv[6], int(sys.argv[7]), sys.argv[8], sys.argv[9]
 data = {"listen_host": "127.0.0.1", "listen_port": orch, "orchestrator_port": orch,
         "unelevated_ubi_port": ubi, "pair_index": int(pair) if pair else None,
-        "seniority": seniority, "api_prefix": "/bughub/v1",
+        "seniority": seniority, "hierarchy_role": role, "seniority_rank": rank,
+        "central_hub": role == "dominant", "dominant_bughub_root": dom_root,
+        "dominant_orchestrator_port": int(dom_port) if dom_port else None,
+        "api_prefix": "/bughub/v1",
         "secondary_lease_range_start": None, "secondary_lease_range_end": None,
         "allocation_modes": {"6x9": 54}, "max_cells_per_instance": 6,
         "cell_tens_digits_downward": [9,8,7,6,5,4], "usable_ports_per_cell": 9}
@@ -2598,6 +3044,13 @@ function resolveConfig() {
         apiPrefix: machineConfig.control.api_prefix,
         pairIndex: machineConfig.port_doctrine.pair_index,
         seniority: machineConfig.port_doctrine.seniority,
+        hierarchy: machineConfig.hierarchy || null,
+        hierarchyRole: machineConfig.port_doctrine.hierarchy_role || null,
+        seniorityRank: machineConfig.port_doctrine.seniority_rank,
+        centralHub: machineConfig.port_doctrine.central_hub === true,
+        dominantBughubRoot: machineConfig.port_doctrine.dominant_bughub_root || null,
+        dominantOrchestratorPort: machineConfig.port_doctrine.dominant_orchestrator_port || null,
+        canonicalServices: machineConfig.canonical_services || null,
         unelevatedUbiPort: machineConfig.port_doctrine.unelevated_ubi_port,
         orchestratorPort: machineConfig.control.listen_port,
         secondaryLeaseRangeStart: null,
@@ -4492,20 +4945,23 @@ import os
 import sys
 
 # PTS construction (SPAS-30/31; OCCR USER-RULED, S-01; node-type rule
-# DERIVED, S-02). build_pts is general: it takes the node type and the
-# code_name as inputs, so the same function also builds agent paths
-# (node_type "agent", code_name "-p" or "x-") inside a bugworld.
-#   node_type_for_fsc62 (FSC62+ names only): an uppercase letter present
-#     means superid; no uppercase letter and at least one numeral means
-#     openid; neither means None (invalid for both types — must be
-#     regenerated; generation guarantees this never happens here).
+# corrected Dbug 2026-12-16, R-12 / OPEN-V22-5). build_pts is general:
+# it takes the node type and the code_name as inputs, so the same
+# function also builds agent paths (node_type "agent", code_name "-p"
+# or "x-") inside a bugworld.
+#   node_type_for_fsc62 (GUID_BA): an uppercase letter present means
+#     superid; all digits means id; every other character mix means
+#     None — its node type is not yet defined in the pre-foundation
+#     documentation and no type is invented here. The shell installer
+#     classifies GUID_BA before creating anything and stops on an
+#     undefined mix, so None here is a defensive second check.
 #   derive_code_name (OCCR, USER-RULED): base_name when even,
 #     base_name + "-" when odd.
 def node_type_for_fsc62(base_name):
-    if any(c.isupper() for c in base_name):
+    if any("A" <= c <= "Z" for c in base_name):
         return "superid"
-    if any(c.isdigit() for c in base_name):
-        return "openid"
+    if base_name and all("0" <= c <= "9" for c in base_name):
+        return "id"
     return None
 
 def derive_code_name(base_name):
@@ -4526,7 +4982,8 @@ base_name = sys.argv[2]
 env = sys.argv[3]
 node_type = node_type_for_fsc62(base_name)
 if node_type is None:
-    sys.exit("invalid FSC62+ base_name: neither uppercase nor numeral: " + base_name)
+    sys.exit("node type not yet defined for this GUID_BA character mix "
+             "(pre-foundation documentation, OPEN-V22-5): " + base_name)
 code_name = derive_code_name(base_name)
 pts_path = build_pts(dbug_root, node_type, base_name, env, code_name)
 os.makedirs(os.path.dirname(pts_path), exist_ok=True)
@@ -4537,9 +4994,11 @@ EOF_PTS
 PTS_DIR="$(dirname "$PTS_PATH")"
 log_ok "Your server's path is built: $PTS_PATH"
 # Record the materialized PTS in node_pts (OPEN-15, partial). The node
-# type is derived from GUID_BA by the same SPAS-30 rule the PTS builder
-# uses (uppercase present means superid, else a numeral means openid).
-if [[ "$GUID_BA" =~ [ABCDEFGHIJKLMNOPQRSTUVWXYZ] ]]; then UBI_NODE_TYPE="superid"; else UBI_NODE_TYPE="openid"; fi
+# type is UBI_NODE_TYPE, classified from GUID_BA at generation time by
+# node_type_for_guid_ba (uppercase present => superid; all digits =>
+# id; other mixes stopped the installer, OPEN-V22-5) — the same rule
+# the embedded PTS builder above applies, so the recorded
+# classification always matches the type directory in PTS_PATH.
 cat > "$RECORD_PTS_CONFIG_PATH" <<EOF_RECORDPTSJSON
 {
   "databasePath": "$BUGHUB_DB_PATH",

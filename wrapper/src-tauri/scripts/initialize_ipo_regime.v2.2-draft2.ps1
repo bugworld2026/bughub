@@ -1,0 +1,4453 @@
+﻿#Requires -Version 5.1
+# ==============================================================================
+# initialize_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),
+# PRE-FOUNDATION, WINDOWS / PowerShell port of
+# initialize_ipo_regime.v2.2-draft2.sh (fork design, Dbug 2026-12-16).
+# STATUS: DRAFT ONLY - NOT LOCKED, LOCAL ONLY, UNTESTED ON WINDOWS.
+# Created 2026-12-16 from the tested initialize_ipo_regime.ps1 payloads
+# plus the draft2 shell changes. Windows testing waits until Sunday
+# 2026-12-20 (BUGBASE-PC1/PC2). Documentation hard-lock 2026-12-22.
+# This file does NOT replace initialize_ipo_regime.ps1.
+#
+# THE FORK: scenario one (preferred) installs the sibling pair at the
+# root (default C:\dbug + C:\.bughub): Orchestrator on the Bugworld
+# year port (2026 now), unelevated UBI straight to canonical 2005.
+# Scenario two (-NonRoot, or answer NO): chosen location, first folder
+# default bugworld_project_0 (underscores exact, final character a
+# digit; renameable anyway the user wishes), nested
+# bugworld_project_1..9, 1-10 instances, three directories per level
+# (.bughub, dbug, next project except last), 5000-series ports
+# pair n UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+YY where YY
+# is the Bugworld year ending (2026: 5026/5126; 2027: 5027/5127).
+# DBPA strategy: occupied port bumps +10000, recorded in
+# .bughub\config\port-binding.json. Transition table cached inline
+# to microseconds until 2031; .bughub\config.json generated from it.
+# Questions: root 4 (fork, username, ENV, INITIALIZE IPO REGIME);
+# chosen location 7 (fork, username, ENV, location, project name,
+# instances, confirmation). Options supplied are not asked; child
+# tenancy runs ask nothing. Existence tests run before creating:
+# root pair both present = report + health-check + change nothing;
+# one present = rebuild missing half; project folder present = stop.
+# GUID_A/B/C per tenancy; GUID_AA completely secret, GUID_BA/GUID_CA
+# public only, secret halves never printed (GUID_AB treated secret,
+# still open). Username display-only, open characters, never in a path.
+# OVERLAY: ..\orchestrator\*.v2.2-draft.js beside this script's
+# folder are copied into each pair; without them the embedded older
+# allocator remains - STUB fallback for standalone use, flagged.
+# HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
+# .bughub at the root (C:\.bughub) is the top / most senior dominant
+# Orchestrator, the "number one boss". Otherwise the Orchestrator in
+# bugworld_project_0 (or the renamed top folder) is most senior /
+# dominant; nested pairs are subsidiaries and defer up the chain to
+# the dominant, which leases and releases ports (through bugbase.db).
+# A renamed top folder is recognised by looking UP (a root .bughub or
+# an ancestor pair above it) and DOWN (bugworld_project_1 nested
+# inside it), never by its name alone.
+# DESIGN DECISION - NOT CONFIRMED: declaring seniority at install
+# time in the pair's config (config\bughub.json, config.json,
+# src\config\defaults.json; leases themselves live in bugbase.db)
+# is a Muse proposal, not a Dbug ruling. The hierarchy above is
+# Dbug's; this declaration mechanism still needs his confirmation.
+# CANONICAL SERVICES (root base 2000; scenario-two mirrors
+# 5000-5040, 5100-5140, ... 5900-5940, same offsets): 2000/2010/2020
+# emergency-reserved; 2001 tiangan-core, 2002 agent-dashboard,
+# 2003 alias-monitor, 2004 UCI, 2005 UBI, 2006 script-writer,
+# 2007 peer-api, 2008 bug-switch-control, 2009 first-foundation,
+# 2011 theia-blueprint, 2012 gaia-machine, 2013 operations-report,
+# 2014 encoder-model, 2015 secret-moon, 2016 bbc-book-editor,
+# 2017 multiplayer-api, 2018 bank-account-manager (settled),
+# 2019 second-foundation, 2021 DSA1, 2026 Orchestrator (year port).
+# This installer declares the map in config; it does not start the
+# services (developing them is a connector step, spec v2.2 draft).
+# OPEN: seniority declaration (above), deferral protocol details,
+# root cell leasing, GUID_AB, DBPA read-back,
+# emergency 0-ending ports. OPEN-V22-5 (node type, CORRECTION Dbug
+# 2026-12-16 voice): not every GUID_BA is superid. Uppercase present
+# => superid; all-digits GUID_BA (very unlikely) => id; every other
+# character mix is UNDEFINED in the pre-foundation documentation so
+# far and no type is invented for it (the earlier "no uppercase +
+# numeral => openid" rule was invented and is removed). DRAFT
+# DEFAULT, FLAGGED FOR DBUG'S RULING before the 2026-12-22 hard-lock:
+# stop before creating this tenancy. Trade-off: no-uppercase GUID_BA
+# is about (37/63)^11 = 0.29% (~3 in 1,000 installs; all-digits
+# ~1.6e-9), so stopping hits roughly 3 in 1,000 installs and can stop
+# a later child tenancy after earlier pairs exist; silently
+# regenerating would never stop but conditions the GUID distribution
+# on its first 11 characters. Framing (Dbug, 2026-12-16): muse.ai
+# users install Bugworld in their own Muse VM; the UBI MCP server
+# sits behind its own memory wall, services do not. Windows risks:
+# execution policy, admin
+# rights for C:\ root, long paths in nested PTS, process/PID and
+# port checks, Node/Python on PATH. UNTESTED - see header of delete.
+# ==============================================================================
+<#
+.SYNOPSIS
+    BUGWORLD 2026 - IPO Regime Initialization for Windows (v2, PowerShell).
+
+.DESCRIPTION
+    Windows port of initialize_ipo_regime.sh (bash, v2, 4,131 lines).
+    Sets up one tenancy: folders, fresh secret codes, a control service
+    (the orchestrator) on port 2026, and your server (UNELEVATED_UBI,
+    the PTS server) on port 5005, under the sibling pair you choose
+    (usually C:\dbug and C:\.bughub — see INSTALL LOCATION below).
+    Six steps, in the same order as the bash installer.
+
+    STATUS: RUN 8 SUCCEEDED 2026-12-09 — all six steps, "DONE - YOUR
+    TENANCY IS READY", control service on 2026 and server on 5005, both
+    running. The icacls snag from RUN 7 is fixed in this file. Run it
+    only when Douglas says so.
+
+    RUN 1 (BUGBASE-PC3, 2026-12-09 09:02 GMT) FAILED at Step 3: Node
+    refused initialize-bugbase.json with "Bad escaped character in JSON
+    at position 24" — Windows backslashes in the paths had been written
+    raw into the JSON. Fixed 2026-12-09: every path interpolated into a
+    generated JSON file now uses its backslash-doubled form (see the
+    JSON ESCAPING note below the path definitions). The manifest and
+    config.js already doubled theirs; the six generated JSON files did
+    not. A second, smaller finding from RUN 1: icacls exited 87 on every
+    restricted file and folder, so nothing was locked down (files were
+    still written, with default permissions). The cause was not known
+    then; Set-RestrictedAcl was changed to keep icacls's own error text
+    in the warning instead of throwing it away.
+
+    RUN 3 (BUGBASE-PC3, 2026-12-09 09:38 GMT) got past Step 3 — the
+    database was created, 13 tables, bootstrap lease seeded — and then
+    found three more things. (RUN 2 was the old, pre-fix file run by
+    mistake, and failed at Step 3 the same way RUN 1 did.) First, the
+    icacls reason finally appeared: "Invalid parameter (OI)(CI)(F)" —
+    the permission itself must not sit inside parentheses; icacls wants
+    user:(OI)(CI)F for a folder and user:F for a file. Fixed. Second,
+    Step 4's npm install took 4 minutes on a 6.9 GB machine for zero
+    dependencies — that was the "hanging" cursor: slow, not stuck.
+    Third, starting the control service failed because Start-Process
+    refuses to send output and errors to the SAME file; errors now go
+    to their own file (orchestrator-error.log, ubi-server-error.log).
+    Also fixed in the same pass: the YES and INITIALIZE IPO REGIME
+    answers are now trimmed of stray spaces before comparing (RUN 3
+    refused " INITIALIZE IPO REGIME" for one leading space; the bash
+    installer's `read` strips spaces the same way). The same trim was
+    applied to the delete script's DELETE IPO REGIME answer.
+
+    RUN 7 (BUGBASE-PC3, 2026-12-09 13:22 GMT) SUCCEEDED — the first
+    full Windows run. (RUN 5 and RUN 6 ran the old files by mistake;
+    RUN 7 used the fixed file, hash 7AF61703..., GUIDs bcv-QW9QFnp /
+    lUQ4ttNv-7J.) All six steps completed, "DONE - YOUR TENANCY IS
+    READY", control service answering on 2026 and server answering on
+    5005. The Start-Process fix from RUN 3 held. One snag remained:
+    icacls STILL failed, with new words — folders: Invalid parameter
+    "(OI)(CI)F", files: Invalid parameter "". The RUN 3 permission
+    form was right for icacls, but wrong for PowerShell: in
+    "$env:USERNAME:(OI)(CI)F" PowerShell reads the colon as part of
+    the variable reference, so the name comes out empty and icacls
+    receives only "(OI)(CI)F" (or "" for files). Fixed 2026-12-09 in
+    Set-RestrictedAcl: use "$($env:USERNAME):(OI)(CI)F" and
+    "$($env:USERNAME):F" — the $() ends the variable before the colon.
+
+    RUN 8 (BUGBASE-PC3, 2026-12-09) SUCCEEDED — all six steps, "DONE -
+    YOUR TENANCY IS READY", control service answering on 2026 and server
+    answering on 5005. Tenancy GUIDs dZQ3RZsSQ7t / 6BOSlIEcUP7. The
+    icacls fix from RUN 7 held. Announced in Slack 2026-12-09 21:26 GMT.
+
+    INSTALL LOCATION (Douglas, 2026-12-10): the pair does not have to
+    live at the root of C:. If -DbugRoot / -BugHubRoot are given, they
+    are used as-is (the two folders must sit side by side in one folder,
+    named dbug and .bughub). If they are not given, this script ASKS:
+    press Enter to use the usual place (C:\dbug + C:\.bughub), or type
+    another folder to hold the pair. If the chosen place is not the
+    root, the script warns in plain words that C:\dbug and C:\.bughub
+    will be left completely untouched, and asks for YES before anything
+    is made. The pair names are fixed — only the folder that holds them
+    moves. The ports do not move with the folders: the control service
+    still binds 2026 and the server still binds 5005, so if something
+    is already answering on 2026 (probably the root pair's control
+    service), this script stops before making anything and says so.
+    The Tauri wrapper passes -DbugRoot / -BugHubRoot explicitly (the
+    root pair), so the question is skipped there; a location choice
+    inside the wrapper's own window is still open, not built yet.
+
+    WHAT IS THE SAME AS THE BASH INSTALLER:
+    - The embedded Node.js orchestrator files and the embedded Python
+      server.py are reused VERBATIM — Node and Python run on Windows too,
+      so those blocks needed no translating at all. Only the shell wrapper
+      (folders, codes, JSON, process startup, health checks, logging)
+      became PowerShell.
+    - Same six steps, same checks, same file layout, same ports:
+      orchestrator 2026, server 5005 in the IPO phase (2005 only later,
+      after the connection is made and confirmed, per Douglas's ruling
+      2026-12-09 07:02 GMT).
+    - Same GUID rules: fresh 128-bit codes every run, GUID_BA/GUID_CA the
+      first 11 characters of GUID_B/C, base name must hold an uppercase
+      letter or a numeral (SPAS-30 DERIVED rule, S-02/S-03).
+    - Same safety rules: never overwrites an existing file; refuses
+      safely (asks first) when the control folder is missing; nothing is
+      deleted.
+
+    WHAT IS DIFFERENT ON WINDOWS (see BUILD-NOTES.md for the full list):
+    - The IPO marker is ONE empty file only, at
+      sessions\<GUID_CA>\<ENV>\config\ata_state.json, per Douglas's ruling
+      2026-12-09 07:32 GMT. The bash installer still makes both copies;
+      this script follows the new rule.
+    - The server is the UNELEVATED_UBI / PTS server (Douglas's rulings
+      2026-12-09 07:22-07:23 GMT: ELEVATED_UBI has an APTS, UNELEVATED_UBI
+      has a PTS).
+    - Unix permissions (chmod 600/700) have no direct Windows equivalent:
+      restricted files and folders are locked to the current user with
+      icacls where possible; if that fails the script warns and carries on.
+    - 'exit' is never used: fatal stops use 'throw', which ends the script
+      without closing the terminal if the script was pasted line by line.
+    - The vault file bugworld_session_vault.json is excluded from the
+      secret-file search (launcher v2.2 fix).
+    - Open questions from the bash header (OPEN-00 to OPEN-25) are NOT
+      repeated here — see the bash original for the full list.
+
+    RUN IT with PowerShell 7 (recommended, as a file):
+        pwsh -File C:\dbug\workspace\tools\ps1\initialize_ipo_regime.ps1
+    Or with options:
+        pwsh -File C:\dbug\workspace\tools\ps1\initialize_ipo_regime.ps1 -UserName douglas
+#>
+
+[CmdletBinding()]
+param(
+    [switch]$Root,
+    [string]$RootParent = 'C:\',
+    [switch]$NonRoot,
+    [string]$Location = '',
+    [string]$ProjectName = 'bugworld_project_0',
+    [int]$Instances = 1,
+    [string]$Environment = '',
+    [string]$UserName = '',
+    [string]$ProtocolVersion = '2026',
+    [string]$DbugRoot = 'C:\dbug',
+    [string]$BugHubRoot = 'C:\.bughub',
+    [string]$NowUtc = '',
+    [int]$PairIndex = 0,
+    [string]$Seniority = '',
+    # Hierarchy declaration (Muse proposal, NOT confirmed - see header).
+    # Supplied by the scenario-two parent per pair; computed from the
+    # install location (look up / look down) when not supplied.
+    [string]$HierarchyRole = '',
+    [int]$SeniorityRank = 0,
+    [string]$DefersTo = '',
+    [string]$DominantBugHub = '',
+    [switch]$SubsidiariesExpected,
+    [int]$OrchestratorPort = 0,
+    [int]$UbiPort = 0,
+    [switch]$ChildTenancy,
+    [switch]$QuietTenancy,
+    [switch]$AllowOutsideHome,
+    [switch]$Confirmed,
+    [switch]$Help
+)
+$Script:BoundParameters = $PSBoundParameters
+
+$ErrorActionPreference = 'Stop'
+
+# ============================================================================
+# Fixed roots and constants (bash: R-01)
+# ============================================================================
+$Script:Fsc62Plus = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-'
+# Capture caller-supplied ports BEFORE the defaults below: $Script:X
+# and the param $X are the same script-scope variable, so assigning
+# the default would otherwise erase a passed -OrchestratorPort /
+# -UbiPort (nested pairs must keep their 5000-series ports). The
+# hierarchy params are likewise left untouched here for that reason.
+$Script:RequestedOrchestratorPort = $OrchestratorPort
+$Script:RequestedUbiPort = $UbiPort
+$Script:OrchestratorPort = 2026
+$Script:UbiPort = 2005
+$Script:ProtocolVersionDefault = '2026'
+$Script:BugworldYear = 2026
+$Script:OrchYearEnding = 26
+$Script:TransitionInstant = ''
+$Script:NextTransition = ''
+$Script:ForkMode = ''
+$Script:ProjectRoot = ''
+$Script:AlreadyInstalled = $false
+$Script:ProjectParentDone = $false
+$Script:ServiceBasePort = 2000
+# Canonical service map (Dbug 2026-12-16), root allocations. Scenario
+# two mirrors the same offsets on 5000-5040 ... 5900-5940. 2000, 2010
+# and 2020 are emergency-reserved (no service). The Orchestrator entry
+# is the Bugworld year port: 2026 now, 2027 after the transition; its
+# mirrored port follows the year ending, not a fixed offset.
+$Script:CanonicalServices = [ordered]@{
+    2001 = 'tiangan-core';       2002 = 'agent-dashboard'
+    2003 = 'alias-monitor';      2004 = 'UCI'
+    2005 = 'UBI';                2006 = 'script-writer'
+    2007 = 'peer-api';           2008 = 'bug-switch-control'
+    2009 = 'first-foundation';   2011 = 'theia-blueprint'
+    2012 = 'gaia-machine';       2013 = 'operations-report'
+    2014 = 'encoder-model';      2015 = 'secret-moon'
+    2016 = 'bbc-book-editor';    2017 = 'multiplayer-api'
+    2018 = 'bank-account-manager'; 2019 = 'second-foundation'
+    2021 = 'DSA1'
+}
+$Script:EmergencyPorts = @(2000, 2010, 2020)
+$Script:EnvironmentGiven = $Script:BoundParameters.ContainsKey('Environment')
+$Script:ProtocolVersionGiven = $Script:BoundParameters.ContainsKey('ProtocolVersion')
+$Script:ProjectNameGiven = $Script:BoundParameters.ContainsKey('ProjectName')
+$Script:InstancesGiven = $Script:BoundParameters.ContainsKey('Instances')
+
+# ============================================================================
+# Logging helpers (bash: log_section / log_info / log_ok / log_warn / log_fatal)
+# A fatal stop uses 'throw': it ends the script, and it does NOT close the
+# terminal if the script was pasted into the console line by line.
+# ============================================================================
+function Write-Section {
+    param([string]$Title)
+    Write-Host ''
+    Write-Host $Title -ForegroundColor Cyan
+}
+
+function Write-Info {
+    param([string]$Message)
+    Write-Host "INFO $Message" -ForegroundColor Cyan
+}
+
+function Write-Ok {
+    param([string]$Message)
+    Write-Host "OK $Message" -ForegroundColor Green
+}
+
+function Write-Warn {
+    param([string]$Message)
+    Write-Host "WARN $Message" -ForegroundColor Yellow
+}
+
+function Write-Fatal {
+    param([string]$Message)
+    Write-Host "STOPPED: $Message" -ForegroundColor Red
+    throw $Message
+}
+
+# ============================================================================
+# DEPENDENCY CHECK — runs FIRST, before anything else is done (bash: DESIGN 5).
+# Nothing is installed for you. If something is missing, the script stops
+# here and says, in plain words, which thing it is and how to get it.
+# ============================================================================
+function Test-Dependency {
+    param([string]$Command, [string]$What, [string]$How)
+    if (Get-Command $Command -ErrorAction SilentlyContinue) { return $true }
+    Write-Host ''
+    Write-Host "This installer needs $Command, and it is not installed on this computer." -ForegroundColor Red
+    Write-Host "What it is: $What"
+    Write-Host "How to get it: $How"
+    Write-Host 'Nothing has been changed. Please install it, then run this installer again.'
+    return $false
+}
+
+# Python: try 'python' first (that is what worked on BUGBASE-PC2), then
+# 'python3', then the 'py' launcher. The first one found is used everywhere.
+$Script:PythonCmd = $null
+foreach ($candidate in @('python', 'python3', 'py')) {
+    if (Get-Command $candidate -ErrorAction SilentlyContinue) { $Script:PythonCmd = $candidate; break }
+}
+if (-not $Script:PythonCmd) {
+    Write-Host ''
+    Write-Host 'This installer needs Python 3, and it is not installed on this computer.' -ForegroundColor Red
+    Write-Host 'What it is: Python 3 — the language this installer uses to make your secret codes and check your server file.'
+    Write-Host 'How to get it: download it from https://www.python.org/downloads/ (tick "Add Python to PATH" during setup).'
+    Write-Host 'Nothing has been changed. Please install it, then run this installer again.'
+    throw 'Python 3 is missing.'
+}
+if (-not (Test-Dependency 'node' 'Node.js — the program that runs the control service. You need version 22.5 or newer.' 'Download it from https://nodejs.org/en/download — pick the version for your computer (22.5 or newer).')) { throw 'Node.js is missing.' }
+if (-not (Test-Dependency 'npm' 'npm — the tool that installs the control service''s extra pieces. It normally comes with Node.js.' 'Install Node.js (see above) — npm comes with it.')) { throw 'npm is missing.' }
+if (-not (Test-Dependency 'git' 'Git — the tool for getting code from the internet.' 'Download it from https://git-scm.com/downloads')) { throw 'Git is missing.' }
+
+# Node >= 22.5 is required for the built-in node:sqlite module.
+$NodeVersionRaw = (node --version).TrimStart('v')
+$NodeVersion = [Version]$NodeVersionRaw
+if ($NodeVersion -lt [Version]'22.5') {
+    Write-Host ''
+    Write-Host "Your Node.js is version $NodeVersionRaw, but this installer needs version 22.5 or newer." -ForegroundColor Red
+    Write-Host 'Please update Node.js from https://nodejs.org/en/download, then run this installer again. Nothing has been changed.'
+    throw 'Node.js is too old.'
+}
+& node -e "require('node:sqlite')" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ''
+    Write-Host 'Your Node.js does not include its built-in database piece (node:sqlite), which the control service needs.' -ForegroundColor Red
+    Write-Host 'Please install Node.js version 22.5 or newer from https://nodejs.org/en/download, then run this installer again. Nothing has been changed.'
+    throw 'node:sqlite is missing.'
+}
+
+# ============================================================================
+# Usage
+# ============================================================================
+function Show-Usage {
+    Write-Host 'Usage: initialize_ipo_regime.v2.2-draft2.ps1'
+    Write-Host '       [-Root [-RootParent <folder>] |'
+    Write-Host '        -NonRoot [-Location <folder>] [-ProjectName <name>] [-Instances <1-10>]]'
+    Write-Host '       [-Environment <name>] [-UserName <display name>]'
+    Write-Host '       [-ProtocolVersion <version>] [-NowUtc <ISO instant>]'
+    Write-Host ''
+    Write-Host 'DRAFT v2.2 second draft (pre-foundation, not locked, UNTESTED on Windows).'
+    Write-Host 'Scenario one: root pair (default C:\dbug + C:\.bughub), Orchestrator'
+    Write-Host 'on the year port (2026), unelevated UBI canonical 2005.'
+    Write-Host 'Scenario two: bugworld_project_0 (renameable) at a chosen location,'
+    Write-Host 'nested bugworld_project_1..9, 1-10 instances, 5000-series ports.'
+    Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
+    Write-Host 'Hierarchy: root .bughub is the dominant number one boss; otherwise'
+    Write-Host 'the top project folder Orchestrator is dominant, subsidiaries defer up.'
+    Write-Host 'You must type INITIALIZE IPO REGIME.'
+}
+
+# -Help is handled here, after the dependency checks, exactly as the
+# bash --help is handled after its dependency checks.
+if ($Help) {
+    Show-Usage
+    return
+}
+
+# ============================================================================
+# GUID generation — port of New-Fsc62Identifier (install_new_bugworld.ps1)
+# and the bash new_fsc62_identifier. 16 crypto-random bytes (128-bit
+# entropy), read as an unsigned little-endian integer (a zero byte is
+# appended to force unsigned), converted to base 63 by repeated division:
+# 22 digits, each digit indexing the FSC62+ alphabet [a-z, 0-9, A-Z, -].
+# Exactly 22 digits are always emitted, even once the value reaches zero
+# (digit 'a'). This method has NO uppercase guarantee and generation
+# applies NO character-mix filter and NO regeneration (the old filter
+# rested on the withdrawn invented openid rule; filtering would
+# silently condition the GUID distribution). GUID_BA is classified
+# after generation instead (OPEN-V22-5, see Get-NodeTypeForGuidBA).
+# ============================================================================
+function New-Fsc62Identifier {
+    $alphabet = $Script:Fsc62Plus
+    $bytes = New-Object byte[] 16
+    [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+    # Append a zero byte so the little-endian BigInteger is non-negative.
+    $unsigned = $bytes + [byte]0
+    $value = [System.Numerics.BigInteger]::new($unsigned)
+    $chars = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt 22; $i++) {
+        $remainder = [System.Numerics.BigInteger]::Zero
+        $value = [System.Numerics.BigInteger]::DivRem($value, 63, [ref]$remainder)
+        [void]$chars.Append($alphabet[[int]$remainder])
+    }
+    return $chars.ToString()
+}
+
+function Test-Fsc62Identifier {
+    param([string]$Identity, [int]$Length = 22)
+    if ($Identity.Length -ne $Length) { return $false }
+    if ($Identity -cmatch '[^a-zA-Z0-9-]') { return $false }
+    return $true
+}
+
+# Get-NodeTypeForGuidBA (CORRECTION Dbug 2026-12-16, OPEN-V22-5):
+# uppercase letter present => 'superid'; all digits => 'id'; every
+# other character mix => $null, because its node type is not yet
+# defined in the pre-foundation documentation and no type is invented
+# here. -cmatch is case-sensitive, so [A-Z] classes are exact.
+# Probability: no-uppercase in 11 chars over the 63-char alphabet is
+# about (37/63)^11 = 0.29% (~3 in 1,000 installs); all-digits is
+# (10/63)^11, about 1.6e-9.
+function Get-NodeTypeForGuidBA {
+    param([string]$GuidBA)
+    if ($GuidBA -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') { return 'superid' }
+    if ($GuidBA -cmatch '^[0123456789]+$') { return 'id' }
+    return $null
+}
+
+$GuidA = New-Fsc62Identifier
+$GuidB = New-Fsc62Identifier
+$GuidC = New-Fsc62Identifier
+if (-not (Test-Fsc62Identifier $GuidA 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+if (-not (Test-Fsc62Identifier $GuidB 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+if (-not (Test-Fsc62Identifier $GuidC 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+
+$GuidBA = $GuidB.Substring(0, 11)
+$GuidCA = $GuidC.Substring(0, 11)
+if (-not (Test-Fsc62Identifier $GuidBA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+if (-not (Test-Fsc62Identifier $GuidCA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+
+# Classify the Bugworld node (GUID_BA) now, before anything is created
+# for this tenancy (OPEN-V22-5). GUID_BA is public, so naming it in the
+# stop message reveals no secret. GUID_CA is not classified: whether
+# the same derivation applies to the client node is OPEN.
+$UbiNodeType = Get-NodeTypeForGuidBA $GuidBA
+if (-not $UbiNodeType) { Write-Fatal "Your new public Bugworld code is $GuidBA. Its character mix has no node type defined yet in the pre-foundation documentation (an uppercase letter would make it a superid node; all digits would make it an id node; other mixes are still to be defined). This draft does not invent a type, so it is stopping before creating this tenancy. This happens to roughly 3 installs in 1,000. Nothing for this tenancy has been created; running the installer again will make a fresh code. This behaviour is flagged for a design ruling before the documentation hard-lock on 2026-12-22 (OPEN-V22-5)." }
+
+# Instance UUID for the machine database: the PRIMARY instance row this
+# installer records (for the 5005 bootstrap lease) and the node_pts row
+# (for the materialized PTS). Generated fresh on every run; it is a
+# plain UUID, not a GUID, and it is not secret.
+$InstanceId = [System.Guid]::NewGuid().ToString()
+
+
+# ============================================================================
+# v2.2 FORK MACHINERY (port of draft2 .sh resolve_bugworld_year,
+# dbpa_resolve, validate_install_roots, resolve_fork)
+# ============================================================================
+$Script:DefaultDbugRoot = 'C:\dbug'
+$Script:DefaultBugHubRoot = 'C:\.bughub'
+$Script:DbugRootGiven = $Script:BoundParameters.ContainsKey('DbugRoot')
+$Script:BugHubRootGiven = $Script:BoundParameters.ContainsKey('BugHubRoot')
+
+# Transition table cached inline to microseconds (Dbug, 2026-12-16):
+# Lunar New Year new-moon instants, Skyfield/JPL DE440s. 2027 value is
+# Dbug's canonical instant (recomputed ...07.253406Z, 202 microseconds
+# later - delta-T model difference). Script stays the same across
+# years; config.json is generated from this table.
+$Script:TransitionTable = @(
+    @{ Year = 2027; Instant = '2027-02-06T15:56:07.253204Z' },
+    @{ Year = 2028; Instant = '2028-01-26T15:12:31.044744Z' },
+    @{ Year = 2029; Instant = '2029-02-13T10:31:31.675719Z' },
+    @{ Year = 2030; Instant = '2030-02-02T16:07:31.715394Z' },
+    @{ Year = 2031; Instant = '2031-01-23T04:31:01.021972Z' },
+    @{ Year = 2032; Instant = '2032-02-11T06:24:16.960850Z' }
+)
+
+function Resolve-BugworldYear {
+    $now = $NowUtc
+    if ([string]::IsNullOrWhiteSpace($now)) {
+        $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
+    }
+    $Script:BugworldYear = 2026
+    $Script:TransitionInstant = ''
+    $Script:NextTransition = ''
+    foreach ($row in $Script:TransitionTable) {
+        if (-not ($now -lt $row.Instant)) {
+            $Script:BugworldYear = $row.Year
+            $Script:TransitionInstant = $row.Instant
+        } elseif ([string]::IsNullOrEmpty($Script:NextTransition)) {
+            $Script:NextTransition = $row.Instant
+        }
+    }
+    $Script:OrchYearEnding = $Script:BugworldYear - 2000
+    $Script:ProtocolVersionDefault = "$($Script:BugworldYear)"
+    if (-not $Script:ProtocolVersionGiven) { $script:ProtocolVersion = "$($Script:BugworldYear)" }
+    $next = if ($Script:NextTransition) { $Script:NextTransition } else { 'beyond table' }
+    Write-Info "Bugworld iteration check: now (UTC) $now; this is Bugworld $($Script:BugworldYear) (Orchestrator ending $($Script:OrchYearEnding)); next transition $next."
+}
+
+function Test-PortFree {
+    param([int]$Port)
+    $listener = $null
+    try {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
+        $listener.Start()
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $listener) { try { $listener.Stop() } catch { } }
+    }
+}
+
+function Resolve-DbpaPort {
+    param([int]$Port, [string]$Label)
+    $resolved = $Port
+    while (-not (Test-PortFree -Port $resolved)) {
+        if ($resolved -gt 55535) {
+            Write-Fatal "DBPA: no free port for $Label at or above $Port within the TCP range. Nothing has been changed."
+        }
+        Write-Warn "DBPA: port $resolved ($Label) is occupied; bumping by 10000 to $($resolved + 10000)."
+        $resolved += 10000
+    }
+    return $resolved
+}
+
+function Test-IsUnderOrEqual {
+    param([string]$Path, [string]$Folder)
+    $p = $Path.TrimEnd('\')
+    $f = $Folder.TrimEnd('\')
+    if ($p -ieq $f) { return $true }
+    return $p -ilike "$f\*"
+}
+
+function Test-InstallRoot {
+    param([string]$Dbug, [string]$BugHub)
+    if ([string]::IsNullOrWhiteSpace($Dbug) -or [string]::IsNullOrWhiteSpace($BugHub)) {
+        Write-Fatal 'A folder path is empty, so nothing will be made.'
+    }
+    if (-not [System.IO.Path]::IsPathRooted($Dbug)) {
+        Write-Fatal "The tenancy folder '$Dbug' is not a full path starting with a drive letter. Nothing has been changed."
+    }
+    if (-not [System.IO.Path]::IsPathRooted($BugHub)) {
+        Write-Fatal "The control folder '$BugHub' is not a full path starting with a drive letter. Nothing has been changed."
+    }
+    if ((Split-Path -Leaf $Dbug) -ne 'dbug') {
+        Write-Fatal "The tenancy folder must be named 'dbug' (you gave '$Dbug'). Nothing has been changed."
+    }
+    if ((Split-Path -Leaf $BugHub) -ne '.bughub') {
+        Write-Fatal "The control folder must be named '.bughub' (you gave '$BugHub'). Nothing has been changed."
+    }
+    $parent = Split-Path -Parent $Dbug
+    if ($parent -ne (Split-Path -Parent $BugHub)) {
+        Write-Fatal 'The two folders must sit side by side in the same folder. Nothing has been changed.'
+    }
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
+        Write-Fatal "The folder '$parent' does not exist. Nothing has been changed."
+    }
+    foreach ($guard in @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)')) {
+        if (Test-IsUnderOrEqual -Path $parent -Folder $guard) {
+            Write-Fatal "The pair cannot live under '$guard'. Please choose another folder. Nothing has been changed."
+        }
+    }
+    if ((Test-IsUnderOrEqual -Path $Dbug -Folder $Script:DefaultDbugRoot) -and ($Dbug -ine $Script:DefaultDbugRoot)) {
+        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder C:\dbug. Nothing has been changed."
+    }
+    if ((Test-IsUnderOrEqual -Path $BugHub -Folder $Script:DefaultBugHubRoot) -and ($BugHub -ine $Script:DefaultBugHubRoot)) {
+        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder C:\.bughub. Nothing has been changed."
+    }
+}
+
+# ---------------------------------------------------------------------------
+# HIERARCHY (Dbug 2026-12-16): central hub manages bindings; root
+# .bughub is top/most senior dominant ("number one boss"); otherwise
+# the bugworld_project_0 / renamed-top Orchestrator is dominant and
+# nested subsidiaries defer up the chain; the dominant leases and
+# releases. A renamed top folder is recognised by looking UP (root
+# .bughub, or an ancestor pair) and DOWN (bugworld_project_1 nested
+# inside it), not by name. DESIGN DECISION - NOT CONFIRMED: declaring
+# this seniority at install time in config (leases in bugbase.db) is
+# a Muse proposal awaiting Dbug's ruling; no deferral protocol is
+# invented here beyond recording who defers to whom.
+# ---------------------------------------------------------------------------
+function Get-AncestorBugHub {
+    param([string]$PairParent, [string]$OwnBugHub)
+    $cursor = Split-Path -Parent $PairParent
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $candidate = Join-Path $cursor '.bughub'
+        if (($candidate -ine $OwnBugHub) -and (Test-Path -LiteralPath $candidate -PathType Container)) {
+            return $candidate
+        }
+        $next = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($next) -or ($next -ieq $cursor)) { break }
+        $cursor = $next
+    }
+    return ''
+}
+
+function Resolve-Hierarchy {
+    $pairParent = Split-Path -Parent $script:BugHubRoot
+    $lookDown = (Test-Path -LiteralPath (Join-Path $pairParent 'bugworld_project_1\.bughub') -PathType Container)
+    $Script:SubsidiariesExpected = ($SubsidiariesExpected -or $lookDown)
+    if ($PairIndex -gt 0) { $Script:ServiceBasePort = 5000 + ($PairIndex - 1) * 100 }
+    elseif ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot) { $Script:ServiceBasePort = 2000 }
+    else { $Script:ServiceBasePort = 5000 }
+    if (-not [string]::IsNullOrWhiteSpace($HierarchyRole)) {
+        # Parent (scenario two) already resolved the chain.
+        $Script:HierarchyRole = $HierarchyRole
+        $Script:SeniorityRank = $SeniorityRank
+        $Script:DefersTo = $DefersTo
+        $Script:DominantBugHub = $DominantBugHub
+        return
+    }
+    if (($Script:ForkMode -eq 'root') -or ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot)) {
+        # Scenario one: the root .bughub is the number one boss.
+        $Script:HierarchyRole = 'dominant'
+        $Script:SeniorityRank = 1
+        $Script:DefersTo = ''
+        $Script:DominantBugHub = $script:BugHubRoot
+        return
+    }
+    $ancestor = Get-AncestorBugHub -PairParent $pairParent -OwnBugHub $script:BugHubRoot
+    if (-not [string]::IsNullOrWhiteSpace($ancestor)) {
+        $Script:HierarchyRole = 'subsidiary'
+        $Script:DefersTo = $ancestor
+        $Script:DominantBugHub = $ancestor
+        $Script:SeniorityRank = if ($PairIndex -gt 0) { $PairIndex + 1 } else { 2 }
+    } else {
+        # No root pair and no ancestor pair above: this top folder
+        # (bugworld_project_0 or renamed) holds the dominant.
+        $Script:HierarchyRole = 'dominant'
+        $Script:SeniorityRank = 1
+        $Script:DefersTo = ''
+        $Script:DominantBugHub = $script:BugHubRoot
+    }
+}
+
+function Get-HierarchyJson {
+    $defersToJson = if ([string]::IsNullOrWhiteSpace($Script:DefersTo)) { 'null' } else { '"' + $Script:DefersTo.Replace('\', '\\') + '"' }
+    $dominantJson = $Script:DominantBugHub.Replace('\', '\\')
+    $subsidiariesJson = if ($Script:SubsidiariesExpected) { 'true' } else { 'false' }
+    return @"
+{
+      "role": "$($Script:HierarchyRole)",
+      "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+      "seniority_rank": $($Script:SeniorityRank),
+      "dominant_bughub": "$dominantJson",
+      "defers_to": $defersToJson,
+      "subsidiaries_expected": $subsidiariesJson,
+      "central_hub_manages_bindings": true,
+      "dominant_leases_and_releases": true,
+      "recognised_by": "look_up_and_look_down_not_folder_name",
+      "seniority_declared_at_install": true,
+      "seniority_declaration_status": "claude_proposal_unconfirmed"
+    }
+"@
+}
+
+function Get-CanonicalServicesJson {
+    # Declared map only: this installer does not start these services.
+    $entries = @()
+    foreach ($canonicalPort in $Script:CanonicalServices.Keys) {
+        $mirroredPort = $Script:ServiceBasePort + ([int]$canonicalPort - 2000)
+        $entries += ('"' + $Script:CanonicalServices[$canonicalPort] + '": {"canonical_port": ' + $canonicalPort + ', "port": ' + $mirroredPort + '}')
+    }
+    $entries += ('"bughub-orchestrator": {"canonical_port": ' + $Script:BugworldYear + ', "port": ' + $Script:OrchestratorPort + '}')
+    $emergency = @()
+    foreach ($emergencyPort in $Script:EmergencyPorts) {
+        $emergency += ($Script:ServiceBasePort + ($emergencyPort - 2000))
+    }
+    return ('{"service_base_port": ' + $Script:ServiceBasePort +
+        ', "emergency_reserved_ports": [' + ($emergency -join ', ') +
+        '], "services": {' + ($entries -join ', ') + '}}')
+}
+
+function Resolve-Fork {
+    Resolve-BugworldYear
+    if ($ChildTenancy -or $Script:DbugRootGiven -or $Script:BugHubRootGiven) {
+        # Internal per-pair run, or explicit roots (wrapper compatibility):
+        # roots and (usually) ports were given by the caller. Ask nothing
+        # about location.
+        $Script:ForkMode = 'child'
+        if ($Script:DbugRootGiven -xor $Script:BugHubRootGiven) {
+            if ($Script:DbugRootGiven) {
+                $script:BugHubRoot = Join-Path (Split-Path -Parent $script:DbugRoot) '.bughub'
+            } else {
+                $script:DbugRoot = Join-Path (Split-Path -Parent $script:BugHubRoot) 'dbug'
+            }
+        }
+        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
+        if ($Script:RequestedOrchestratorPort -gt 0) { $Script:OrchestratorPort = $Script:RequestedOrchestratorPort }
+        elseif (($script:DbugRoot -ieq $Script:DefaultDbugRoot)) { $Script:OrchestratorPort = $Script:BugworldYear }
+        else { $Script:OrchestratorPort = 5000 + $Script:OrchYearEnding }
+        if ($Script:RequestedUbiPort -gt 0) { $Script:UbiPort = $Script:RequestedUbiPort }
+        elseif (($script:DbugRoot -ieq $Script:DefaultDbugRoot)) { $Script:UbiPort = 2005 }
+        else { $Script:UbiPort = 5005 }
+        if (-not $ChildTenancy -and -not $QuietTenancy) {
+            $Script:OrchestratorPort = Resolve-DbpaPort -Port $Script:OrchestratorPort -Label 'Bughub Orchestrator'
+            $Script:UbiPort = Resolve-DbpaPort -Port $Script:UbiPort -Label 'unelevated UBI'
+        }
+        if ([string]::IsNullOrWhiteSpace($script:Seniority)) {
+            $script:Seniority = if ($PairIndex -gt 0) { "pair_$PairIndex" } else { 'root' }
+        }
+        Resolve-Hierarchy
+        return
+    }
+    if ($Root -and $NonRoot) { Write-Fatal 'Give -Root or -NonRoot, not both. Nothing has been changed.' }
+    if ($Root) { $Script:ForkMode = 'root' }
+    elseif ($NonRoot) { $Script:ForkMode = 'non-root' }
+    else {
+        Write-Section 'THE FORK - WHERE WILL BUGWORLD LIVE?'
+        Write-Info 'Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine.'
+        Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
+        Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
+        Write-Info '  bugworld_project_0 (renameable) at a location you choose, 1-10 nested instances, 5000-series ports.'
+        $answer = (Read-Host 'Install at the root? Press Enter for yes (root), or type NO for a chosen location').Trim()
+        if ($answer -eq '' -or $answer -in @('YES','yes','Y','y')) { $Script:ForkMode = 'root' }
+        elseif ($answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
+        else { Write-Fatal 'Please answer Enter (root) or NO (chosen location). Nothing has been changed.' }
+    }
+    if ($Script:ForkMode -eq 'root') {
+        $rootParent = $RootParent.TrimEnd('\')
+        if ($rootParent -match '^[A-Za-z]:$') { $rootParent += '\' }
+        if ([string]::IsNullOrWhiteSpace($rootParent)) { $rootParent = 'C:\' }
+        $script:RootParent = $rootParent
+        $script:DbugRoot = Join-Path $rootParent 'dbug'
+        $script:BugHubRoot = Join-Path $rootParent '.bughub'
+        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
+        # Script test: does the pair already exist at the root?
+        if ((Test-Path -LiteralPath $script:DbugRoot) -and (Test-Path -LiteralPath $script:BugHubRoot)) {
+            Write-Section 'ALREADY INSTALLED AT THE ROOT'
+            Write-Info "dbug and .bughub already exist at $rootParent - scenario one is already in place."
+            Write-Info 'Nothing will be changed. Health check:'
+            try {
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:BugworldYear)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+                Write-Ok "Orchestrator answers on $($Script:BugworldYear)."
+            } catch {
+                Write-Warn "Orchestrator does not answer on $($Script:BugworldYear) (services may be stopped)."
+            }
+            $Script:AlreadyInstalled = $true
+            return
+        }
+        if ((Test-Path -LiteralPath $script:DbugRoot) -or (Test-Path -LiteralPath $script:BugHubRoot)) {
+            Write-Warn "Only half of the root pair exists at $rootParent; the missing half will be rebuilt."
+        }
+        $Script:OrchestratorPort = Resolve-DbpaPort -Port $Script:BugworldYear -Label 'Bughub Orchestrator'
+        $Script:UbiPort = Resolve-DbpaPort -Port 2005 -Label 'unelevated UBI'
+        if ([string]::IsNullOrWhiteSpace($script:Seniority)) { $script:Seniority = 'root' }
+        Resolve-Hierarchy
+        Write-Info "Scenario one: root pair at $rootParent, Orchestrator $($Script:OrchestratorPort), unelevated UBI $($Script:UbiPort)."
+        Write-Info 'Hierarchy: this root .bughub is the top / most senior dominant Orchestrator (the number one boss); subsidiaries defer to it and it leases/releases ports.'
+    }
+    # Non-root questions are asked after username and ENV, so the order
+    # is: fork, username, ENV, location, project name, count, phrase.
+}
+Resolve-Fork
+if ($Script:AlreadyInstalled) { return }
+
+# ---------------------------------------------------------------------------
+# Resolve user_name — port of Resolve-UserName (initialize_ipo_regime.ps1).
+# Prompted if not supplied. Display-only, open characters (v2.2).
+# The name is taken exactly as typed (trimmed only) — never polluted by
+# prompt text. That is the RUN4 glitch: on the VM the installer once
+# recorded the whole prompt as the user name. Passing -UserName avoids
+# the prompt entirely.
+# ---------------------------------------------------------------------------
+function Resolve-UserName {
+    # v2.2: DISPLAY-ONLY. Open characters (upper/lower case, spaces,
+    # punctuation - e.g. "Douglas Dixon Westbury"); never used in a
+    # path; not part of the encoding systems, not a node name. Only
+    # empty names, control characters and >256 chars are refused.
+    param([string]$Requested)
+    if ([string]::IsNullOrWhiteSpace($Requested)) {
+        $default = $env:USERNAME
+        if ([string]::IsNullOrWhiteSpace($default)) { $default = 'user' }
+        Write-Section 'YOUR USERNAME'
+        Write-Info 'Your username is simply the name this system will use to address you.'
+        Write-Info 'Use upper or lower case and spaces if you like - for example: Douglas Dixon Westbury'
+        $Requested = Read-Host "Type your username (press Enter to use $default)"
+        if ([string]::IsNullOrWhiteSpace($Requested)) { $Requested = $default }
+    }
+    $Requested = $Requested.Trim()
+    if ([string]::IsNullOrWhiteSpace($Requested)) {
+        Write-Fatal 'That username is empty. Please run the installer again and type a name.'
+    }
+    if ($Requested -match '[\x00-\x1F\x7F]') {
+        Write-Fatal 'That username contains control characters, which cannot be displayed safely. Please run the installer again and type a name without them.'
+    }
+    if ($Requested.Length -gt 256) {
+        Write-Fatal 'That username is longer than 256 characters. Please run the installer again with a shorter name.'
+    }
+    return $Requested
+}
+$UserName = Resolve-UserName $UserName
+function ConvertTo-JsonStringContent {
+    param([string]$Value)
+    $json = ConvertTo-Json -InputObject $Value -Compress
+    return $json.Substring(1, $json.Length - 2)
+}
+$UserNameJson = ConvertTo-JsonStringContent $UserName
+$DisplayName = $UserName
+$DbugDisplayName = "dbug ($UserName)"
+$AdminDisplayName = "admin ($UserName)"
+$DbugDisplayNameJson = ConvertTo-JsonStringContent $DbugDisplayName
+$AdminDisplayNameJson = ConvertTo-JsonStringContent $AdminDisplayName
+$PairIndexJson = if ($PairIndex -gt 0) { "$PairIndex" } else { 'null' }
+# ---------------------------------------------------------------------------
+# Resolve ENV (bash: R-03): any FSC62++ characters, non-empty, any length.
+# ---------------------------------------------------------------------------
+if (-not $Script:EnvironmentGiven -and -not $QuietTenancy) {
+    Write-Host ''
+    Write-Host 'ENVIRONMENT (ENV)'
+    Write-Host "The ENV names this tenancy's environment. The usual value is 0."
+    $Environment = (Read-Host 'Type the ENV (press Enter to use 0)').Trim()
+}
+if ([string]::IsNullOrWhiteSpace($Environment)) { $Environment = '0' }
+$Environment = $Environment -replace '\s', ''
+if (($Environment -eq '') -or ($Environment -cmatch '[^a-zA-Z0-9_-]')) {
+    Write-Fatal "The environment name '$Environment' is not allowed. It may only use letters (a-z, A-Z), numbers (0-9), a dash (-) or an underscore (_). The usual value is 0. Please run the installer again with a name that fits, or leave it out to use 0."
+}
+
+
+
+# ============================================================================
+# SCENARIO TWO QUESTIONS + PARENT ORCHESTRATION (fork design)
+# Order: fork, username, ENV, location, project name, count, phrase.
+# ============================================================================
+function Resolve-ProjectQuestions {
+    if ($Script:ForkMode -ne 'non-root') { return }
+    if ([string]::IsNullOrWhiteSpace($script:Location)) {
+        $defaultLocation = $env:USERPROFILE
+        if ([string]::IsNullOrWhiteSpace($defaultLocation)) { $defaultLocation = 'C:\' }
+        Write-Section 'CHOSEN LOCATION'
+        $answer = (Read-Host "Where shall bugworld_project_0 live? Press Enter for $defaultLocation, or type a folder").Trim()
+        $script:Location = if ([string]::IsNullOrWhiteSpace($answer)) { $defaultLocation } else { $answer }
+    }
+    if ($script:Location -match '^[A-Za-z]:$') { $script:Location += '\' }
+    if (-not [System.IO.Path]::IsPathRooted($script:Location)) {
+        Write-Fatal "The location '$($script:Location)' is not a full path starting with a drive letter. Nothing has been changed."
+    }
+    if (-not (Test-Path -LiteralPath $script:Location -PathType Container)) {
+        Write-Fatal "The folder '$($script:Location)' does not exist. Nothing has been changed."
+    }
+    if (-not $Script:ProjectNameGiven) {
+        $answer = (Read-Host 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish').Trim()
+        $script:ProjectName = if ([string]::IsNullOrWhiteSpace($answer)) { 'bugworld_project_0' } else { $answer }
+    }
+    if ([string]::IsNullOrWhiteSpace($script:ProjectName) -or $script:ProjectName -match '[\\/:*?"<>|]' -or $script:ProjectName -in @('.','..')) {
+        Write-Fatal 'That project name cannot be used as a folder name. Nothing has been changed.'
+    }
+    if (-not $Script:InstancesGiven) {
+        $answer = (Read-Host 'How many Bugworld instances (1-10)? Press Enter for 1').Trim()
+        if ([string]::IsNullOrWhiteSpace($answer)) { $script:Instances = 1 }
+        else {
+            $parsed = 0
+            if (-not [int]::TryParse($answer, [ref]$parsed)) {
+                Write-Fatal "Instance count must be between 1 and 10 (you gave '$answer'). Nothing has been changed."
+            }
+            $script:Instances = $parsed
+        }
+    }
+    if ($script:Instances -lt 1 -or $script:Instances -gt 10) {
+        Write-Fatal "Instance count must be between 1 and 10 (you gave '$($script:Instances)'). Nothing has been changed."
+    }
+    $Script:ProjectRoot = Join-Path $script:Location $script:ProjectName
+    if (Test-Path -LiteralPath $Script:ProjectRoot) {
+        Write-Fatal "$($Script:ProjectRoot) already exists. This draft will not merge into or overwrite an existing project. Nothing has been changed."
+    }
+}
+
+function Invoke-ProjectParent {
+    if ($Script:ForkMode -ne 'non-root') { return }
+    # Hierarchy: look UP from the (possibly renamed) top folder. A root
+    # .bughub (C:\.bughub) or any ancestor pair above it outranks this
+    # project; otherwise the top folder's Orchestrator is dominant.
+    # Looking DOWN, bugworld_project_1 nested inside marks subsidiaries.
+    $aboveBugHub = Get-AncestorBugHub -PairParent $Script:ProjectRoot -OwnBugHub (Join-Path $Script:ProjectRoot '.bughub')
+    $topIsDominant = [string]::IsNullOrWhiteSpace($aboveBugHub)
+    $dominantBugHub = if ($topIsDominant) { Join-Path $Script:ProjectRoot '.bughub' } else { $aboveBugHub }
+    $rankOffset = if ($topIsDominant) { 0 } else { 1 }
+    Write-Section 'WHAT WILL HAPPEN - PLEASE READ THIS FIRST'
+    Write-Info "Scenario two: $($script:Instances) instance(s) under $($Script:ProjectRoot)"
+    Write-Info "Nested chain: $($script:ProjectName), then bugworld_project_1 .. bugworld_project_$($script:Instances - 1) inside each level."
+    Write-Info 'Each level holds .bughub, dbug and the next project folder (except the last).'
+    Write-Info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$($Script:OrchYearEnding) (Bugworld $($Script:BugworldYear) ending); DBPA bump +10000 if occupied."
+    Write-Info "Username: $UserName (display only). ENV: $Environment. Bugworld $($Script:BugworldYear)."
+    if ($topIsDominant) {
+        Write-Info "Hierarchy: no root .bughub above, so the Orchestrator in $($script:ProjectName) is the most senior / dominant; nested pairs are subsidiaries deferring up to it, and it leases/releases ports."
+    } else {
+        Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring up the chain to the dominant, which leases/releases ports."
+    }
+    Write-Info 'Seniority is declared in each pair''s config at install (Muse proposal, not yet confirmed by Dbug).'
+    Write-Host ''
+    Write-Host 'If you are happy with the plan above, type exactly this and press Enter:'
+    Write-Host '    INITIALIZE IPO REGIME'
+    $confirmation = (Read-Host 'Type the words to go ahead').Trim()
+    if ($confirmation -ne 'INITIALIZE IPO REGIME') {
+        Write-Fatal 'Those words did not match, so nothing has been changed.'
+    }
+    $hostExe = (Get-Process -Id $PID).Path
+    if ([string]::IsNullOrWhiteSpace($hostExe)) { $hostExe = 'pwsh' }
+    if ([string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        Write-Fatal 'This script must be run as a file (pwsh -File ...) so it can invoke itself per instance. Nothing has been changed.'
+    }
+    $parent = $Script:ProjectRoot
+    $previousParent = ''
+    for ($level = 0; $level -lt $script:Instances; $level++) {
+        $pair = $level + 1
+        $ubiRequested = 5005 + $level * 100
+        $orchRequested = 5000 + $level * 100 + $Script:OrchYearEnding
+        $ubi = Resolve-DbpaPort -Port $ubiRequested -Label "pair $pair unelevated UBI"
+        $orch = Resolve-DbpaPort -Port $orchRequested -Label "pair $pair Orchestrator"
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        Write-Section "Instance $pair of $($script:Instances): $parent (UBI $ubi, Orchestrator $orch)"
+        $nowArg = if ([string]::IsNullOrWhiteSpace($NowUtc)) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } else { $NowUtc }
+        $hierarchyRole = if (($level -eq 0) -and $topIsDominant) { 'dominant' } else { 'subsidiary' }
+        $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $previousParent '.bughub' }
+        $seniorityRank = $pair + $rankOffset
+        $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
+            '-ChildTenancy', '-AllowOutsideHome', '-Confirmed',
+            '-DbugRoot', (Join-Path $parent 'dbug'),
+            '-BugHubRoot', (Join-Path $parent '.bughub'),
+            '-PairIndex', "$pair", '-Seniority', "pair_$pair",
+            '-HierarchyRole', $hierarchyRole, '-SeniorityRank', "$seniorityRank",
+            '-DefersTo', $defersTo, '-DominantBugHub', $dominantBugHub,
+            '-UbiPort', "$ubi", '-OrchestratorPort', "$orch",
+            '-Environment', $Environment, '-UserName', $UserName,
+            '-ProtocolVersion', $ProtocolVersion, '-NowUtc', $nowArg)
+        if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
+        & $hostExe @childArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Fatal "Instance $pair could not be created (exit $LASTEXITCODE). Earlier instances are left as they are; remove the project with the delete draft before retrying."
+        }
+        $defersToOrNull = $null
+        if (-not [string]::IsNullOrWhiteSpace($defersTo)) { $defersToOrNull = $defersTo }
+        $binding = [ordered]@{
+            pair_index = $pair
+            unelevated_ubi_requested = $ubiRequested
+            unelevated_ubi_bound = $ubi
+            orchestrator_requested = $orchRequested
+            orchestrator_bound = $orch
+            dbpa_bumps = [ordered]@{
+                ubi = [int](($ubi - $ubiRequested) / 10000)
+                orchestrator = [int](($orch - $orchRequested) / 10000)
+            }
+            hierarchy = [ordered]@{
+                role = $hierarchyRole
+                seniority_rank = $seniorityRank
+                defers_to = $defersToOrNull
+                dominant_bughub = $dominantBugHub
+                seniority_declaration_status = 'claude_proposal_unconfirmed'
+            }
+        }
+        $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
+        [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $previousParent = $parent
+        $parent = Join-Path $parent "bugworld_project_$pair"
+    }
+    Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
+    Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
+    Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
+    $Script:ProjectParentDone = $true
+}
+Resolve-ProjectQuestions
+Invoke-ProjectParent
+if ($Script:ProjectParentDone) { return }
+
+# ---------------------------------------------------------------------------
+# Timestamps (bash: ISO-8601 'o' format and yyMMdd-HHmmss-ffffff, UTC)
+# ---------------------------------------------------------------------------
+$TimestampIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
+$TimestampFile = (Get-Date).ToUniversalTime().ToString('yyMMdd-HHmmss-ffffff')
+$MachineName = $env:COMPUTERNAME
+
+# Install location was resolved by Resolve-Fork above (v2.2 fork).
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+$WorkspaceRoot = Join-Path $DbugRoot 'workspace'
+$SecretsRoot = Join-Path $WorkspaceRoot '.secrets'
+$SecretsArchiveRoot = Join-Path $SecretsRoot '.archive'
+$SessionsRoot = Join-Path $WorkspaceRoot 'sessions'
+
+$BugworldSessionRoot = Join-Path $SessionsRoot $GuidBA
+$BugworldEnvRoot = Join-Path $BugworldSessionRoot $Environment
+$BugworldConfigRoot = Join-Path $BugworldEnvRoot 'config'
+$BugworldDbRoot = Join-Path $BugworldEnvRoot 'db'
+$BugworldLogsRoot = Join-Path $BugworldEnvRoot 'logs'
+
+$ClientSessionRoot = Join-Path $SessionsRoot $GuidCA
+$ClientEnvRoot = Join-Path $ClientSessionRoot $Environment
+$ClientConfigRoot = Join-Path $ClientEnvRoot 'config'
+$ClientDbRoot = Join-Path $ClientEnvRoot 'db'
+$ClientLogsRoot = Join-Path $ClientEnvRoot 'logs'
+
+$BugHubConfigRoot = Join-Path $BugHubRoot 'config'
+$BugHubDbRoot = Join-Path $BugHubRoot 'db'
+$BugHubLogsRoot = Join-Path $BugHubRoot 'logs'
+$BugHubRuntimeRoot = Join-Path $BugHubRoot 'runtime'
+$BugHubArchiveRoot = Join-Path $BugHubRoot '.archive'
+$BugHubArchiveDownloadsRoot = Join-Path $BugHubArchiveRoot 'downloads'
+$BugHubSrcRoot = Join-Path $BugHubRoot 'src'
+$BugHubSrcConfigRoot = Join-Path $BugHubSrcRoot 'config'
+$BugHubSrcRoutesRoot = Join-Path $BugHubSrcRoot 'routes'
+$BugHubSrcArchiveRoot = Join-Path $BugHubSrcRoot '.archive'
+
+$MasterVaultPath = Join-Path $SecretsRoot 'bugworld_session_vault.json'
+$PublicRecordPath = Join-Path $SecretsRoot "bugworld_session_$TimestampFile.json"
+$JournalPath = Join-Path $SecretsArchiveRoot "ipo-regime-journal-$TimestampFile.json"
+$GuidCaPointerPath = Join-Path $BugworldConfigRoot 'guid_ca.json'
+$IpoValidatorCaPath = Join-Path $ClientConfigRoot 'ata_state.json'
+$ClientProfilePath = Join-Path $ClientConfigRoot 'client_profile.json'
+$IdentityPath = Join-Path $BugworldConfigRoot 'identity.json'
+
+$BugHubConfigPath = Join-Path $BugHubConfigRoot 'bughub.json'
+$BugHubDbPath = Join-Path $BugHubDbRoot 'bugbase.db'
+$SessionDbPath = Join-Path $BugworldDbRoot 'bugbase.db'
+$SchemaPath = Join-Path $BugHubRuntimeRoot 'bugbase-schema.sql'
+$InitializerPath = Join-Path $BugHubRuntimeRoot 'initialize-bugbase.js'
+$InitializerConfigPath = Join-Path $BugHubRuntimeRoot 'initialize-bugbase.json'
+$SeedScriptPath = Join-Path $BugHubRuntimeRoot 'seed-ipo-bootstrap-lease.js'
+$SeedConfigPath = Join-Path $BugHubRuntimeRoot 'seed-ipo-bootstrap-lease.json'
+$RecordPtsScriptPath = Join-Path $BugHubRuntimeRoot 'record-pts.js'
+$RecordPtsConfigPath = Join-Path $BugHubRuntimeRoot 'record-pts.json'
+
+# ---------------------------------------------------------------------------
+# JSON ESCAPING (RUN 1 fix, 2026-12-09).
+#   A backslash inside JSON starts an escape, so a Windows path written
+#   raw into a JSON file is invalid: "C:\.bughub" contains "\.", which
+#   is not a valid escape, and Node's JSON.parse fails with "Bad escaped
+#   character in JSON". The bash installer never meets this because its
+#   paths use forward slashes. The manifest and config.js already
+#   doubled their backslashes; the six generated JSON files below did
+#   not, and the first one Node read (initialize-bugbase.json) stopped
+#   RUN 1 at Step 3. Every path interpolated into a JSON here-string
+#   below therefore uses its doubled form (same .Replace('\', '\\')
+#   idiom the manifest already uses). $PtsPath is built later, in
+#   Step 5, so $PtsPathJson is defined there, beside it.
+# ---------------------------------------------------------------------------
+$DbugRootJson = $DbugRoot.Replace('\', '\\')
+$BugHubRootJson = $BugHubRoot.Replace('\', '\\')
+$BugHubDbPathJson = $BugHubDbPath.Replace('\', '\\')
+$SchemaPathJson = $SchemaPath.Replace('\', '\\')
+$WorkspaceRootJson = $WorkspaceRoot.Replace('\', '\\')
+
+# ---------------------------------------------------------------------------
+# File helpers — never overwrite an existing file (bash: New-TextFile).
+# Restricted files/folders: bash chmod 600/700. Windows has no chmod, so
+# the nearest equivalent is used instead: inheritance is removed and only
+# the current user is granted full control (icacls). If that fails, the
+# script warns and carries on with default permissions — the file is
+# still written. See BUILD-NOTES.md.
+# ---------------------------------------------------------------------------
+function Set-RestrictedAcl {
+    param([string]$Path, [switch]$Directory)
+    try {
+        # Keep icacls's own output (2>&1) instead of throwing it away:
+        # on BUGBASE-PC3 RUN 1 icacls exited 87 on every restricted file
+        # and folder, and because stderr was discarded nobody could see
+        # why. The warning below now carries icacls's own words.
+        # RUN 3 fix (2026-12-09): the permission itself must NOT sit
+        # inside parentheses. icacls wants user:(OI)(CI)F for a folder
+        # and user:F for a file; the old (OI)(CI)(F) and (F) made icacls
+        # refuse with "Invalid parameter". That was the whole of the
+        # exit-87 mystery from RUN 1.
+        # RUN 7 fix (2026-12-09): the RUN 3 form STILL failed, with new
+        # words — folders: Invalid parameter "(OI)(CI)F", files:
+        # Invalid parameter "". Root cause is PowerShell, not icacls:
+        # in "$env:USERNAME:(OI)(CI)F" PowerShell reads the colon after
+        # USERNAME as part of the variable reference, so the name comes
+        # out empty / truncated and icacls receives only "(OI)(CI)F"
+        # (or an empty string for files). The $() subexpression ends
+        # the variable reference before the colon, so icacls receives
+        # e.g. "dbugx:(OI)(CI)F" whole. Do NOT write $env:USERNAME:
+        # again here — always use $($env:USERNAME):.
+        if ($Directory) {
+            $icaclsOut = & icacls $Path /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" 2>&1
+        } else {
+            $icaclsOut = & icacls $Path /inheritance:r /grant:r "$($env:USERNAME):F" 2>&1
+        }
+        if ($LASTEXITCODE -ne 0) { throw "icacls exited $LASTEXITCODE. icacls said: $icaclsOut" }
+    }
+    catch {
+        Write-Warn "Could not lock down permissions on $Path ($($_.Exception.Message)). The file was still written with default permissions."
+    }
+}
+
+function New-Directory {
+    param([string]$Path, [switch]$Restricted)
+    if (-not (Test-Path -LiteralPath $Path)) {
+        New-Item -ItemType Directory -Path $Path -Force | Out-Null
+        Write-Ok "Created directory: $Path"
+    } else {
+        Write-Info "Directory already exists: $Path"
+    }
+    if ($Restricted) { Set-RestrictedAcl -Path $Path -Directory }
+}
+
+function Write-NewFile {
+    # Write-NewFile -Path <path> -Content <text> [-Restricted]
+    # Content is written exactly, UTF-8 without a byte-order mark, and
+    # only if the file does not already exist.
+    param([string]$Path, [string]$Content, [switch]$Restricted)
+    $parent = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    if (Test-Path -LiteralPath $Path) {
+        Write-Warn "File already exists and was not overwritten: $Path"
+        return
+    }
+    [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
+    if ($Restricted) { Set-RestrictedAcl -Path $Path }
+    Write-Ok "Created file: $Path"
+}
+
+function Write-TextFile {
+    # Like Write-NewFile, but always writes (used for configs that hold
+    # this run's codes and must never reuse an old copy).
+    param([string]$Path, [string]$Content, [switch]$Restricted)
+    $parent = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
+    if ($Restricted) { Set-RestrictedAcl -Path $Path }
+}
+
+# ---------------------------------------------------------------------------
+# Recovery journal — port of New-RecoveryJournal / Save-RecoveryJournal
+# (initialize_ipo_regime.ps1). Written before mutation (in_progress) and
+# rewritten at the end (completed).
+# ---------------------------------------------------------------------------
+function Write-Journal {
+    param(
+        [string]$Status,
+        [bool]$BugHubCreated = $false,
+        [bool]$OrchestratorStarted = $false,
+        [bool]$UbiPts = $false,
+        [bool]$UbiServer = $false
+    )
+    $completedAt = ''
+    if ($Status -eq 'completed') {
+        $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
+        $completedAt = ", `"completed_at`": `"$now`""
+    }
+    $existing = if ($Script:ExistingBugHubDetected) { 'true' } else { 'false' }
+    $bughubCreated = if ($BugHubCreated) { 'true' } else { 'false' }
+    $orchestratorStarted = if ($OrchestratorStarted) { 'true' } else { 'false' }
+    $ubiPts = if ($UbiPts) { 'true' } else { 'false' }
+    $ubiServer = if ($UbiServer) { 'true' } else { 'false' }
+    $journal = @"
+{
+  "schema_version": 1,
+  "operation": "initialize_ipo_regime",
+  "status": "$Status"$completedAt,
+  "started_at": "$TimestampIso",
+  "machine_name": "$MachineName",
+  "dbug_root": "$DbugRootJson",
+  "environment": "$Environment",
+  "protocol_version": "$ProtocolVersion",
+  "client_user_name": "$UserNameJson",
+  "fork_mode": "$($Script:ForkMode)", "pair_index": $PairIndexJson, "orchestrator_port": $($Script:OrchestratorPort), "ubi_port": $($Script:UbiPort),
+  "quiet_tenancy": $(if ($QuietTenancy) { 'true' } else { 'false' }),
+  "guid_ba": "$GuidBA",
+  "guid_ca": "$GuidCA",
+  "bughub_root": "$BugHubRootJson",
+  "existing_bughub_detected": $existing,
+  "services_installed": true,
+  "peer_mode_enabled": false,
+  "bughub_created": $bughubCreated,
+  "orchestrator_started": $orchestratorStarted,
+  "ubi_pts_materialized": $ubiPts,
+  "ubi_server_started": $ubiServer,
+  "canonical_bugbase_created": true,
+  "steps_completed": []
+}
+"@
+    Write-TextFile -Path $JournalPath -Content $journal -Restricted
+}
+
+# ===========================================================================
+# MAIN FLOW
+# ===========================================================================
+Write-Section 'BUGWORLD 2026 - SETTING UP YOUR TENANCY'
+Write-Info 'This installer sets up your own tenancy: your folders, your secret codes, a control service, and your server. Six steps, in order.'
+
+# ---------------------------------------------------------------------------
+# STEP 1 — HIERARCHY CHECK (bash: R-07 step 1, R-08 sibling-pair rule)
+#   If the chosen control folder does not exist, HALT and OFFER
+#   reinstatement of the pair. On YES, proceed. On anything else, stop
+#   without creating anything. If it exists, detect the control-plane
+#   markers and report that it will not be modified. An existing
+#   tenancy folder does not stop the installer (bash: R-10 scaffold
+#   rule) — files that are already there are never overwritten.
+# ---------------------------------------------------------------------------
+$Script:ExistingBugHubDetected = $false
+$BugHubCreated = $false
+Write-Section 'Step 1 of 6 - Checking the main control folder'
+if (-not (Test-Path -LiteralPath $BugHubRoot)) {
+    Write-Section 'The main control folder is missing'
+    Write-Warn "There is no main control folder yet at: $BugHubRoot"
+    Write-Warn "Without it there is no main control service (the 'biggest brother') to keep tenancies in order, and their port numbers could clash."
+    Write-Host 'There is no main control folder yet, so there is nothing keeping tenancies in order.'
+    # .Trim(): a stray space before or after the answer (easy to type
+    # by accident) must not count as a "no" — the bash installer's
+    # `read` strips surrounding spaces the same way. RUN 3 caught this:
+    # " INITIALIZE IPO REGIME" was refused for one leading space.
+    $reinstateAnswer = 'YES'
+    Write-Info 'It will be made now, together with your tenancy folders (the confirmation phrase below covers this).'
+    if ($reinstateAnswer -ne 'YES') {
+        Write-Warn 'Understood — nothing has been changed.'
+        Write-Warn 'If you change your mind, run the installer again and answer YES.'
+        return
+    }
+    Write-Ok 'Reinstatement accepted. The primary pair will be created.'
+    $BugHubCreated = $true
+} else {
+    $Script:ExistingBugHubDetected = $true
+    Write-Section 'The main control folder already exists'
+    Write-Warn "A main control folder already exists at: $BugHubRoot"
+    $configMarker = Join-Path $BugHubConfigRoot 'bughub.json'
+    $databaseMarker = Join-Path $BugHubDbRoot 'bugbase.db'
+    $serviceMarker = Join-Path $BugHubRoot 'services'
+    if ((Test-Path -LiteralPath $configMarker) -or (Test-Path -LiteralPath $databaseMarker) -or (Test-Path -LiteralPath $serviceMarker)) {
+        Write-Info 'It looks like a control folder.'
+    } else {
+        Write-Warn 'It does not look like a control folder I recognise.'
+    }
+    Write-Host ''
+    Write-Host 'This script will not overwrite any file that is already there.'
+    Write-Host 'Only missing folders and files will be created.'
+    Write-Host ''
+    Write-Host 'Your tenancy can still be set up safely.'
+}
+
+if (Test-Path -LiteralPath $DbugRoot) {
+    Write-Section 'Your tenancy folder already exists'
+    Write-Info "Your tenancy folder already exists at: $DbugRoot"
+    Write-Info 'Your tenancy will be set up inside it. Files that are already there will not be overwritten.'
+}
+Write-Ok "Done: the main control folder is sorted. Next: your tenancy's folders and secret codes."
+
+# ---------------------------------------------------------------------------
+# INITIALIZATION PLAN (printed before the confirmation phrase, as in the .ps1)
+# ---------------------------------------------------------------------------
+Write-Section 'WHAT WILL HAPPEN - PLEASE READ THIS FIRST'
+Write-Info "Your tenancy's folders will live under: $DbugRoot"
+Write-Info "The control service's folders will live under: $BugHubRoot"
+Write-Info "Working files: $WorkspaceRoot"
+Write-Info "Secret codes (locked away): $SecretsRoot"
+Write-Info "Session folders: $SessionsRoot"
+Write-Info "Environment: $Environment (your tenancy's environment name; 0 is the usual one)"
+Write-Info "Rules version (protocol version): $ProtocolVersion"
+Write-Info "Your user name: $UserName"
+Write-Info "Your tenancy's public code (GUID_BA - the public code that names your tenancy's folders): $GuidBA"
+Write-Info "Your public client code (GUID_CA - the public code that names your client folders): $GuidCA"
+Write-Info "Your display name: $DisplayName (unelevated: $DbugDisplayName; elevated: $AdminDisplayName)"
+Write-Info "Fork mode: $($Script:ForkMode). Pair index: $(if ($PairIndex -gt 0) { $PairIndex } else { 'root' }). Seniority: $(if ($Seniority) { $Seniority } else { 'root' })."
+Write-Info "Hierarchy: role $($Script:HierarchyRole), seniority rank $($Script:SeniorityRank), dominant $($Script:DominantBugHub)$(if ($Script:DefersTo) { ", defers up to $($Script:DefersTo)" } else { ' (defers to nobody)' }). The dominant leases/releases ports; seniority declared in config at install (Muse proposal, unconfirmed)."
+Write-Info "Canonical services base $($Script:ServiceBasePort) (emergency $($Script:ServiceBasePort), $($Script:ServiceBasePort + 10), $($Script:ServiceBasePort + 20) reserved); map declared in config, services not started by this installer."
+Write-Info "Control service (the orchestrator - the program that keeps tenancies in order): http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
+Write-Info "Your server (UNELEVATED_UBI - the program that will answer for your tenancy): port $($Script:UbiPort) (DBPA-resolved)"
+if ($Script:ExistingBugHubDetected) {
+    Write-Info 'Main control folder: already there; its files will not be changed.'
+} else {
+    Write-Info 'Main control folder: not there yet; it will be created by this script.'
+}
+Write-Host ''
+Write-Host 'What this script will do, in order:'
+Write-Host '  1. Make your tenancy''s folders and secret codes.'
+Write-Host "  2. Install and start the control service (the orchestrator) on port $($Script:OrchestratorPort)."
+Write-Host "  3. Build your servers path (the PTS) and start your server on port $($Script:UbiPort)."
+Write-Host 'It will not switch on peer mode, and it will not overwrite any file that already exists.'
+Write-Host ''
+
+Write-Host ''
+Write-Host 'One last check before anything is made. If you are happy with the plan above, type exactly this and press Enter:'
+Write-Host '    INITIALIZE IPO REGIME'
+Write-Host 'Anything else stops the script safely and changes nothing.'
+$confirmation = (Read-Host 'Type the words to go ahead').Trim()
+if ($confirmation -ne 'INITIALIZE IPO REGIME') {
+    Write-Fatal 'Those words did not match, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME'
+}
+
+# ---------------------------------------------------------------------------
+# STEP 2 — MATERIALIZE dbug/workspace (bash: R-07 step 2; scaffold layout)
+#   sessions/{GUID_BA}/{ENV}/config : guid_ca.json, identity.json
+#   sessions/{GUID_BA}/{ENV}/db     : bugbase.db (see OPEN-02)
+#   sessions/{GUID_BA}/{ENV}/logs   : (empty)
+#   sessions/{GUID_CA}/{ENV}/config : ata_state.json, client_profile.json
+#   sessions/{GUID_CA}/{ENV}/db     : (empty)
+#   sessions/{GUID_CA}/{ENV}/logs   : (empty)
+#   workspace/.secrets/             : bugworld_session_vault.json (A-06),
+#                                     bugworld_session_<timestamp>.json
+#   workspace/.secrets/.archive/    : ipo-regime-journal-<timestamp>.json
+#   NOTE: no channel/ tree is created (A-07, OPEN-05).
+#   DIFFERENCE FROM BASH (Douglas's ruling 2026-12-09 07:32 GMT): the
+#   IPO marker is ONE empty file only, at the GUID_CA config. The bash
+#   installer writes it in BOTH session configs; this script does not
+#   create the GUID_BA copy at all.
+# ---------------------------------------------------------------------------
+Write-Section "Step 2 of 6 - Making your tenancy's folders"
+New-Directory $DbugRoot
+New-Directory $WorkspaceRoot
+New-Directory $SecretsRoot -Restricted
+New-Directory $SecretsArchiveRoot -Restricted
+New-Directory $SessionsRoot
+New-Directory $BugworldSessionRoot
+New-Directory $BugworldEnvRoot
+New-Directory $BugworldConfigRoot
+New-Directory $BugworldDbRoot
+New-Directory $BugworldLogsRoot
+New-Directory $ClientSessionRoot
+New-Directory $ClientEnvRoot
+New-Directory $ClientConfigRoot
+New-Directory $ClientDbRoot
+New-Directory $ClientLogsRoot
+
+Write-Section 'Writing the safety journal (a note of what this run did, so it can be undone if needed)'
+New-Item -ItemType Directory -Path (Split-Path -Parent $JournalPath) -Force | Out-Null
+Write-Journal -Status 'in_progress' -BugHubCreated $BugHubCreated
+Write-Ok "Safety journal written: $JournalPath"
+
+Write-Section 'Making the locked vault for your secret codes, and the public record (which holds only your public tenancy code)'
+# Master vault, schema v2 (port of initialize_ipo_regime.ps1; filename A-06).
+$VaultJson = @"
+{
+  "schema_version": 2,
+  "created_at": "$TimestampIso",
+  "GUID_A": "$GuidA",
+  "GUID_B": "$GuidB",
+  "GUID_C": "$GuidC",
+  "GUID_BA": "$GuidBA",
+  "GUID_CA": "$GuidCA",
+  "environment": "$Environment",
+  "protocol_version": "$ProtocolVersion",
+  "client_user_name": "$UserNameJson",
+  "client_profile_schema_version": 1,
+  "peer_mode_enabled": false
+}
+"@
+Write-NewFile -Path $MasterVaultPath -Content $VaultJson -Restricted
+
+# Dated public record, schema v1 (port of initialize_ipo_regime.ps1).
+$PublicJson = @"
+{
+  "schema_version": 1,
+  "created_at": "$TimestampIso",
+  "GUID_BA": "$GuidBA",
+  "environment": "$Environment",
+  "protocol_version": "$ProtocolVersion",
+  "peer_mode_enabled": false
+}
+"@
+Write-NewFile -Path $PublicRecordPath -Content $PublicJson
+
+Write-Section "Making your tenancy's session folders"
+# GUID_CA pointer, schema v1 (port of initialize_ipo_regime.ps1).
+$GuidCaJson = @"
+{
+  "schema_version": 1,
+  "GUID_CA": "$GuidCA",
+  "created_at": "$TimestampIso"
+}
+"@
+Write-NewFile -Path $GuidCaPointerPath -Content $GuidCaJson
+
+# Peer-channel identity, schema v2 (port of initialize_ipo_regime.ps1).
+# Placed in the BA session config per the scaffold (A-07, OPEN-05).
+# listen_port 0 and peer_mode_enabled false: peer mode is disabled.
+# (Douglas's ruling 2026-12-09 07:25 GMT: listen_port 0 means nothing.)
+$IdentityJson = @"
+{
+  "schema_version": 2,
+  "machine_name": "$MachineName",
+  "guid_ba": "$GuidBA",
+  "guid_ca": "$GuidCA",
+  "environment": "$Environment",
+  "protocol_version": "$ProtocolVersion",
+  "dbug_root": "$DbugRootJson",
+  "listen_host": "127.0.0.1",
+  "listen_port": 0,
+  "peer_mode_enabled": false,
+  "created_at": "$TimestampIso",
+  "updated_at": "$TimestampIso"
+}
+"@
+Write-NewFile -Path $IdentityPath -Content $IdentityJson
+
+Write-Section 'Making your profile and the empty checklist'
+# Client profile, schema v1 (port of initialize_ipo_regime.ps1).
+$ProfileJson = @"
+{
+  "schema_version": 1,
+  "created_at": "$TimestampIso",
+  "user_name": "$UserNameJson",
+  "display_name": "$UserNameJson",
+  "dbug_display_name": "$DbugDisplayNameJson",
+  "admin_display_name": "$AdminDisplayNameJson",
+  "theme": "dark",
+  "preferences": {
+    "notifications": true
+  }
+}
+"@
+Write-NewFile -Path $ClientProfilePath -Content $ProfileJson
+
+# Empty IPO marker (port of initialize_ipo_regime.ps1: empty content).
+# ONE file only, at the GUID_CA config, per Douglas's ruling 2026-12-09
+# 07:32 GMT: its mere existence tells us we are in the IPO regime
+# phase; it is deleted later when we make the transition. The GUID_BA
+# copy the bash installer writes is NOT created here.
+Write-NewFile -Path $IpoValidatorCaPath -Content ''
+Write-Ok "Done: your tenancy's folders, secret codes and profile are made. Next: the control service's folders and files."
+
+# ---------------------------------------------------------------------------
+# STEP 3 — MATERIALIZE .bughub (bash: R-07 step 3; scaffold layout + A-04/A-05)
+#   config/bughub.json (year_port 2026 under orchestrator)
+#   .archive/downloads/ (immutable provenance, SPAS-13)
+#   db/bugbase.db (A-04; created with the initialize_bughub.ps1 schema)
+#   logs/, runtime/ (A-05)
+#   runtime/bugbase-schema.sql, runtime/initialize-bugbase.js,
+#   runtime/initialize-bugbase.json, runtime/seed-ipo-bootstrap-lease.js,
+#   runtime/record-pts.js, src/service.manifest.json, src/package.json,
+#   src/config/defaults.json, src/config.js, src/database.js, src/logger.js,
+#   src/portAllocator.js, src/routes/*.js, src/serviceFactory.js, src/main.js
+#   NOTE: the scaffold says src/main.ts (OPEN-03); this draft writes
+#   JavaScript main.js and does not invent a TypeScript rewrite.
+#   All embedded files below are reused VERBATIM from the bash installer.
+# ---------------------------------------------------------------------------
+Write-Section "Step 3 of 6 - Making the control service's folders"
+New-Directory $BugHubRoot
+New-Directory $BugHubConfigRoot
+New-Directory $BugHubDbRoot
+New-Directory $BugHubLogsRoot
+New-Directory $BugHubRuntimeRoot
+New-Directory $BugHubArchiveRoot
+New-Directory $BugHubArchiveDownloadsRoot
+New-Directory $BugHubSrcRoot
+New-Directory $BugHubSrcConfigRoot
+New-Directory $BugHubSrcRoutesRoot
+New-Directory $BugHubSrcArchiveRoot
+
+Write-Section "Writing the control service's settings"
+# config/bughub.json — v2 shape: the live v1 layout (orchestrator block
+# with year_port and rollover, primary_bugworld block) plus the fields
+# the ported orchestrator's config.js requires. year_port sits under
+# orchestrator. The rollover instant is the real one from the live file
+# (2027-02-06T00:00:00Z). port_doctrine records the settled anchors
+# (UCI 2004, UBI 2005). schema_version stays 1. Hierarchy + canonical
+# services are declared here at install (seniority declaration is a
+# Muse proposal, NOT confirmed - see header); leases live in
+# db\bugbase.db and are managed by the dominant Orchestrator.
+$HierarchyJson = Get-HierarchyJson
+$CanonicalServicesJson = Get-CanonicalServicesJson
+$BugHubJson = @"
+{
+  "schema_version": 1,
+  "machine_name": "$MachineName",
+  "orchestrator": {
+    "year_port": $($Script:BugworldYear),
+    "rollover": {
+      "new_year_port": $($Script:BugworldYear + 1),
+      "iso_instant": "$(if ($Script:NextTransition) { $Script:NextTransition } else { $Script:TransitionInstant })",
+      "prior_year_port": $($Script:BugworldYear), "fork_mode": "$($Script:ForkMode)",
+      "source": "local_config",
+      "grace_days": 7
+    },
+    "legacy_fallback_port": 19001,
+    "port_class": "machine_control_plane"
+  },
+  "database": {
+    "driver": "node:sqlite"
+  },
+  "control": {
+    "listen_host": "127.0.0.1",
+    "listen_port": $($Script:OrchestratorPort),
+    "api_prefix": "/bughub/v1"
+  },
+  "port_doctrine": {
+    "fork_mode": "$($Script:ForkMode)",
+    "pair_index": $PairIndexJson,
+    "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+    "orchestrator_port": $($Script:OrchestratorPort),
+    "unelevated_ubi_port": $($Script:UbiPort),
+    "dbpa_bump": 10000, "bugworld_year": $($Script:BugworldYear), "orchestrator_year_ending": $($Script:OrchYearEnding),
+    "cells": {"direction": "downward", "max_cells": 6, "tens_digits": [9,8,7,6,5,4], "zero_port_reserved": true},
+    "secondary_lease_range_start": null,
+    "secondary_lease_range_end": null,
+    "unpromoted_uci_port": 2004,
+    "unpromoted_ubi_port": 2005,
+    "hierarchy": $HierarchyJson,
+    "canonical_services": $CanonicalServicesJson
+  },
+  "primary_bugworld": {
+    "uniqueness_check": true,
+    "root": "$DbugRootJson",
+    "authenticity_check": true
+  }
+}
+"@
+Write-NewFile -Path $BugHubConfigPath -Content $BugHubJson
+
+# .bughub\config.json generated from the inline transition table.
+$ConfigJson = @"
+{
+  "bugworld_year": $($Script:BugworldYear),
+  "orchestrator_ending": $($Script:OrchYearEnding),
+  "transition_instant": "$($Script:TransitionInstant)",
+  "next_transition": "$($Script:NextTransition)",
+  "fork_mode": "$($Script:ForkMode)",
+  "pair_index": $PairIndexJson,
+  "orchestrator_port": $($Script:OrchestratorPort),
+  "unelevated_ubi_port": $($Script:UbiPort),
+  "hierarchy": $HierarchyJson,
+  "canonical_services": $CanonicalServicesJson
+}
+"@
+Write-TextFile -Path (Join-Path $BugHubRoot 'config.json') -Content $ConfigJson
+
+Write-Section "Writing the control service's database plan"
+# Bugbase schema — port of New-BughubSchemaFile (initialize_bughub.ps1),
+# with the v2 corrections: bugworld_instances follows the live database
+# shape (OPEN-12, fixed), port_allocations carries block_id, and the
+# UCI anchor in the machine registry insert is 2004, the settled
+# post-swap value (OPEN-10; the .ps1 wrote the pre-swap 2002).
+$SchemaSql = @'
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS machine_registry (
+    machine_id TEXT PRIMARY KEY,
+    machine_name TEXT NOT NULL,
+    bughub_root TEXT NOT NULL,
+    database_path TEXT NOT NULL,
+    first_foundation_start INTEGER NOT NULL,
+    first_foundation_end INTEGER NOT NULL,
+    second_foundation_start INTEGER NOT NULL,
+    second_foundation_end INTEGER NOT NULL,
+    machine_control_start INTEGER NOT NULL,
+    machine_control_end INTEGER NOT NULL,
+    unpromoted_uci_port INTEGER NOT NULL,
+    unpromoted_ubi_port INTEGER NOT NULL,
+    bughub_control_port INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bugworld_instances (
+    instance_id TEXT PRIMARY KEY,
+    instance_name TEXT NOT NULL,
+    root_path TEXT NOT NULL UNIQUE,
+    is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+    guid_ba TEXT,
+    guid_ca TEXT,
+    status TEXT NOT NULL DEFAULT 'registered',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    workspace_root TEXT,
+    protocol_version TEXT,
+    health TEXT DEFAULT 'unknown',
+    registered_at TEXT,
+    last_heartbeat_at TEXT,
+    deregistered_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS port_allocations (
+    allocation_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    service_name TEXT NOT NULL,
+    port INTEGER NOT NULL UNIQUE,
+    protocol TEXT NOT NULL DEFAULT 'tcp',
+    allocation_mode TEXT NOT NULL,
+    lease_state TEXT NOT NULL DEFAULT 'active',
+    allocated_at TEXT NOT NULL,
+    released_at TEXT,
+    block_id TEXT,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS port_allocation_blocks (
+    block_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    start_port INTEGER NOT NULL,
+    end_port INTEGER NOT NULL,
+    service_count INTEGER NOT NULL,
+    allocation_mode TEXT NOT NULL,
+    lease_state TEXT NOT NULL DEFAULT 'active',
+    allocated_at TEXT NOT NULL,
+    released_at TEXT,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS orchestration_links (
+    link_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    local_orchestrator_port INTEGER NOT NULL,
+    bughub_endpoint TEXT NOT NULL,
+    connection_state TEXT NOT NULL DEFAULT 'disconnected',
+    last_seen_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS lifecycle_events (
+    event_id TEXT PRIMARY KEY,
+    instance_id TEXT,
+    event_type TEXT NOT NULL,
+    event_status TEXT NOT NULL DEFAULT 'recorded',
+    payload_json TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS port_reservations (
+    reservation_id TEXT PRIMARY KEY,
+    range_start INTEGER NOT NULL,
+    range_end INTEGER NOT NULL,
+    scope TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    authority TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    reserved_at TEXT NOT NULL,
+    released_at TEXT,
+    UNIQUE (range_start, range_end, scope)
+);
+
+CREATE TABLE IF NOT EXISTS node_pts (
+    pts_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    node_base_name TEXT NOT NULL,
+    node_classification TEXT NOT NULL,
+    pts_type TEXT NOT NULL CHECK (pts_type IN ('UCI', 'UBI', 'OTHER')),
+    pts_path TEXT NOT NULL UNIQUE,
+    materialization_state TEXT NOT NULL DEFAULT 'not_materialized' CHECK (materialization_state IN ('not_materialized', 'materialized', 'materialization_failed')),
+    materialized_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_activations (
+    activation_id TEXT PRIMARY KEY,
+    pts_id TEXT NOT NULL,
+    activation_service_name TEXT NOT NULL,
+    activation_service_port INTEGER NOT NULL,
+    health_endpoint TEXT NOT NULL,
+    underlying_node TEXT NOT NULL,
+    process_id INTEGER,
+    started_at TEXT NOT NULL,
+    readiness_state TEXT NOT NULL DEFAULT 'activating' CHECK (readiness_state IN ('activating', 'ready', 'failed', 'stopped')),
+    health_state TEXT NOT NULL DEFAULT 'unknown' CHECK (health_state IN ('unknown', 'not_materialized', 'materialized_not_ready', 'activating', 'healthy', 'failed', 'stopped')),
+    last_health_checked_at TEXT,
+    FOREIGN KEY (pts_id) REFERENCES node_pts (pts_id)
+);
+
+CREATE TABLE IF NOT EXISTS cassette_provenance (
+    provenance_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    cassette_name TEXT NOT NULL,
+    cassette_version TEXT NOT NULL,
+    cassette_sha256 TEXT NOT NULL,
+    cassette_path TEXT NOT NULL,
+    grammar_version TEXT NOT NULL,
+    inserted_at TEXT,
+    loaded_at TEXT,
+    load_state TEXT NOT NULL DEFAULT 'created' CHECK (load_state IN ('created', 'validated', 'inserted', 'loaded', 'failed', 'retired')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE TABLE IF NOT EXISTS acquisition_artifacts (
+    artifact_id TEXT PRIMARY KEY,
+    instance_id TEXT,
+    artifact_name TEXT NOT NULL,
+    artifact_version TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    repository TEXT NOT NULL,
+    release_tag TEXT NOT NULL,
+    commit_sha TEXT NOT NULL,
+    archive_sha256 TEXT NOT NULL,
+    signature_verified INTEGER NOT NULL DEFAULT 0 CHECK (signature_verified IN (0, 1)),
+    incoming_path TEXT NOT NULL,
+    verified_path TEXT NOT NULL,
+    downloaded_at TEXT NOT NULL,
+    verified_at TEXT NOT NULL,
+    retention_policy TEXT NOT NULL DEFAULT 'retain_provenance_indefinitely',
+    FOREIGN KEY (instance_id) REFERENCES acquisition_artifacts (artifact_id)
+);
+
+CREATE TABLE IF NOT EXISTS acquisition_provenance_archive (
+    provenance_id TEXT PRIMARY KEY,
+    artifact_id TEXT NOT NULL,
+    archive_record_path TEXT NOT NULL UNIQUE,
+    recorded_at TEXT NOT NULL,
+    FOREIGN KEY (artifact_id) REFERENCES acquisition_artifacts (artifact_id)
+);
+
+CREATE TABLE IF NOT EXISTS early_ipo_gates (
+    gate_id TEXT PRIMARY KEY,
+    instance_id TEXT NOT NULL,
+    gate_name TEXT NOT NULL,
+    required_state TEXT NOT NULL,
+    observed_state TEXT NOT NULL,
+    passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+    checked_at TEXT NOT NULL,
+    details_json TEXT,
+    FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_port_allocations_instance ON port_allocations (instance_id);
+CREATE INDEX IF NOT EXISTS idx_port_allocations_port ON port_allocations (port);
+CREATE INDEX IF NOT EXISTS idx_port_allocation_blocks_instance ON port_allocation_blocks (instance_id);
+CREATE INDEX IF NOT EXISTS idx_orchestration_links_instance ON orchestration_links (instance_id);
+CREATE INDEX IF NOT EXISTS idx_lifecycle_events_instance ON lifecycle_events (instance_id);
+CREATE INDEX IF NOT EXISTS idx_node_pts_type ON node_pts (instance_id, pts_type);
+CREATE INDEX IF NOT EXISTS idx_mcp_activations_service ON mcp_activations (activation_service_name, activation_service_port);
+
+INSERT INTO port_reservations (reservation_id, range_start, range_end, scope, owner, authority, reason, reserved_at)
+VALUES
+    ('spas-0000-series', 0, 999, 'spas_hardcoded', 'First System groups and pre-millennial PTS', 'SPAS', 'Hard-coded SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-1000-series', 1000, 1999, 'spas_hardcoded', 'First System millennial PTS', 'SPAS', 'Hard-coded SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-2000-ff', 2001, 2009, 'spas_hardcoded', 'First Foundation', 'SPAS', 'Canonical BUGWORLD services.', datetime('now')),
+    ('spas-2000-sf', 2011, 2019, 'spas_hardcoded', 'Second Foundation', 'SPAS', 'Canonical BUGWORLD services.', datetime('now')),
+    ('spas-2000-machine', 2020, 2029, 'spas_hardcoded', 'Machine Control Plane', 'SPAS', 'Includes .bughub orchestrator (2026). UCI and UBI are First Foundation identity anchors at ports 2004 and 2005.', datetime('now')),
+    ('spas-3000-series', 3000, 3999, 'spas_cassette', 'Optional Third System PTS', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-4000-series', 4000, 4999, 'spas_hardcoded', 'Promoted clients, admin triad, and DSA promoted allocations', 'SPAS', 'Hard-coded SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('bughub-secondary-lease-pool', 5000, 5999, 'bughub_secondary_lease', 'Custom applications; client reserved; not SPAS', 'BUGHUB', 'Initial BUGHUB secondary BUGWORLD dynamic lease pool.', datetime('now')),
+    ('spas-6000-series', 6000, 6999, 'spas_cassette', 'SAL nodes', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-7000-series', 7000, 7999, 'spas_cassette', 'NCZ unpromoted PTS', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-8000-series', 8000, 8999, 'spas_cassette', 'NCZ promoted APTS', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now')),
+    ('spas-9000-series', 9000, 9999, 'spas_cassette', 'HAL nodes', 'CASSETTE', 'Cassette-managed SPAS allocation; protected from BUGHUB leasing.', datetime('now'));
+'@
+Write-NewFile -Path $SchemaPath -Content $SchemaSql
+
+$InitializerJs = @'
+'use strict';
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const configPath = process.argv[2];
+
+function fail(message) { console.error('FATAL ' + message); process.exit(1); }
+function info(message) { console.log('INFO ' + message); }
+function ok(message) { console.log('OK ' + message); }
+
+try {
+    if (!configPath) fail('Configuration path was not supplied.');
+    if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (!config.databasePath) fail('Configuration is missing databasePath.');
+    if (!config.schemaPath) fail('Configuration is missing schemaPath.');
+    if (!config.machineName) fail('Configuration is missing machineName.');
+    if (!config.bughubRoot) fail('Configuration is missing bughubRoot.');
+    if (fs.existsSync(config.databasePath)) {
+        console.log('WARN Database already exists: ' + config.databasePath);
+        console.log('WARN This initializer will not overwrite or alter the existing database.');
+        process.exit(0);
+    }
+    if (!fs.existsSync(config.schemaPath)) fail('Schema file not found: ' + config.schemaPath);
+
+    info('Creating machine database: ' + config.databasePath);
+    const database = new DatabaseSync(config.databasePath);
+    database.exec(fs.readFileSync(config.schemaPath, 'utf8'));
+
+    const insertMachine = database.prepare([
+        'INSERT INTO machine_registry (machine_id, machine_name, bughub_root, database_path,',
+        'first_foundation_start, first_foundation_end, second_foundation_start, second_foundation_end,',
+        'machine_control_start, machine_control_end, unpromoted_uci_port, unpromoted_ubi_port, bughub_control_port,',
+        'schema_version, created_at, updated_at) VALUES (',
+        'lower(hex(randomblob(16))), ?, ?, ?, 2001, 2009, 2011, 2019, 2020, 2029, 2004, 2005, 2026, 1, datetime(\'now\'), datetime(\'now\'))'
+    ].join('\n'));
+
+    insertMachine.run(config.machineName, config.bughubRoot, config.databasePath);
+
+    const tables = database.prepare('SELECT name FROM sqlite_master WHERE type = \'table\' ORDER BY name').all();
+    for (const table of tables) info('Table created: ' + table.name);
+
+    const registry = database.prepare([
+        'SELECT machine_name, bughub_root, first_foundation_start, first_foundation_end,',
+        'second_foundation_start, second_foundation_end, machine_control_start, machine_control_end,',
+        'unpromoted_uci_port, unpromoted_ubi_port, bughub_control_port, schema_version FROM machine_registry'
+    ].join('\n')).get();
+
+    ok('Machine registry created.');
+    ok('Machine name: ' + registry.machine_name);
+    ok('First Foundation range: ' + registry.first_foundation_start + '-' + registry.first_foundation_end);
+    ok('Second Foundation range: ' + registry.second_foundation_start + '-' + registry.second_foundation_end);
+    ok('Machine Control range: ' + registry.machine_control_start + '-' + registry.machine_control_end);
+    ok('UCI identity anchor: activate-client-node at port ' + registry.unpromoted_uci_port);
+    ok('UBI identity anchor: activate-bugworld-node at port ' + registry.unpromoted_ubi_port);
+    ok('Machine Control: .bughub orchestrator at port ' + registry.bughub_control_port);
+    ok('Database schema version: ' + registry.schema_version);
+    ok('No BUGWORLD instances were created, started, stopped, or modified.');
+    database.close();
+} catch (error) {
+    fail(error && error.message ? error.message : String(error));
+}
+'@
+Write-NewFile -Path $InitializerPath -Content $InitializerJs
+
+# initialize-bugbase.json — written fresh on every run (it holds this
+# run's paths, and an old copy must never be reused).
+$InitializerJson = @"
+{
+  "databasePath": "$BugHubDbPathJson",
+  "schemaPath": "$SchemaPathJson",
+  "machineName": "$MachineName",
+  "bughubRoot": "$BugHubRootJson"
+}
+"@
+# Write-TextFile, not Write-NewFile: the comment above this block says
+# this config is written fresh on every run and an old copy must never
+# be reused — the old Write-NewFile call contradicted that and would
+# have kept a stale (in RUN 1, invalid) file.
+Write-TextFile -Path $InitializerConfigPath -Content $InitializerJson
+
+Write-Section 'Writing the bootstrap-lease seeder and the PTS recorder'
+# runtime/seed-ipo-bootstrap-lease.js — NEW in v2 (OPEN-14, Douglas's
+# ruling 2026-12-07 ~21:22 GMT; v2 working draft "UBI on the leased
+# 5005"). Records the prior lease agreement for the UBI bootstrap port
+# (5005) in the machine database: the PRIMARY instance row, one block
+# row for cell 5000-5009 (mode ipo_bootstrap), one allocation row for
+# port 5005, and one lifecycle_events row. Idempotent: if port 5005
+# already holds an active lease, it leaves it alone.
+$SeedJs = @'
+'use strict';
+
+// seed-ipo-bootstrap-lease.js — NEW in v2.
+//
+// Records the prior lease agreement for the UBI bootstrap port (5005)
+// in the machine database, from the beginning of the installation
+// (Douglas's ruling, 2026-12-07 ~21:22 GMT; v2 working draft:
+// "UBI on the leased 5005").
+//
+// What it writes, in one transaction:
+//   - the PRIMARY instance row in bugworld_instances (if not already
+//     there; matched by root_path, so a re-run reuses the existing row)
+//   - one block row in port_allocation_blocks for cell 5000-5009,
+//     allocation_mode 'ipo_bootstrap', lease_state 'active'
+//   - one row in port_allocations for port 5005, service 'ubi-bootstrap',
+//     mode 'ipo_bootstrap', lease_state 'active', carrying the block_id
+//   - one row in lifecycle_events, event_type 'ipo_bootstrap_lease_seeded'
+//
+// The block mode 'ipo_bootstrap' is admin-p's suggestion (2026-12-07
+// ~21:30 GMT), not a ruling; it marks this lease as the bootstrap
+// lease so it is never confused with an ordinary secondary lease.
+// The lease is released in one transaction when UBI moves to 2005 or
+// the test ends (a later step, not this script).
+//
+// Idempotent: if port 5005 already holds an active lease, the script
+// leaves it alone and exits 0. It also adds the block_id column and the
+// instance-registry columns if they are missing (the same migration the
+// real database.js performs), so it works against an older database.
+//
+// Usage: node seed-ipo-bootstrap-lease.js <config.json>
+// Config: databasePath, instanceId, instanceName, rootPath,
+// workspaceRoot, guidBa, guidCa, protocolVersion.
+
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+
+function fail(message) { console.error('FATAL ' + message); process.exit(1); }
+function info(message) { console.log('INFO ' + message); }
+function ok(message) { console.log('OK ' + message); }
+
+function ensureColumn(database, tableName, columnName, columnDefinition) {
+    const columns = database.prepare(`
+        PRAGMA table_info(${tableName})
+    `).all().map(column => column.name);
+
+    if (!columns.includes(columnName)) {
+        database.exec(`
+            ALTER TABLE ${tableName}
+            ADD COLUMN ${columnName} ${columnDefinition}
+        `);
+    }
+}
+
+const configPath = process.argv[2];
+
+if (!configPath) fail('Configuration path was not supplied.');
+if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
+
+const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+
+for (const key of ['databasePath', 'instanceId', 'instanceName', 'rootPath', 'workspaceRoot', 'guidBa', 'guidCa', 'protocolVersion']) {
+    if (!config[key]) fail('Configuration is missing ' + key + '.');
+}
+
+const database = new DatabaseSync(config.databasePath);
+
+database.exec('PRAGMA foreign_keys = ON;');
+
+// Make sure the columns this seed needs exist (same migration as the
+// real database.js; harmless if they already exist).
+ensureColumn(database, 'port_allocations', 'block_id', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'guid_ba', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'guid_ca', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'workspace_root', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'protocol_version', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'health', "TEXT DEFAULT 'unknown'");
+ensureColumn(database, 'bugworld_instances', 'registered_at', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'last_heartbeat_at', 'TEXT');
+ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
+
+const existing = database.prepare(`
+    SELECT allocation_id, block_id
+    FROM port_allocations
+    WHERE port = ?
+      AND lease_state = 'active'
+`).get(config.ubiPort);
+
+if (existing) {
+    console.log('WARN Port ' + config.ubiPort + ' already has an active lease (block ' + existing.block_id + '); leaving it alone.');
+    database.close();
+    process.exit(0);
+}
+
+const now = new Date().toISOString();
+const blockId = crypto.randomUUID();
+
+database.exec('BEGIN');
+
+try {
+    database.prepare(`
+        INSERT OR IGNORE INTO bugworld_instances (
+            instance_id, instance_name, root_path, workspace_root,
+            guid_ba, guid_ca, protocol_version,
+            is_primary, status, health,
+            created_at, updated_at, registered_at, last_heartbeat_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'registered', 'unknown', ?, ?, ?, ?)
+    `).run(
+        config.instanceId,
+        config.instanceName,
+        config.rootPath,
+        config.workspaceRoot,
+        config.guidBa,
+        config.guidCa,
+        config.protocolVersion,
+        now, now, now, now
+    );
+
+    // Reuse the existing row if this root path was already registered
+    // (a re-run, or a database from an earlier install).
+    const instanceRow = database.prepare(`
+        SELECT instance_id
+        FROM bugworld_instances
+        WHERE root_path = ?
+    `).get(config.rootPath);
+
+    const instanceId = instanceRow.instance_id;
+
+    database.prepare(`
+        INSERT INTO port_allocation_blocks (
+            block_id, instance_id, start_port, end_port,
+            service_count, allocation_mode, lease_state, allocated_at
+        ) VALUES (?, ?, ?, ?, 1, 'ipo_bootstrap', 'active', ?)
+    `).run(blockId, instanceId, Math.floor(config.ubiPort/10)*10, Math.floor(config.ubiPort/10)*10+9, now);
+
+    database.prepare(`
+        INSERT INTO port_allocations (
+            allocation_id, instance_id, service_name, port, protocol,
+            allocation_mode, lease_state, allocated_at, block_id
+        ) VALUES (?, ?, 'ubi-bootstrap', ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
+    `).run(crypto.randomUUID(), instanceId, config.ubiPort, now, blockId);
+
+    database.prepare(`
+        INSERT INTO lifecycle_events (
+            event_id, instance_id, event_type, event_status, payload_json, created_at
+        ) VALUES (?, ?, 'ipo_bootstrap_lease_seeded', 'recorded', ?, ?)
+    `).run(
+        crypto.randomUUID(),
+        instanceId,
+        JSON.stringify({ block_id: blockId, port: config.ubiPort, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
+        now
+    );
+
+    database.exec('COMMIT');
+}
+catch (error) {
+    database.exec('ROLLBACK');
+    fail(error.message);
+}
+
+ok('IPO bootstrap lease seeded for port ' + config.ubiPort + ' (block ' + blockId + ').');
+info('Port ' + config.ubiPort + ' is held for the UBI server.');
+database.close();
+'@
+Write-NewFile -Path $SeedScriptPath -Content $SeedJs
+
+# runtime/record-pts.js — NEW in v2 (OPEN-15, partial). Records the
+# materialized PTS in node_pts.
+$RecordPtsJs = @'
+'use strict';
+
+// record-pts.js — NEW in v2.
+//
+// Records the materialized UBI Path To Server (PTS) in the node_pts
+// table of the machine database (OPEN-15, partial).
+//
+// Idempotent: if the PTS path is already recorded, the script leaves
+// it alone and exits 0.
+//
+// mcp_activations is NOT recorded here: the raw-TCP server has no
+// health endpoint to record, and inventing one would be fabrication
+// (OPEN-28).
+//
+// Usage: node record-pts.js <config.json>
+// Config: databasePath, instanceId, nodeBaseName, nodeClassification,
+// ptsPath.
+
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+
+function fail(message) { console.error('FATAL ' + message); process.exit(1); }
+
+const configPath = process.argv[2];
+
+if (!configPath) fail('Configuration path was not supplied.');
+if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
+
+const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+
+for (const key of ['databasePath', 'instanceId', 'nodeBaseName', 'nodeClassification', 'ptsPath']) {
+    if (!config[key]) fail('Configuration is missing ' + key + '.');
+}
+
+const database = new DatabaseSync(config.databasePath);
+
+database.exec('PRAGMA foreign_keys = ON;');
+
+const existing = database.prepare(`
+    SELECT pts_id
+    FROM node_pts
+    WHERE pts_path = ?
+`).get(config.ptsPath);
+
+if (existing) {
+    console.log('WARN PTS already recorded: ' + config.ptsPath);
+    database.close();
+    process.exit(0);
+}
+
+const now = new Date().toISOString();
+
+database.prepare(`
+    INSERT INTO node_pts (
+        pts_id, instance_id, node_base_name, node_classification,
+        pts_type, pts_path, materialization_state, materialized_at,
+        created_at, updated_at
+    ) VALUES (?, ?, ?, ?, 'UBI', ?, 'materialized', ?, ?, ?)
+`).run(
+    crypto.randomUUID(),
+    config.instanceId,
+    config.nodeBaseName,
+    config.nodeClassification,
+    config.ptsPath,
+    now, now, now
+);
+
+console.log('OK PTS recorded: ' + config.ptsPath);
+database.close();
+'@
+Write-NewFile -Path $RecordPtsScriptPath -Content $RecordPtsJs
+
+Write-Section "Setting up the control service's database"
+if (-not (Test-Path -LiteralPath $BugHubDbPath)) {
+    & node $InitializerPath $InitializerConfigPath
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "The control service's database could not be set up. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand." }
+    if (-not (Test-Path -LiteralPath $BugHubDbPath)) { Write-Fatal "The control service's database file was expected at $BugHubDbPath but is not there. Please run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand." }
+    Write-Ok "Machine database: $BugHubDbPath"
+} else {
+    Write-Warn "Database already exists: $BugHubDbPath"
+}
+
+Write-Section "Recording the bootstrap lease for port $($Script:UbiPort)"
+# The prior lease agreement for the UBI bootstrap port, hard-coded into
+# the machine database from the beginning (Douglas's ruling 2026-12-07
+# ~21:22 GMT; v2 working draft: "UBI on the leased 5005"). The seed
+# config is written fresh on every run: it holds this run's GUID_BA /
+# GUID_CA, and an old copy must never be reused.
+$SeedJson = @"
+{
+  "databasePath": "$BugHubDbPathJson",
+  "instanceId": "$InstanceId",
+  "instanceName": "PRIMARY",
+  "rootPath": "$DbugRootJson",
+  "workspaceRoot": "$WorkspaceRootJson",
+  "guidBa": "$GuidBA",
+  "guidCa": "$GuidCA",
+  "protocolVersion": "$ProtocolVersion",
+  "ubiPort": $($Script:UbiPort),
+  "pairIndex": $PairIndexJson,
+  "forkMode": "$($Script:ForkMode)"
+}
+"@
+Write-TextFile -Path $SeedConfigPath -Content $SeedJson -Restricted
+& node $SeedScriptPath $SeedConfigPath
+if ($LASTEXITCODE -ne 0) { Write-Fatal "The bootstrap lease for port $($Script:UbiPort) could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help." }
+Write-Ok "Bootstrap lease recorded for port $($Script:UbiPort)."
+
+# Session bugbase.db (scaffold: BA session db/ holds bugbase.db; OPEN-02).
+# Created with the same schema, WITHOUT a machine_registry row: this is a
+# session database, not a machine database. Its intended contents are
+# PENDING LOCK.
+if (-not (Test-Path -LiteralPath $SessionDbPath)) {
+    $SessionDbJs = "const {DatabaseSync}=require('node:sqlite');const fs=require('node:fs');const db=new DatabaseSync(process.argv[1]);db.exec(fs.readFileSync(process.argv[2],'utf8'));db.close();"
+    & node -e $SessionDbJs $SessionDbPath $SchemaPath
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "Your tenancy's database could not be set up at $SessionDbPath. Please run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand." }
+    Write-Ok "Session database: $SessionDbPath"
+} else {
+    Write-Warn "Session database already exists: $SessionDbPath"
+}
+
+Write-Section "Writing the control service's description file"
+# service.manifest.json — port of build_bughub_orchestrator.ps1, adapted:
+# listen_port 19001 -> 2026 (A-01); entry "src/main.js" -> "main.js"
+# because the manifest sits in src/ in this layout (A-02).
+# WINDOWS PATH FIX (one of only two deviations from verbatim reuse): the
+# bash manifest hardcodes the database path as /home/hatch/.bughub/db/
+# bugbase.db (bash C-05). On Windows that path does not exist, so it is
+# replaced here with this run's real path (backslashes doubled, as JSON
+# requires). Everything else in the file is verbatim.
+$ManifestJson = @'
+{
+  "schema_version": 1,
+  "name": "bughub-orchestrator",
+  "scope": "machine",
+  "language": "javascript",
+  "entry": "main.js",
+  "listen_host": "127.0.0.1",
+  "listen_port": 2026,
+  "port_class": "machine_control_plane",
+  "health_path": "/bughub/v1/health",
+  "api_prefix": "/bughub/v1",
+  "database": {
+    "scope": "machine",
+    "path": "/home/hatch/.bughub/db/bugbase.db",
+    "driver": "node:sqlite"
+  },
+  "logging": "winston-daily-rotate",
+  "dependencies": []
+}
+'@
+$ManifestJson = $ManifestJson.Replace('/home/hatch/.bughub/db/bugbase.db', $BugHubDbPath.Replace('\', '\\'))
+$ManifestJson = $ManifestJson.Replace('"listen_port": 2026', "`"listen_port`": $($Script:OrchestratorPort)")
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'service.manifest.json') -Content $ManifestJson
+
+Write-Section "Writing the control service's package list"
+$PackageJson = @'
+{
+  "name": "bughub-orchestrator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node main.js",
+    "dry-run": "node main.js --dry-run"
+  },
+  "dependencies": {}
+}
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'package.json') -Content $PackageJson
+
+Write-Section "Writing the control service's default settings"
+$DefaultsJson = @"
+{
+  "listen_host": "127.0.0.1",
+  "listen_port": $($Script:OrchestratorPort),
+  "orchestrator_port": $($Script:OrchestratorPort),
+  "unelevated_ubi_port": $($Script:UbiPort),
+  "pair_index": $PairIndexJson,
+  "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+  "api_prefix": "/bughub/v1",
+  "secondary_lease_range_start": null,
+  "secondary_lease_range_end": null,
+  "allocation_modes": { "6x9": 54 },
+  "max_cells_per_instance": 6,
+  "cell_tens_digits_downward": [9,8,7,6,5,4],
+  "usable_ports_per_cell": 9,
+  "hierarchy": $HierarchyJson,
+  "canonical_services": $CanonicalServicesJson
+}
+"@
+Write-NewFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
+# v2.2 defaults carry this pair's ports, so they are rewritten fresh
+# even if a defaults.json already existed (shell draft2 parity).
+Write-TextFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
+
+Write-Section "Writing the control service's settings reader"
+# WINDOWS PATH FIX (the second of only two deviations from verbatim
+# reuse): config.js falls back to '/home/hatch/.bughub' when the
+# BUGHUB_ROOT environment variable is not set. That fallback is replaced
+# here with this run's real root (backslashes doubled, as JavaScript
+# requires inside a single-quoted string). The installer also sets
+# $env:BUGHUB_ROOT before starting the orchestrator, so the fallback
+# should never trigger in the installer's own run. Everything else in
+# the file is verbatim.
+$ConfigJs = @'
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+function readJsonFile(filePath) {
+    if (!fs.existsSync(filePath)) {
+        return null;
+    }
+
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
+
+function resolveConfig() {
+    const bughubRoot = process.env.BUGHUB_ROOT || '/home/hatch/.bughub';
+    const configPath = path.join(bughubRoot, 'config', 'bughub.json');
+    const machineConfig = readJsonFile(configPath);
+
+    if (!machineConfig) {
+        throw new Error(`BUGHUB machine configuration not found: ${configPath}`);
+    }
+
+    const serviceRoot = path.join(bughubRoot, 'src');
+    const defaultsPath = path.join(serviceRoot, 'config', 'defaults.json');
+    const serviceDefaults = readJsonFile(defaultsPath) || {};
+
+    const databasePath = path.join(bughubRoot, 'db', 'bugbase.db');
+
+    if (!fs.existsSync(databasePath)) {
+        throw new Error(`BUGHUB machine database not found: ${databasePath}`);
+    }
+
+    return {
+        schemaVersion: 1,
+        serviceName: 'bughub-orchestrator',
+        scope: 'machine',
+        bughubRoot,
+        configPath,
+        machineName: machineConfig.machine_name,
+        databasePath,
+        databaseDriver: machineConfig.database.driver,
+        listenHost: machineConfig.control.listen_host,
+        listenPort: machineConfig.control.listen_port,
+        apiPrefix: machineConfig.control.api_prefix,
+        pairIndex: machineConfig.port_doctrine.pair_index,
+        seniority: machineConfig.port_doctrine.seniority,
+        unelevatedUbiPort: machineConfig.port_doctrine.unelevated_ubi_port,
+        orchestratorPort: machineConfig.control.listen_port,
+        secondaryLeaseRangeStart: null,
+        secondaryLeaseRangeEnd: null,
+        allocationModes: serviceDefaults.allocation_modes || {},
+        dryRun: process.argv.includes('--dry-run')
+    };
+}
+
+module.exports = {
+    resolveConfig
+};
+'@
+$ConfigJs = $ConfigJs.Replace('/home/hatch/.bughub', $BugHubRoot.Replace('\', '\\'))
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'config.js') -Content $ConfigJs
+
+Write-Section "Writing the control service's database file"
+$DatabaseJs = @'
+'use strict';
+
+const { DatabaseSync } = require('node:sqlite');
+
+
+function ensureColumn(database, tableName, columnName, columnDefinition) {
+    const columns = database.prepare(`
+        PRAGMA table_info(${tableName})
+    `).all().map(column => column.name);
+
+    if (!columns.includes(columnName)) {
+        database.exec(`
+            ALTER TABLE ${tableName}
+            ADD COLUMN ${columnName} ${columnDefinition}
+        `);
+    }
+}
+
+
+function migrateInstanceRegistry(database) {
+    ensureColumn(database, 'bugworld_instances', 'guid_ba', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'guid_ca', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'workspace_root', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'protocol_version', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'health', "TEXT DEFAULT 'unknown'");
+    ensureColumn(database, 'bugworld_instances', 'registered_at', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'last_heartbeat_at', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
+}
+
+
+function openDatabase(databasePath) {
+    const database = new DatabaseSync(databasePath);
+
+
+    database.exec('PRAGMA journal_mode = WAL;');
+    database.exec('PRAGMA foreign_keys = ON;');
+
+
+    migrateInstanceRegistry(database);
+
+
+    return database;
+}
+
+
+module.exports = {
+    openDatabase
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'database.js') -Content $DatabaseJs
+
+Write-Section "Writing the control service's log writer"
+$LoggerJs = @'
+'use strict';
+
+function createLogger() {
+    function write(level, message, metadata = {}) {
+        const entry = {
+            timestamp: new Date().toISOString(),
+            level,
+            message,
+            ...metadata
+        };
+
+        console.log(JSON.stringify(entry));
+    }
+
+    return {
+        info: (message, metadata) => write('info', message, metadata),
+        warn: (message, metadata) => write('warn', message, metadata),
+        error: (message, metadata) => write('error', message, metadata)
+    };
+}
+
+module.exports = {
+    createLogger
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'logger.js') -Content $LoggerJs
+
+Write-Section "Writing the control service's port-handling file"
+$AllocatorJs = @'
+'use strict';
+
+const crypto = require('node:crypto');
+const http = require('node:http');
+
+const CELL_SIZE = 10;
+
+function createPortAllocator(database, config, logger) {
+    function ensureAllocationSchema() {
+        const columns = database.prepare(`
+            PRAGMA table_info(port_allocations)
+        `).all().map(column => column.name);
+
+        if (!columns.includes('block_id')) {
+            database.exec(`
+                ALTER TABLE port_allocations
+                ADD COLUMN block_id TEXT
+            `);
+        }
+    }
+
+    ensureAllocationSchema();
+
+    function getAllocationMode(serviceCount) {
+        if (serviceCount <= 10) {
+            return '100x10';
+        }
+
+        if (serviceCount <= 100) {
+            return '10x100';
+        }
+
+        if (serviceCount <= 1000) {
+            return '1x1000';
+        }
+
+        return null;
+    }
+
+    function isPortAvailable(port) {
+        return new Promise(resolve => {
+            const server = http.createServer();
+
+            server.once('error', () => {
+                resolve(false);
+            });
+
+            server.once('listening', () => {
+                server.close(() => {
+                    resolve(true);
+                });
+            });
+
+            server.listen(port, '127.0.0.1');
+        });
+    }
+
+    function getPortConflict(port) {
+        const allocation = database.prepare(`
+            SELECT
+                allocation_id,
+                instance_id,
+                service_name,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocations
+            WHERE port = ?
+        `).get(port);
+
+        if (allocation && allocation.lease_state === 'active') {
+            return {
+                type: 'bughub_active_lease',
+                port,
+                authority: 'bughub',
+                allocation_id: allocation.allocation_id,
+                instance_id: allocation.instance_id,
+                service_name: allocation.service_name,
+                lease_state: allocation.lease_state,
+                allocated_at: allocation.allocated_at,
+                released_at: allocation.released_at,
+                message: `Port ${port} is already actively leased by BUGHUB.`,
+                workaround: 'Release the active BUGHUB lease through the controlled lease-release endpoint.'
+            };
+        }
+
+        if (allocation && allocation.lease_state === 'released') {
+            return {
+                type: 'external_localhost_listener',
+                port,
+                authority: 'external',
+                allocation_id: allocation.allocation_id,
+                instance_id: allocation.instance_id,
+                service_name: allocation.service_name,
+                lease_state: allocation.lease_state,
+                allocated_at: allocation.allocated_at,
+                released_at: allocation.released_at,
+                message: `Port ${port} was released by BUGHUB, but an unrelated service is still listening on 127.0.0.1:${port}.`,
+                workaround: 'Do not terminate the process automatically. Identify and stop the conflicting service through its own controlled lifecycle procedure.'
+            };
+        }
+
+        return {
+            type: 'external_localhost_listener',
+            port,
+            authority: 'external',
+            message: `Port ${port} is occupied by an unrelated service listening on 127.0.0.1:${port}.`,
+            workaround: 'Do not terminate the process automatically. Identify and stop the conflicting service through its own controlled lifecycle procedure.'
+        };
+    }
+
+    async function isCellBindable(cellStart) {
+        const cellEnd = cellStart + CELL_SIZE - 1;
+        const conflicts = [];
+
+        for (let port = cellStart; port <= cellEnd; port++) {
+            const available = await isPortAvailable(port);
+
+            if (!available) {
+                conflicts.push(getPortConflict(port));
+            }
+        }
+
+        return {
+            bindable: conflicts.length === 0,
+            conflicts
+        };
+    }
+
+    function isCellDatabaseAvailable(cellStart) {
+        const cellEnd = cellStart + CELL_SIZE - 1;
+
+        const activeCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM port_allocations
+            WHERE port BETWEEN ? AND ?
+              AND lease_state = 'active'
+        `).get(cellStart, cellEnd).count;
+
+        return activeCount === 0;
+    }
+
+    async function allocateCells(serviceCount) {
+        const poolStart = config.secondaryLeaseRangeStart;
+        const poolEnd = config.secondaryLeaseRangeEnd;
+
+        const cellsRequired = Math.ceil(serviceCount / CELL_SIZE);
+        const selectedCells = [];
+        const rejectedCells = [];
+
+        for (
+            let cellStart = poolStart;
+            cellStart + CELL_SIZE - 1 <= poolEnd;
+            cellStart += CELL_SIZE
+        ) {
+            if (selectedCells.length >= cellsRequired) {
+                break;
+            }
+
+            if (!isCellDatabaseAvailable(cellStart)) {
+                rejectedCells.push({
+                    cell_start: cellStart,
+                    cell_end: cellStart + CELL_SIZE - 1,
+                    reason: 'active_bughub_lease'
+                });
+
+                continue;
+            }
+
+            const bindCheck = await isCellBindable(cellStart);
+
+            if (!bindCheck.bindable) {
+                rejectedCells.push({
+                    cell_start: cellStart,
+                    cell_end: cellStart + CELL_SIZE - 1,
+                    reason: 'external_or_bind_conflict',
+                    conflicts: bindCheck.conflicts
+                });
+
+                continue;
+            }
+
+            selectedCells.push({
+                cell_start: cellStart,
+                cell_end: cellStart + CELL_SIZE - 1
+            });
+        }
+
+        return {
+            selectedCells,
+            rejectedCells,
+            cellsRequired
+        };
+    }
+
+    function getLeaseAllocations(blockId) {
+        return database.prepare(`
+            SELECT
+                allocation_id,
+                service_name,
+                port,
+                protocol,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocations
+            WHERE block_id = ?
+            ORDER BY port ASC
+        `).all(blockId);
+    }
+
+    function listLeases() {
+        const blocks = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                service_count,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocation_blocks
+            ORDER BY allocated_at DESC
+        `).all();
+
+        return {
+            status: 200,
+            body: {
+                lease_count: blocks.length,
+                allocation_strategy: 'cellular_non_contiguous',
+                cell_size: CELL_SIZE,
+                leases: blocks.map(block => ({
+                    ...block,
+                    allocation_count: getLeaseAllocations(block.block_id).length
+                }))
+            }
+        };
+    }
+
+    function getLease(blockId) {
+        if (!blockId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'block_id is required'
+                }
+            };
+        }
+
+        const block = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                service_count,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocation_blocks
+            WHERE block_id = ?
+        `).get(blockId);
+
+        if (!block) {
+            return {
+                status: 404,
+                body: {
+                    error: `Port block not found: ${blockId}`
+                }
+            };
+        }
+
+        const allocations = getLeaseAllocations(blockId);
+
+        const cells = [];
+        let currentCell = null;
+
+        for (const allocation of allocations) {
+            const cellStart = Math.floor(allocation.port / CELL_SIZE) * CELL_SIZE;
+            const cellEnd = cellStart + CELL_SIZE - 1;
+
+            if (!currentCell || currentCell.cell_start !== cellStart) {
+                currentCell = {
+                    cell_start: cellStart,
+                    cell_end: cellEnd
+                };
+
+                cells.push(currentCell);
+            }
+        }
+
+        return {
+            status: 200,
+            body: {
+                ...block,
+                allocation_strategy: 'cellular_non_contiguous',
+                cell_size: CELL_SIZE,
+                cells,
+                allocation_count: allocations.length,
+                allocations
+            }
+        };
+    }
+
+    async function verifyLease(blockId) {
+        if (!blockId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'block_id is required'
+                }
+            };
+        }
+
+        const block = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                service_count,
+                allocation_mode,
+                lease_state,
+                allocated_at,
+                released_at
+            FROM port_allocation_blocks
+            WHERE block_id = ?
+        `).get(blockId);
+
+        if (!block) {
+            return {
+                status: 404,
+                body: {
+                    error: `Port block not found: ${blockId}`
+                }
+            };
+        }
+
+        if (block.lease_state !== 'active') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Port block is not active',
+                    block_id: block.block_id,
+                    lease_state: block.lease_state,
+                    message: 'Only an active lease can be verified.',
+                    workaround: 'Request a new lease if the required ports are needed again.'
+                }
+            };
+        }
+
+        const allocations = getLeaseAllocations(blockId)
+            .filter(allocation => allocation.lease_state === 'active');
+
+        const verificationStartedAt = new Date().toISOString();
+        const ports = [];
+        let verifiedCount = 0;
+        let conflictCount = 0;
+
+        for (const allocation of allocations) {
+            const available = await isPortAvailable(allocation.port);
+
+            if (available) {
+                verifiedCount++;
+
+                ports.push({
+                    port: allocation.port,
+                    state: 'verified',
+                    authority: 'bughub',
+                    allocation_id: allocation.allocation_id,
+                    service_name: allocation.service_name,
+                    message: `Port ${allocation.port} is recorded active by BUGHUB and is currently bindable.`
+                });
+
+                continue;
+            }
+
+            conflictCount++;
+
+            const conflict = getPortConflict(allocation.port);
+
+            ports.push({
+                port: allocation.port,
+                state: 'external_conflict',
+                authority: conflict.authority,
+                allocation_id: allocation.allocation_id,
+                service_name: allocation.service_name,
+                message: conflict.message,
+                workaround: conflict.workaround
+            });
+        }
+
+        const verificationCompletedAt = new Date().toISOString();
+        const verificationState = conflictCount === 0
+            ? 'verified'
+            : 'degraded';
+
+        logger.warn('Cellular port lease verification completed', {
+            block_id: blockId,
+            instance_id: block.instance_id,
+            verification_state: verificationState,
+            port_count: allocations.length,
+            verified_count: verifiedCount,
+            conflict_count: conflictCount
+        });
+
+        return {
+            status: 200,
+            body: {
+                block_id: block.block_id,
+                instance_id: block.instance_id,
+                lease_state: block.lease_state,
+                allocation_strategy: 'cellular_non_contiguous',
+                cell_size: CELL_SIZE,
+                verification_state: verificationState,
+                verification_started_at: verificationStartedAt,
+                verification_completed_at: verificationCompletedAt,
+                port_count: allocations.length,
+                verified_count: verifiedCount,
+                conflict_count: conflictCount,
+                ports,
+                policy: 'BUGHUB does not terminate unrelated processes automatically.',
+                note: 'Verification observes port availability only. It does not terminate, restart, close, or release another process.'
+            }
+        };
+    }
+
+    async function requestLease(instanceId, serviceCount, contiguous = false) {
+        if (!instanceId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'instance_id is required'
+                }
+            };
+        }
+
+        if (!Number.isInteger(serviceCount) || serviceCount < 1 || serviceCount > 1000) {
+            return {
+                status: 400,
+                body: {
+                    error: 'service_count must be an integer between 1 and 1000'
+                }
+            };
+        }
+
+        const instance = database.prepare(`
+            SELECT instance_id
+            FROM bugworld_instances
+            WHERE instance_id = ?
+        `).get(instanceId);
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${instanceId}`
+                }
+            };
+        }
+
+        const allocationMode = getAllocationMode(serviceCount);
+
+        if (!allocationMode) {
+            return {
+                status: 400,
+                body: {
+                    error: `service_count ${serviceCount} exceeds the supported maximum of 1000`
+                }
+            };
+        }
+
+        if (contiguous === true) {
+            return {
+                status: 400,
+                body: {
+                    error: 'Contiguous allocation is not supported by the cellular allocator',
+                    policy: 'BUGHUB uses non-contiguous 10-port cells so isolated external listeners do not invalidate large leases.',
+                    workaround: 'Submit the request without contiguous=true.'
+                }
+            };
+        }
+
+        const allocation = await allocateCells(serviceCount);
+
+        if (allocation.selectedCells.length < allocation.cellsRequired) {
+            logger.warn('Cellular port allocation incomplete', {
+                instance_id: instanceId,
+                service_count: serviceCount,
+                cells_required: allocation.cellsRequired,
+                cells_selected: allocation.selectedCells.length,
+                rejected_cells: allocation.rejectedCells
+            });
+
+            return {
+                status: 409,
+                body: {
+                    error: 'Insufficient bindable port cells available',
+                    requested_service_count: serviceCount,
+                    cells_required: allocation.cellsRequired,
+                    cells_available: allocation.selectedCells.length,
+                    cell_size: CELL_SIZE,
+                    allocation_strategy: 'cellular_non_contiguous',
+                    port_range: {
+                        start: config.secondaryLeaseRangeStart,
+                        end: config.secondaryLeaseRangeEnd
+                    },
+                    rejected_cells: allocation.rejectedCells,
+                    policy: 'BUGHUB does not terminate unrelated processes automatically.',
+                    workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, or request fewer services.'
+                }
+            };
+        }
+
+        const blockId = crypto.randomUUID();
+        const now = new Date().toISOString();
+
+        database.exec('BEGIN');
+
+        try {
+            database.prepare(`
+                INSERT INTO port_allocation_blocks (
+                    block_id,
+                    instance_id,
+                    start_port,
+                    end_port,
+                    service_count,
+                    allocation_mode,
+                    lease_state,
+                    allocated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+            `).run(
+                blockId,
+                instanceId,
+                allocation.selectedCells[0].cell_start,
+                allocation.selectedCells[allocation.selectedCells.length - 1].cell_end,
+                serviceCount,
+                allocationMode,
+                now
+            );
+
+            const allocations = [];
+            let serviceIndex = 0;
+
+            for (const selectedCell of allocation.selectedCells) {
+                for (
+                    let port = selectedCell.cell_start;
+                    port <= selectedCell.cell_end && serviceIndex < serviceCount;
+                    port++
+                ) {
+                    const serviceName = `service_${serviceIndex + 1}`;
+
+                    const existing = database.prepare(`
+                        SELECT allocation_id
+                        FROM port_allocations
+                        WHERE port = ?
+                    `).get(port);
+
+                    let allocationId;
+
+                    if (existing) {
+                        allocationId = existing.allocation_id;
+
+                        database.prepare(`
+                            UPDATE port_allocations
+                            SET instance_id = ?,
+                                service_name = ?,
+                                allocation_mode = ?,
+                                lease_state = 'active',
+                                allocated_at = ?,
+                                released_at = NULL,
+                                block_id = ?
+                            WHERE allocation_id = ?
+                        `).run(
+                            instanceId,
+                            serviceName,
+                            allocationMode,
+                            now,
+                            blockId,
+                            allocationId
+                        );
+                    }
+                    else {
+                        allocationId = crypto.randomUUID();
+
+                        database.prepare(`
+                            INSERT INTO port_allocations (
+                                allocation_id,
+                                instance_id,
+                                service_name,
+                                port,
+                                protocol,
+                                allocation_mode,
+                                lease_state,
+                                allocated_at,
+                                block_id
+                            )
+                            VALUES (?, ?, ?, ?, 'tcp', ?, 'active', ?, ?)
+                        `).run(
+                            allocationId,
+                            instanceId,
+                            serviceName,
+                            port,
+                            allocationMode,
+                            now,
+                            blockId
+                        );
+                    }
+
+                    allocations.push({
+                        allocation_id: allocationId,
+                        service_name: serviceName,
+                        port
+                    });
+
+                    serviceIndex++;
+                }
+            }
+
+            database.exec('COMMIT');
+
+            logger.info('Cellular port lease allocated', {
+                instance_id: instanceId,
+                block_id: blockId,
+                service_count: serviceCount,
+                cells_required: allocation.cellsRequired,
+                cells_selected: allocation.selectedCells.length,
+                allocation_strategy: 'cellular_non_contiguous'
+            });
+
+            return {
+                status: 201,
+                body: {
+                    block_id: blockId,
+                    instance_id: instanceId,
+                    allocation_mode: allocationMode,
+                    allocation_strategy: 'cellular_non_contiguous',
+                    cell_size: CELL_SIZE,
+                    service_count: serviceCount,
+                    cells_required: allocation.cellsRequired,
+                    cells: allocation.selectedCells,
+                    allocations
+                }
+            };
+        }
+        catch (error) {
+            database.exec('ROLLBACK');
+            logger.error('Cellular port lease failed', {
+                error: error.message
+            });
+
+            return {
+                status: 500,
+                body: {
+                    error: error.message
+                }
+            };
+        }
+    }
+
+    function releaseLease(blockId) {
+        if (!blockId) {
+            return {
+                status: 400,
+                body: {
+                    error: 'block_id is required'
+                }
+            };
+        }
+
+        const block = database.prepare(`
+            SELECT
+                block_id,
+                instance_id,
+                start_port,
+                end_port,
+                lease_state
+            FROM port_allocation_blocks
+            WHERE block_id = ?
+        `).get(blockId);
+
+        if (!block) {
+            return {
+                status: 404,
+                body: {
+                    error: `Port block not found: ${blockId}`
+                }
+            };
+        }
+
+        if (block.lease_state !== 'active') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Port block is not active',
+                    block_id: block.block_id,
+                    lease_state: block.lease_state,
+                    message: 'This port block has already been released or is otherwise not active.',
+                    workaround: 'No further release action is required.'
+                }
+            };
+        }
+
+        const now = new Date().toISOString();
+
+        database.exec('BEGIN');
+
+        try {
+            database.prepare(`
+                UPDATE port_allocations
+                SET lease_state = 'released',
+                    released_at = ?
+                WHERE block_id = ?
+                  AND lease_state = 'active'
+            `).run(now, blockId);
+
+            database.prepare(`
+                UPDATE port_allocation_blocks
+                SET lease_state = 'released',
+                    released_at = ?
+                WHERE block_id = ?
+            `).run(now, blockId);
+
+            database.exec('COMMIT');
+
+            logger.info('Cellular port lease released', {
+                block_id: blockId,
+                instance_id: block.instance_id
+            });
+
+            return {
+                status: 200,
+                body: {
+                    block_id: blockId,
+                    instance_id: block.instance_id,
+                    lease_state: 'released',
+                    released_at: now,
+                    allocation_strategy: 'cellular_non_contiguous',
+                    message: 'BUGHUB lease records were released. The allocator does not terminate or close processes directly.',
+                    note: 'If an unrelated process still holds a port, it must be stopped through its own controlled lifecycle procedure before that port can be leased again.'
+                }
+            };
+        }
+        catch (error) {
+            database.exec('ROLLBACK');
+            logger.error('Cellular port release failed', {
+                error: error.message
+            });
+
+            return {
+                status: 500,
+                body: {
+                    error: error.message
+                }
+            };
+        }
+    }
+
+    return {
+        listLeases,
+        getLease,
+        requestLease,
+        verifyLease,
+        releaseLease
+    };
+}
+
+module.exports = {
+    createPortAllocator
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'portAllocator.js') -Content $AllocatorJs
+
+Write-Section "Writing the control service's health-check page"
+$HealthJs = @'
+'use strict';
+
+function registerHealthRoutes(router, config, startedAt) {
+    router.get(`${config.apiPrefix}/health`, () => {
+        return {
+            status: 200,
+            body: {
+                status: 'ok',
+                service: config.serviceName,
+                scope: config.scope,
+                machine_name: config.machineName,
+                bughub_root: config.bughubRoot,
+                schema_version: config.schemaVersion,
+                uptime: Math.floor((Date.now() - startedAt) / 1000),
+                timestamp: new Date().toISOString()
+            }
+        };
+    });
+}
+
+module.exports = {
+    registerHealthRoutes
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoutesRoot 'healthRoutes.js') -Content $HealthJs
+
+Write-Section "Writing the control service's machine pages"
+$MachineJs = @'
+'use strict';
+
+function registerMachineRoutes(router, config) {
+    router.get(`${config.apiPrefix}/machine`, () => {
+        return {
+            status: 200,
+            body: {
+                machine_name: config.machineName,
+                bughub_root: config.bughubRoot,
+                database_path: config.databasePath,
+                database_driver: config.databaseDriver,
+                listen_host: config.listenHost,
+                listen_port: config.listenPort,
+                api_prefix: config.apiPrefix,
+                secondary_lease_range_start: config.secondaryLeaseRangeStart,
+                secondary_lease_range_end: config.secondaryLeaseRangeEnd,
+                allocation_modes: config.allocationModes,
+                schema_version: config.schemaVersion
+            }
+        };
+    });
+}
+
+module.exports = {
+    registerMachineRoutes
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoutesRoot 'machineRoutes.js') -Content $MachineJs
+
+Write-Section "Writing the control service's booking pages"
+$ReservationJs = @'
+'use strict';
+
+function registerReservationRoutes(router, database, config) {
+    router.get(`${config.apiPrefix}/reservations`, () => {
+        const reservations = database.prepare(`
+            SELECT
+                reservation_id,
+                range_start,
+                range_end,
+                scope,
+                owner,
+                authority,
+                reason,
+                reserved_at,
+                released_at
+            FROM port_reservations
+            ORDER BY range_start
+        `).all();
+
+        return {
+            status: 200,
+            body: {
+                reservations
+            }
+        };
+    });
+}
+
+module.exports = {
+    registerReservationRoutes
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoutesRoot 'reservationRoutes.js') -Content $ReservationJs
+
+Write-Section "Writing the control service's tenancy pages"
+$InstanceJs = @'
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+
+
+function getInstance(database, instanceId) {
+    return database.prepare(`
+        SELECT
+            instance_id,
+            instance_name,
+            root_path,
+            workspace_root,
+            guid_ba,
+            guid_ca,
+            protocol_version,
+            is_primary,
+            status,
+            health,
+            created_at,
+            updated_at,
+            registered_at,
+            last_heartbeat_at,
+            deregistered_at
+        FROM bugworld_instances
+        WHERE instance_id = ?
+    `).get(instanceId);
+}
+
+
+function countActiveLeases(database, instanceId) {
+    return database.prepare(`
+        SELECT COUNT(*) AS count
+        FROM port_allocation_blocks
+        WHERE instance_id = ?
+          AND lease_state = 'active'
+    `).get(instanceId).count;
+}
+
+
+function getActiveLeases(database, instanceId) {
+    return database.prepare(`
+        SELECT
+            block_id,
+            start_port,
+            end_port,
+            service_count,
+            allocation_mode,
+            lease_state,
+            allocated_at
+        FROM port_allocation_blocks
+        WHERE instance_id = ?
+          AND lease_state = 'active'
+        ORDER BY allocated_at DESC
+    `).all(instanceId);
+}
+
+
+function findExistingInstance(database, instanceId, rootPath) {
+    return database.prepare(`
+        SELECT instance_id
+        FROM bugworld_instances
+        WHERE instance_id = ?
+           OR root_path = ?
+        LIMIT 1
+    `).get(instanceId, rootPath);
+}
+
+
+function registerInstanceRoutes(router, database, config, logger, portAllocator) {
+    router.post(`${config.apiPrefix}/instances/register`, (body) => {
+        const instanceId = body.instance_id === undefined ? null : body.instance_id;
+        const instanceName = body.instance_name;
+        const rootPath = body.root_path;
+        const workspaceRoot = body.workspace_root === undefined ? null : body.workspace_root;
+        const guidBa = body.guid_ba === undefined ? null : body.guid_ba;
+        const guidCa = body.guid_ca === undefined ? null : body.guid_ca;
+        const protocolVersion = body.protocol_version === undefined ? null : body.protocol_version;
+        const isPrimary = body.is_primary === true;
+        const now = new Date().toISOString();
+
+
+        if (!instanceName || !rootPath) {
+            return {
+                status: 400,
+                body: {
+                    error: 'instance_name and root_path are required'
+                }
+            };
+        }
+
+
+        if (isPrimary) {
+            return {
+                status: 403,
+                body: {
+                    error: 'PRIMARY BUGWORLD instances are not eligible for .bughub port leasing'
+                }
+            };
+        }
+
+
+        if (!fs.existsSync(rootPath)) {
+            return {
+                status: 400,
+                body: {
+                    error: `root_path does not exist: ${rootPath}`
+                }
+            };
+        }
+
+
+        if (workspaceRoot && !fs.existsSync(workspaceRoot)) {
+            return {
+                status: 400,
+                body: {
+                    error: `workspace_root does not exist: ${workspaceRoot}`
+                }
+            };
+        }
+
+
+        const existing = findExistingInstance(database, instanceId, rootPath);
+
+
+        if (existing) {
+            const existingInstanceId = existing.instance_id;
+
+
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET instance_id = ?,
+                    instance_name = ?,
+                    root_path = ?,
+                    workspace_root = ?,
+                    guid_ba = ?,
+                    guid_ca = ?,
+                    protocol_version = ?,
+                    status = 'registered',
+                    health = 'unknown',
+                    updated_at = ?,
+                    registered_at = COALESCE(registered_at, ?),
+                    deregistered_at = NULL
+                WHERE instance_id = ?
+            `).run(
+                instanceId || existingInstanceId,
+                instanceName,
+                rootPath,
+                workspaceRoot,
+                guidBa,
+                guidCa,
+                protocolVersion,
+                now,
+                now,
+                existingInstanceId
+            );
+
+
+            logger.info('BUGWORLD instance registration reconciled', {
+                instance_id: instanceId || existingInstanceId,
+                root_path: rootPath
+            });
+
+
+            return {
+                status: 200,
+                body: {
+                    instance_id: instanceId || existingInstanceId,
+                    instance_name: instanceName,
+                    root_path: rootPath,
+                    workspace_root: workspaceRoot,
+                    guid_ba: guidBa,
+                    guid_ca: guidCa,
+                    protocol_version: protocolVersion,
+                    is_primary: false,
+                    status: 'registered',
+                    health: 'unknown',
+                    registered_at: now,
+                    reconciled: true
+                }
+            };
+        }
+
+
+        const newInstanceId = instanceId || crypto.randomUUID();
+
+
+        database.prepare(`
+            INSERT INTO bugworld_instances (
+                instance_id,
+                instance_name,
+                root_path,
+                workspace_root,
+                guid_ba,
+                guid_ca,
+                protocol_version,
+                is_primary,
+                status,
+                health,
+                created_at,
+                updated_at,
+                registered_at,
+                last_heartbeat_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'registered', 'unknown', ?, ?, ?, ?)
+        `).run(
+            newInstanceId,
+            instanceName,
+            rootPath,
+            workspaceRoot,
+            guidBa,
+            guidCa,
+            protocolVersion,
+            now,
+            now,
+            now,
+            now
+        );
+
+
+        logger.info('BUGWORLD instance registered', {
+            instance_id: newInstanceId,
+            root_path: rootPath
+        });
+
+
+        return {
+            status: 201,
+            body: {
+                instance_id: newInstanceId,
+                instance_name: instanceName,
+                root_path: rootPath,
+                workspace_root: workspaceRoot,
+                guid_ba: guidBa,
+                guid_ca: guidCa,
+                protocol_version: protocolVersion,
+                is_primary: false,
+                status: 'registered',
+                health: 'unknown',
+                registered_at: now,
+                reconciled: false
+            }
+        };
+    });
+
+
+    router.post(`${config.apiPrefix}/instances/:instanceId/heartbeat`, (body, parameters) => {
+        const instanceId = parameters.instanceId;
+        const now = new Date().toISOString();
+        const health = body.health || 'ok';
+
+
+        if (!['ok', 'degraded', 'unhealthy'].includes(health)) {
+            return {
+                status: 400,
+                body: {
+                    error: 'health must be one of: ok, degraded, unhealthy'
+                }
+            };
+        }
+
+
+        const instance = getInstance(database, instanceId);
+
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${instanceId}`
+                }
+            };
+        }
+
+
+        if (instance.status === 'deregistered') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance is deregistered',
+                    instance_id: instanceId,
+                    status: instance.status,
+                    workaround: 'Register the instance again before sending heartbeats.'
+                }
+            };
+        }
+
+
+        database.prepare(`
+            UPDATE bugworld_instances
+            SET health = ?,
+                last_heartbeat_at = ?,
+                updated_at = ?
+            WHERE instance_id = ?
+        `).run(health, now, now, instanceId);
+
+
+        logger.info('BUGWORLD instance heartbeat received', {
+            instance_id: instanceId,
+            health
+        });
+
+
+        return {
+            status: 200,
+            body: {
+                instance_id: instanceId,
+                status: instance.status,
+                health,
+                last_heartbeat_at: now
+            }
+        };
+    });
+
+
+    router.post(`${config.apiPrefix}/instances/:instanceId/deregister`, (body, parameters) => {
+        const instanceId = parameters.instanceId;
+        const releaseActiveLeases = body.release_active_leases === true;
+        const now = new Date().toISOString();
+
+
+        const instance = getInstance(database, instanceId);
+
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${instanceId}`
+                }
+            };
+        }
+
+
+        if (instance.status === 'deregistered') {
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance is already deregistered',
+                    instance_id: instanceId,
+                    status: instance.status,
+                    deregistered_at: instance.deregistered_at
+                }
+            };
+        }
+
+
+        const activeLeaseCount = countActiveLeases(database, instanceId);
+
+
+        if (activeLeaseCount > 0 && !releaseActiveLeases) {
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance owns active port leases',
+                    instance_id: instanceId,
+                    active_lease_count: activeLeaseCount,
+                    active_leases: getActiveLeases(database, instanceId),
+                    workaround: 'Release the active leases first, or submit the request with release_active_leases=true.'
+                }
+            };
+        }
+
+
+        const releasedLeases = [];
+
+
+        if (releaseActiveLeases) {
+            const activeLeases = getActiveLeases(database, instanceId);
+
+
+            for (const lease of activeLeases) {
+                const result = portAllocator.releaseLease(lease.block_id);
+
+
+                if (result.status === 200) {
+                    releasedLeases.push({
+                        block_id: lease.block_id,
+                        lease_state: 'released'
+                    });
+                }
+            }
+        }
+
+
+        database.prepare(`
+            UPDATE bugworld_instances
+            SET status = 'deregistered',
+                health = 'unknown',
+                updated_at = ?,
+                deregistered_at = ?
+            WHERE instance_id = ?
+        `).run(now, now, instanceId);
+
+
+        logger.info('BUGWORLD instance deregistered', {
+            instance_id: instanceId,
+            released_lease_count: releasedLeases.length
+        });
+
+
+        return {
+            status: 200,
+            body: {
+                instance_id: instanceId,
+                status: 'deregistered',
+                deregistered_at: now,
+                released_lease_count: releasedLeases.length,
+                released_leases: releasedLeases,
+                message: 'Instance registry record was marked deregistered. Historical registry and lease records remain retained.',
+                policy: 'BUGHUB does not delete BUGWORLD roots, workspaces, external backups, or unrelated files during deregistration.'
+            }
+        };
+    });
+
+
+    router.get(`${config.apiPrefix}/instances`, () => {
+        const instances = database.prepare(`
+            SELECT
+                instance_id,
+                instance_name,
+                root_path,
+                workspace_root,
+                guid_ba,
+                guid_ca,
+                protocol_version,
+                is_primary,
+                status,
+                health,
+                created_at,
+                updated_at,
+                registered_at,
+                last_heartbeat_at,
+                deregistered_at
+            FROM bugworld_instances
+            ORDER BY created_at DESC
+        `).all();
+
+
+        return {
+            status: 200,
+            body: {
+                instance_count: instances.length,
+                instances: instances.map(instance => ({
+                    ...instance,
+                    active_lease_count: countActiveLeases(database, instance.instance_id)
+                }))
+            }
+        };
+    });
+
+
+    router.get(`${config.apiPrefix}/instances/:instanceId`, (body, parameters) => {
+        const instance = getInstance(database, parameters.instanceId);
+
+
+        if (!instance) {
+            return {
+                status: 404,
+                body: {
+                    error: `BUGWORLD instance not found: ${parameters.instanceId}`
+                }
+            };
+        }
+
+
+        return {
+            status: 200,
+            body: {
+                ...instance,
+                active_lease_count: countActiveLeases(database, instance.instance_id),
+                active_leases: getActiveLeases(database, instance.instance_id)
+            }
+        };
+    });
+}
+
+
+module.exports = {
+    registerInstanceRoutes
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoutesRoot 'instanceRoutes.js') -Content $InstanceJs
+
+Write-Section "Writing the control service's port-lease pages"
+$LeaseJs = @'
+'use strict';
+
+function registerLeaseRoutes(router, config, portAllocator) {
+    router.get(`${config.apiPrefix}/port-leases`, () => {
+        return portAllocator.listLeases();
+    });
+
+    router.get(`${config.apiPrefix}/port-leases/:blockId`, (body, parameters) => {
+        return portAllocator.getLease(parameters.blockId);
+    });
+
+    router.post(`${config.apiPrefix}/port-leases/request`, async (body) => {
+        return await portAllocator.requestLease(
+            body.instance_id,
+            body.service_count,
+            body.contiguous === true
+        );
+    });
+
+    router.post(`${config.apiPrefix}/port-leases/:blockId/verify`, (body, parameters) => {
+        return portAllocator.verifyLease(parameters.blockId);
+    });
+
+    router.post(`${config.apiPrefix}/port-leases/:blockId/release`, (body, parameters) => {
+        return portAllocator.releaseLease(parameters.blockId);
+    });
+}
+
+module.exports = {
+    registerLeaseRoutes
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoutesRoot 'leaseRoutes.js') -Content $LeaseJs
+
+Write-Section "Writing the control service's starter file"
+$FactoryJs = @'
+'use strict';
+
+const http = require('node:http');
+const { resolveConfig } = require('./config');
+const { openDatabase } = require('./database');
+const { createLogger } = require('./logger');
+const { createPortAllocator } = require('./portAllocator');
+const { registerHealthRoutes } = require('./routes/healthRoutes');
+const { registerMachineRoutes } = require('./routes/machineRoutes');
+const { registerReservationRoutes } = require('./routes/reservationRoutes');
+const { registerInstanceRoutes } = require('./routes/instanceRoutes');
+const { registerLeaseRoutes } = require('./routes/leaseRoutes');
+
+
+function createRouter() {
+    const routes = [];
+
+
+    return {
+        get(path, handler) {
+            routes.push({
+                method: 'GET',
+                path,
+                handler
+            });
+        },
+        post(path, handler) {
+            routes.push({
+                method: 'POST',
+                path,
+                handler
+            });
+        },
+        routes
+    };
+}
+
+
+function createService() {
+    const config = resolveConfig();
+    const logger = createLogger();
+    const startedAt = Date.now();
+
+
+    if (config.dryRun) {
+        logger.info('BUGHUB orchestrator dry-run validation started', {
+            bughub_root: config.bughubRoot,
+            database_path: config.databasePath,
+            listen_host: config.listenHost,
+            listen_port: config.listenPort
+        });
+
+
+        const database = openDatabase(config.databasePath);
+
+
+        const reservationCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM port_reservations
+        `).get().count;
+
+
+        const instanceCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM bugworld_instances
+        `).get().count;
+
+
+        const allocationCount = database.prepare(`
+            SELECT COUNT(*) AS count
+            FROM port_allocations
+        `).get().count;
+
+
+        database.close();
+
+
+        logger.info('BUGHUB orchestrator dry-run validation passed', {
+            reservation_count: reservationCount,
+            instance_count: instanceCount,
+            allocation_count: allocationCount
+        });
+
+
+        return {
+            start() {
+                logger.info('Dry-run complete. Service was not started.');
+            }
+        };
+    }
+
+
+    const database = openDatabase(config.databasePath);
+    const router = createRouter();
+    const portAllocator = createPortAllocator(database, config, logger);
+
+
+    registerHealthRoutes(router, config, startedAt);
+    registerMachineRoutes(router, config);
+    registerReservationRoutes(router, database, config);
+    registerInstanceRoutes(router, database, config, logger, portAllocator);
+    registerLeaseRoutes(router, config, portAllocator);
+
+
+    const server = http.createServer((request, response) => {
+        const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
+        const pathName = url.pathname;
+
+
+        for (const route of router.routes) {
+            if (route.method !== request.method) {
+                continue;
+            }
+
+
+            const parameterNames = [];
+            const routePattern = route.path
+                .replace(/:([A-Za-z0-9_]+)/g, (match, name) => {
+                    parameterNames.push(name);
+                    return '([^/]+)';
+                });
+
+
+            const match = pathName.match(new RegExp(`^${routePattern}$`));
+
+
+            if (!match) {
+                continue;
+            }
+
+
+            const parameters = {};
+
+
+            parameterNames.forEach((name, index) => {
+                parameters[name] = decodeURIComponent(match[index + 1]);
+            });
+
+
+            if (request.method === 'POST') {
+                let rawBody = '';
+
+
+                request.on('data', chunk => {
+                    rawBody += chunk;
+                });
+
+
+                request.on('end', async () => {
+                    try {
+                        const requestBody = rawBody
+                            ? JSON.parse(rawBody)
+                            : {};
+
+
+                        const result = await route.handler(requestBody, parameters);
+
+
+                        if (!result || typeof result.status !== 'number' || !result.body) {
+                            throw new Error('Route handler returned an invalid response');
+                        }
+
+
+                        response.writeHead(result.status, {
+                            'Content-Type': 'application/json'
+                        });
+
+
+                        response.end(JSON.stringify(result.body));
+                    }
+                    catch (error) {
+                        logger.error('Request handling failed', {
+                            path: pathName,
+                            error: error.message
+                        });
+
+
+                        response.writeHead(500, {
+                            'Content-Type': 'application/json'
+                        });
+
+
+                        response.end(JSON.stringify({
+                            error: 'Request handling failed',
+                            detail: error.message
+                        }));
+                    }
+                });
+
+
+                return;
+            }
+
+
+            Promise.resolve(route.handler({}, parameters))
+                .then(result => {
+                    if (!result || typeof result.status !== 'number' || !result.body) {
+                        throw new Error('Route handler returned an invalid response');
+                    }
+
+
+                    response.writeHead(result.status, {
+                        'Content-Type': 'application/json'
+                    });
+
+
+                    response.end(JSON.stringify(result.body));
+                })
+                .catch(error => {
+                    logger.error('Request handling failed', {
+                        path: pathName,
+                        error: error.message
+                    });
+
+
+                    response.writeHead(500, {
+                        'Content-Type': 'application/json'
+                    });
+
+
+                    response.end(JSON.stringify({
+                        error: 'Request handling failed',
+                        detail: error.message
+                    }));
+                });
+
+
+            return;
+        }
+
+
+        response.writeHead(404, {
+            'Content-Type': 'application/json'
+        });
+
+
+        response.end(JSON.stringify({
+            error: 'Endpoint not found'
+        }));
+    });
+
+
+    return {
+        start() {
+            server.listen(config.listenPort, config.listenHost, () => {
+                logger.info('BUGHUB orchestrator listening', {
+                    listen_host: config.listenHost,
+                    listen_port: config.listenPort,
+                    health_path: `${config.apiPrefix}/health`
+                });
+            });
+        }
+    };
+}
+
+
+module.exports = {
+    createService
+};
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'serviceFactory.js') -Content $FactoryJs
+
+Write-Section "Writing the control service's main file"
+$MainJs = @'
+'use strict';
+
+const { createService } = require('./serviceFactory');
+
+const service = createService();
+
+service.start();
+'@
+Write-NewFile -Path (Join-Path $BugHubSrcRoot 'main.js') -Content $MainJs
+
+
+# ---------------------------------------------------------------------------
+# OVERLAY portAllocator v2.2 drafts: downward six cells, zero-reserve,
+# DBPA recording, leases through bugbase.db. Copied from
+# ..\orchestrator\ when present; otherwise embedded older allocator
+# remains - STUB fallback for standalone use, flagged in the warning.
+# ---------------------------------------------------------------------------
+$OrchDraftDir = $null
+if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    $OrchDraftDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'orchestrator'
+}
+if ($OrchDraftDir -and (Test-Path -LiteralPath (Join-Path $OrchDraftDir 'portAllocator.v2.2-draft.js'))) {
+    $allocatorPath = Join-Path $BugHubSrcRoot 'portAllocator.js'
+    Copy-Item -LiteralPath (Join-Path $OrchDraftDir 'portAllocator.v2.2-draft.js') -Destination $allocatorPath -Force
+    $allocatorText = [System.IO.File]::ReadAllText($allocatorPath)
+    $allocatorBase = 5000 + $Script:OrchYearEnding
+    $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
+    [System.IO.File]::WriteAllText($allocatorPath, $allocatorText, (New-Object System.Text.UTF8Encoding($false)))
+    foreach ($pair in @(
+        @('database.v2.2-draft.js', (Join-Path $BugHubSrcRoot 'database.js')),
+        @('serviceFactory.v2.2-draft.js', (Join-Path $BugHubSrcRoot 'serviceFactory.js')),
+        @('leaseRoutes.v2.2-draft.js', (Join-Path $BugHubSrcRoutesRoot 'leaseRoutes.js'))
+    )) {
+        $srcFile = Join-Path $OrchDraftDir $pair[0]
+        if (Test-Path -LiteralPath $srcFile) { Copy-Item -LiteralPath $srcFile -Destination $pair[1] -Force }
+    }
+    Write-Ok 'portAllocator v2.2 draft overlay applied (downward cells, bugbase.db leases).'
+} else {
+    Write-Warn 'portAllocator v2.2 drafts not found beside this script; embedded older allocator kept (STUB for standalone use).'
+}
+
+# ---------------------------------------------------------------------------
+# STEP 4 — INSTALL, DRY-RUN, START ORCHESTRATOR, VERIFY HEALTH (bash: R-07 step 4)
+#   Per the .ps1 build script's "Next controlled validation": npm install,
+#   then node src/main.js --dry-run. In the scaffold layout the service
+#   root is .bughub/src/, so the commands run there as "node main.js"
+#   (A-02). The orchestrator must bind port 2026 (R-04).
+#   The orchestrator inherits $env:BUGHUB_ROOT from this script, so
+#   config.js finds its settings (see the Step 3 path fix).
+# ---------------------------------------------------------------------------
+$OrchestratorPidFile = Join-Path $BugHubRuntimeRoot 'orchestrator.pid'
+$OrchestratorLog = Join-Path $BugHubLogsRoot 'orchestrator.log'
+$OrchestratorErrorLog = Join-Path $BugHubLogsRoot 'orchestrator-error.log'
+$OrchestratorStarted = $false
+if ($QuietTenancy) {
+    Write-Section 'Step 4 of 6 - Quiet tenancy: control service NOT started'
+} else {
+Write-Section "Step 4 of 6 - Installing the control service's extra pieces"
+$env:BUGHUB_ROOT = $BugHubRoot
+Push-Location $BugHubSrcRoot
+try {
+    & npm install
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "The control service's extra pieces could not be installed. Please check that this computer is connected to the internet, then run the installer again. If it fails a second time, stop and ask for help." }
+} finally {
+    Pop-Location
+}
+Write-Ok 'Extra pieces installed (none were needed, so this was quick).'
+
+Write-Section 'Test-running the control service without starting it'
+Push-Location $BugHubSrcRoot
+try {
+    & node main.js --dry-run
+    if ($LASTEXITCODE -ne 0) { Write-Fatal 'The control service would not start in its test run. The details are in the lines just above. Please stop and ask for help — do not try to start it by hand.' }
+} finally {
+    Pop-Location
+}
+Write-Ok 'The test run passed - the control service starts cleanly.'
+
+Write-Section 'Starting the control service'
+# RUN 3 fix (2026-12-09): Start-Process refuses to send normal output
+# and errors to the SAME file ("RedirectStandardOutput and
+# RedirectStandardError are same"), so errors go to their own file.
+# The bash installer sends both to one file (>> log 2>&1); PowerShell
+# will not allow that.
+$OrchestratorProcess = Start-Process -FilePath 'node' -ArgumentList 'main.js' -WorkingDirectory $BugHubSrcRoot -RedirectStandardOutput $OrchestratorLog -RedirectStandardError $OrchestratorErrorLog -WindowStyle Hidden -PassThru
+[System.IO.File]::WriteAllText($OrchestratorPidFile, "$($OrchestratorProcess.Id)", (New-Object System.Text.UTF8Encoding($false)))
+Write-Ok "The control service is running (its process number is in $OrchestratorPidFile; its log is at $OrchestratorLog, errors at $OrchestratorErrorLog)"
+
+Write-Section 'Checking the control service answers'
+for ($attempt = 1; $attempt -le 30; $attempt++) {
+    try {
+        $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+        $OrchestratorStarted = $true
+        break
+    } catch {
+        Start-Sleep -Seconds 1
+    }
+}
+if (-not $OrchestratorStarted) {
+    Write-Fatal "The control service started but did not answer within 30 seconds. Its logs are at $OrchestratorLog and $OrchestratorErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
+}
+Write-Ok "The control service answers: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
+Write-Info "Next: building your server's path."
+
+}
+
+# ---------------------------------------------------------------------------
+# STEP 5 — MATERIALIZE THE UBI PTS (bash: R-07 step 5)
+#   Memory wall ends at {ENV} (R-06). code_name = base_name when even,
+#   base_name + "-" when odd (OCCR, USER-RULED, S-01). One directory per
+#   code_name character; derived pair = last two characters combined;
+#   then mcp/server.py. The bash installer computes this with embedded
+#   Python (EOF_PTS); here the same rules are computed in PowerShell.
+#   node_type (corrected Dbug 2026-12-16, OPEN-V22-5): $UbiNodeType was
+#   classified from GUID_BA at generation time by Get-NodeTypeForGuidBA
+#   (uppercase present => superid; all digits => id; other mixes
+#   stopped the installer before anything was created), so the type
+#   directory below and the node_pts classification always agree.
+# ---------------------------------------------------------------------------
+Write-Section "Step 5 of 6 - Building your server's path (the PTS - the path to your server's file)"
+if ($GuidBA.Length % 2 -eq 1) {
+    $CodeName = $GuidBA + '-'
+} else {
+    $CodeName = $GuidBA
+}
+$PtsPath = $DbugRoot
+$PtsPath = Join-Path $PtsPath $UbiNodeType
+$PtsPath = Join-Path $PtsPath $GuidBA
+$PtsPath = Join-Path $PtsPath $Environment
+foreach ($ch in $CodeName.ToCharArray()) {
+    $PtsPath = Join-Path $PtsPath $ch
+}
+$DerivedPair = $CodeName.Substring($CodeName.Length - 2, 2)
+$PtsPath = Join-Path $PtsPath $DerivedPair
+$PtsPath = Join-Path $PtsPath 'mcp'
+$PtsPath = Join-Path $PtsPath 'server.py'
+$PtsDir = Split-Path -Parent $PtsPath
+New-Item -ItemType Directory -Path $PtsDir -Force | Out-Null
+Write-Ok "Your server's path is built: $PtsPath"
+
+# JSON escaping (RUN 1 fix): the PTS path goes into JSON below, so it
+# needs its backslash-doubled form too (see the note above the path
+# definitions).
+$PtsPathJson = $PtsPath.Replace('\', '\\')
+
+# Record the materialized PTS in node_pts (OPEN-15, partial).
+$RecordPtsJson = @"
+{
+  "databasePath": "$BugHubDbPathJson",
+  "instanceId": "$InstanceId",
+  "nodeBaseName": "$GuidBA",
+  "nodeClassification": "$UbiNodeType",
+  "ptsPath": "$PtsPathJson"
+}
+"@
+Write-TextFile -Path $RecordPtsConfigPath -Content $RecordPtsJson -Restricted
+& node $RecordPtsScriptPath $RecordPtsConfigPath
+if ($LASTEXITCODE -ne 0) { Write-Fatal 'Your server''s path could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help.' }
+Write-Ok "Your server's path is recorded."
+Write-Info 'Next: writing and starting your server.'
+
+# ---------------------------------------------------------------------------
+# STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (bash: R-07 step 6)
+#   server.py is the real protocol server (OPEN-01, settled 2026-12-07
+#   from the dsa_1 file): raw TCP, one JSON message per connection with
+#   a 4-byte big-endian length prefix, replies framed the same way. It
+#   binds 127.0.0.1:5005 first, falling back to 2020, then 2010, then
+#   2000 (v2 working draft, PENDING LOCK, 2026-12-08); 2005 is the final
+#   anchor, kept separate. It answers {"status": "ok", "port": <bound
+#   port>}, or {"status": "ata_complete", "port": <bound port>} for
+#   FORCE_ATA_CLI. This is NOT standard MCP JSON-RPC. No other actions
+#   are invented. The file below is reused VERBATIM from the bash
+#   installer.
+# ---------------------------------------------------------------------------
+Write-Section "Step 6 of 6 - Writing your server's file"
+$ServerPyPath = $PtsPath
+$ServerPy = @'
+#!/usr/bin/env python3
+"""UNELEVATED_UBI server.
+
+Adapted from the real server.py at
+C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
+(the dsa_1 node server, uploaded by Douglas 2026-12-07).
+
+PROTOCOL (in plain words): this is NOT standard MCP JSON-RPC. It is a
+plain TCP server. Each message is a JSON object with a 4-byte big-endian
+length in front of it, and each reply is sent back the same way (a
+4-byte length, then JSON). One connection carries one message; the
+server answers and closes the connection.
+
+PORTS: this server listens on 127.0.0.1. It tries port 5005 first; if
+5005 is already in use, it falls back in order 2020, then 2010, then
+2000, and takes the first port it can bind (v2 working draft, PENDING
+LOCK, 2026-12-08). The port it actually binds is printed when it
+starts listening, and every reply carries that port. Port 2005 is the
+final anchor for this node and is kept separate in the code; this file
+never binds 2005.
+
+REPLIES: any message gets {"status": "ok", "port": <bound port>}. A
+message with action "FORCE_ATA_CLI" gets {"status": "ata_complete",
+"port": <bound port>} instead. That action is copied verbatim from the
+dsa_1 file; what it means for this node is UNVERIFIED.
+
+ADAPTATION (one fix, flagged here): the original file stopped the
+whole server when a connection arrived empty ("if not d: break").
+Here an empty connection is simply closed and the server keeps
+serving. Nothing else about the protocol was changed.
+
+OPEN (not decided):
+- Which actions this node needs beyond FORCE_ATA_CLI: UNVERIFIED.
+- Whether this server should listen on 127.0.0.1 only, or on
+  BUGWORLD_HOST=0.0.0.0 as the docker-compose.mcp.yml files do:
+  UNVERIFIED.
+"""
+import json
+import socket
+
+LISTEN_HOST = "127.0.0.1"
+# Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
+# try 5005 first; if it is taken, fall back in order 2020, 2010, 2000.
+# Port 2005 is the final anchor for this node and is kept separate;
+# this file never binds 2005.
+BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+
+def bind_first_available():
+    for port in BOOTSTRAP_PORTS:
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            server.bind((LISTEN_HOST, port))
+        except OSError:
+            server.close()
+            continue
+        return server, port
+    return None, None
+
+
+def main():
+    server, port = bind_first_available()
+    if server is None:
+        print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
+        raise SystemExit(1)
+    server.listen(5)
+    print("UNELEVATED_UBI listening on %s:%d" % (LISTEN_HOST, port), flush=True)
+    while True:
+        conn, addr = server.accept()
+        try:
+            data = conn.recv(4096)
+            if not data:
+                # Empty connection: close it and keep serving. (The
+                # original file broke out of the whole loop here, so one
+                # empty connection killed the server.)
+                print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+                continue
+            try:
+                length = int.from_bytes(data[:4], "big")
+                request = json.loads(data[4:4 + length].decode("utf-8"))
+            except (ValueError, IndexError, UnicodeDecodeError) as exc:
+                # Bad message: close that connection and keep serving.
+                print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
+                continue
+            response = {"status": "ok", "port": port}
+            if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
+                response["status"] = "ata_complete"
+            print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
+            payload = json.dumps(response).encode("utf-8")
+            conn.sendall(len(payload).to_bytes(4, "big") + payload)
+        finally:
+            conn.close()
+
+
+if __name__ == "__main__":
+    main()
+'@
+$ServerPy = $ServerPy -replace 'BOOTSTRAP_PORTS = \([^)]*\)', "BOOTSTRAP_PORTS = ($($Script:UbiPort),)"
+Write-NewFile -Path $ServerPyPath -Content $ServerPy
+if (Test-Path -LiteralPath $ServerPyPath) {
+    $existingServerPy = [System.IO.File]::ReadAllText($ServerPyPath)
+    $rewrittenServerPy = $existingServerPy -replace 'BOOTSTRAP_PORTS = \([^)]*\)', "BOOTSTRAP_PORTS = ($($Script:UbiPort),)"
+    if ($rewrittenServerPy -ne $existingServerPy) {
+        [System.IO.File]::WriteAllText($ServerPyPath, $rewrittenServerPy, (New-Object System.Text.UTF8Encoding($false)))
+    }
+}
+& $Script:PythonCmd -m py_compile $ServerPyPath
+if ($LASTEXITCODE -ne 0) { Write-Fatal "Your server's file could not be checked ($ServerPyPath). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand." }
+Write-Ok "Your server's file is written and checks out: $ServerPyPath"
+
+$UbiPidFile = Join-Path $BugHubRuntimeRoot 'ubi-server.pid'
+$UbiBoundPort = ''
+if ($QuietTenancy) {
+    Write-Section 'Quiet tenancy: server NOT started, no port bound'
+} else {
+Write-Section 'Starting your server'
+$UbiLog = Join-Path $BugworldLogsRoot 'ubi-server.log'
+# RUN 3 fix (2026-12-09): same Start-Process rule as the control
+# service above — errors go to their own file, not the same one as
+# normal output.
+$UbiErrorLog = Join-Path $BugworldLogsRoot 'ubi-server-error.log'
+$UbiProcess = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $ServerPyPath -RedirectStandardOutput $UbiLog -RedirectStandardError $UbiErrorLog -WindowStyle Hidden -PassThru
+[System.IO.File]::WriteAllText($UbiPidFile, "$($UbiProcess.Id)", (New-Object System.Text.UTF8Encoding($false)))
+Write-Ok "Your server is running (its process number is in $UbiPidFile; its log is at $UbiLog, errors at $UbiErrorLog)"
+
+Write-Section 'Checking your server answers and the control service answers'
+$UbiProbePath = Join-Path ([System.IO.Path]::GetTempPath()) "ubi-probe-$TimestampFile.py"
+$UbiProbe = @'
+import json, socket, sys
+port = int(sys.argv[1])
+with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+    payload = json.dumps({}).encode("utf-8")
+    s.sendall(len(payload).to_bytes(4, "big") + payload)
+    header = s.recv(4)
+    if len(header) != 4:
+        sys.exit(1)
+    length = int.from_bytes(header, "big")
+    body = b""
+    while len(body) < length:
+        chunk = s.recv(length - len(body))
+        if not chunk:
+            sys.exit(1)
+        body += chunk
+    reply = json.loads(body.decode("utf-8"))
+    assert reply.get("status") == "ok" and reply.get("port") == port, reply
+print("OK")
+'@
+[System.IO.File]::WriteAllText($UbiProbePath, $UbiProbe, (New-Object System.Text.UTF8Encoding($false)))
+# Which port did the server actually bind? It tries 5005 first, then
+# 2020, 2010, 2000 (v2 working draft, PENDING LOCK). Read the port from
+# the line it prints when it starts listening.
+for ($attempt = 1; $attempt -le 30; $attempt++) {
+    if (Test-Path -LiteralPath $UbiLog) {
+        $match = Select-String -LiteralPath $UbiLog -Pattern 'listening on 127.0.0.1:([0-9]+)' | Select-Object -First 1
+        if ($match) {
+            $UbiBoundPort = $match.Matches.Groups[1].Value
+            break
+        }
+    }
+    Start-Sleep -Seconds 1
+}
+if ([string]::IsNullOrWhiteSpace($UbiBoundPort)) {
+    Write-Fatal "Your server started but did not say which port it is on. Its logs are at $UbiLog and $UbiErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
+}
+if ($UbiBoundPort -ne "$($Script:UbiPort)") {
+    Write-Warn "Your server bound port $UbiBoundPort instead of $($Script:UbiPort)."
+}
+$UbiStarted = $false
+for ($attempt = 1; $attempt -le 30; $attempt++) {
+    & $Script:PythonCmd $UbiProbePath $UbiBoundPort 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        $UbiStarted = $true
+        break
+    }
+    Start-Sleep -Seconds 1
+}
+Remove-Item -LiteralPath $UbiProbePath -Force -ErrorAction SilentlyContinue
+if (-not $UbiStarted) {
+    Write-Fatal "Your server started but did not answer within 30 seconds. Its logs are at $UbiLog and $UbiErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
+}
+Write-Ok "Your server answers on port $UbiBoundPort"
+try {
+    $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+} catch {
+    Write-Fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its logs at $OrchestratorLog and $OrchestratorErrorLog, then run the installer again. If it fails again, stop and ask for help."
+}
+Write-Ok "The control service answers at $($Script:OrchestratorPort)"
+}
+
+# ---------------------------------------------------------------------------
+# COMPLETION
+# ---------------------------------------------------------------------------
+if ($QuietTenancy) {
+    Write-Journal -Status 'completed' -BugHubCreated $BugHubCreated -OrchestratorStarted $false -UbiPts $true -UbiServer $false
+} else {
+    Write-Journal -Status 'completed' -BugHubCreated $BugHubCreated -OrchestratorStarted $true -UbiPts $true -UbiServer $true
+}
+Write-Ok "Safety journal finished: $JournalPath"
+
+if ($QuietTenancy) {
+    Write-Section 'DONE - YOUR QUIET TENANCY IS READY'
+    Write-Ok 'What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound.'
+} else {
+    Write-Section 'DONE - YOUR TENANCY IS READY'
+    Write-Ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $($Script:OrchestratorPort), and your server on port $UbiBoundPort."
+}
+Write-Ok "Tenancy folders: $DbugRoot"
+Write-Ok "Control service folders: $BugHubRoot"
+Write-Ok "Your tenancy's public code (GUID_BA): $GuidBA"
+Write-Ok "Your public client code (GUID_CA): $GuidCA"
+Write-Ok "Your user name: $UserName"
+Write-Ok "Environment: $Environment"
+Write-Ok "Rules version: $ProtocolVersion"
+if ($QuietTenancy) {
+    Write-Ok "Control service: not started (quiet tenancy). Server file: $PtsPath (not started)."
+} else {
+    Write-Ok "Control service: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health (its process number is in $OrchestratorPidFile)"
+    Write-Ok "Your server: 127.0.0.1:$UbiBoundPort (your server's file is at $PtsPath; its process number is in $UbiPidFile)"
+}
+Write-Ok "Master vault (your secret codes, locked): $MasterVaultPath"
+Write-Ok "Your profile: $ClientProfilePath"
+Write-Ok "Checklist: $IpoValidatorCaPath"
+Write-Ok "Control service database: $BugHubDbPath"
+Write-Ok "Tenancy database: $SessionDbPath"
+Write-Ok 'Peer mode: off'
+if (-not $QuietTenancy) {
+    Write-Host ''
+    Write-Host 'To stop the two programs when you are done:'
+    Write-Host "  Stop-Process -Id (Get-Content $UbiPidFile)   (stops your server)"
+    Write-Host "  Stop-Process -Id (Get-Content $OrchestratorPidFile)   (stops the control service)"
+}
+Write-Host ''
+Write-Host 'DRAFT v2.2 second draft (pre-foundation, not locked, UNTESTED on Windows): fork design and open points are in the header.'

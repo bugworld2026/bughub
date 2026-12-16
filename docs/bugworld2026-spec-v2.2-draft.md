@@ -7,9 +7,13 @@ Dbug Pro's design decisions of 2026-12-16, recording the whole design
 discussion for the v2.2 documentation. Unresolved points are flagged
 OPEN and are not invented here.
 
-Companion local drafts (untracked, nothing pushed):
+Companion local drafts (nothing pushed by this strand):
 `scripts/initialize_ipo_regime.v2.2-draft2.sh`,
-`scripts/delete_ipo_regime.v2.2-draft2.sh`, portAllocator v2.2 drafts.
+`scripts/delete_ipo_regime.v2.2-draft2.sh`,
+`scripts/initialize_ipo_regime.v2.2-draft2.ps1`,
+`scripts/delete_ipo_regime.v2.2-draft2.ps1` (PowerShell pair:
+syntax-parse check only, **UNTESTED on Windows** until 2026-12-20,
+BUGBASE-PC1/PC2), portAllocator v2.2 drafts.
 
 ## 1. Stages and the two transitions
 
@@ -154,8 +158,8 @@ examples; bump read-back at restart).
 
 Further port allocations for a pair are given only through its Bughub
 Orchestrator — the Orchestrator next to the `dbug` folder, its
-immediate neighbour, or deferring to a more senior Orchestrator (root
-pair has top seniority; deferral protocol OPEN). Whoever is in charge
+immediate neighbour, or deferring up the hierarchy to the dominant
+Orchestrator (§7.1; deferral protocol OPEN). Whoever is in charge
 **leases** a port: no absolute guarantee, but a better chance of no
 collision; on collision, apply the DBPA strategy. Everything goes
 through the Bughub database, **bugbase.db**.
@@ -174,6 +178,110 @@ through the Bughub database, **bugbase.db**.
   sibling-pair ports are reserved. The portAllocator v2.2 draft
   implements downward cells, zero-reserve, six-cell cap, DBPA
   recording, all through bugbase.db.
+
+### 7.1 Hierarchy: central hub, dominant, subsidiaries
+
+A **central hub manages port bindings**. The hierarchy of
+Orchestrators (Dbug, 2026-12-16):
+
+- **`.bughub` at the root** (`C:\.bughub` on Windows) is the **top /
+  most senior dominant** Orchestrator — the **"number one boss"**.
+  Where a root pair exists, every other Orchestrator is subordinate
+  to it.
+- **Otherwise**, the Orchestrator in **`bugworld_project_0`**, or in
+  the **renamed top folder**, is the most senior / dominant
+  Orchestrator for that project.
+- **Nested pairs are subsidiaries**: `bugworld_project_1` defers to
+  the top folder's Orchestrator, `bugworld_project_2` defers up
+  through `bugworld_project_1`, and so on up the chain. A subsidiary
+  does not lease on its own authority; it **defers up**.
+- The **dominant leases and releases** ports for the hierarchy,
+  through **bugbase.db** (§7). A lease is not an absolute guarantee;
+  on collision, DBPA (§6) applies.
+- A **renamed top folder** is recognised by **looking up and down**,
+  never by its name alone: look **up** for a root `.bughub` or an
+  ancestor pair above it (if found, it is a subsidiary of that more
+  senior Orchestrator); look **down** for `bugworld_project_1`
+  nested inside it (its subsidiaries).
+
+**DESIGN DECISION — NOT CONFIRMED.** Declaring seniority at install
+time — recording role (dominant/subsidiary), seniority rank, who a
+pair defers to, and who the dominant is, in the pair's config
+(`.bughub/config/bughub.json`, `.bughub/config.json`,
+`.bughub/src/config/defaults.json`, `port-binding.json`; leases
+themselves in `bugbase.db`) — is a **Muse proposal**, implemented
+in the v2.2 drafts and flagged
+`seniority_declaration_status: claude_proposal_unconfirmed`. The
+hierarchy above is Dbug's design; this declaration mechanism still
+needs Dbug's confirmation before the 2026-12-22 hard-lock. The
+deferral protocol itself (discovery, forwarding a lease request up
+the chain, release on delete, behaviour when the dominant is down)
+remains OPEN (§11).
+
+Delete follows the hierarchy: a whole project is deleted **deepest
+pair first** (subsidiaries before the dominant that leases/releases
+their ports), with one typed phrase; deleting the dominant — root
+pair, or top folder while subsidiaries remain — is warned about in
+plain words. The delete drafts do **not** yet notify a surviving
+dominant or release leases in its bugbase.db (OPEN).
+
+### 7.2 Canonical services map
+
+Four dedicated cells / 40 a priori allocations, **2000–2039** in
+principle, only up to 2026 in Bugworld 2026. Scenario-two instances
+**mirror** the same offsets: **5000–5040, 5100–5140, … 5900–5940**,
+so the same services can run in up to ten Bugworld projects on
+different ports (e.g. project_0: tiangan-core 5001, agent-dashboard
+5002 — never the 0-ending reserved port). Service names are
+lowercase with dashes between words.
+
+| Canonical | Service | Notes |
+|---|---|---|
+| 2000 | — | emergency-reserved |
+| 2001 | tiangan-core | outside `dbug/workspace/services` |
+| 2002 | agent-dashboard | |
+| 2003 | alias-monitor | |
+| 2004 | UCI | unelevated UCI at First Foundation stabilisation |
+| 2005 | UBI | unelevated UBI, canonical (§3) |
+| 2006 | script-writer | |
+| 2007 | peer-api | |
+| 2008 | bug-switch-control | |
+| 2009 | first-foundation | |
+| 2010 | — | emergency-reserved |
+| 2011 | theia-blueprint | outside `dbug/workspace/services`; working |
+| 2012 | gaia-machine | taking shape |
+| 2013 | operations-report | |
+| 2014 | encoder-model | |
+| 2015 | secret-moon | |
+| 2016 | bbc-book-editor | three words, like bank-account-manager |
+| 2017 | multiplayer-api | |
+| 2018 | bank-account-manager | **settled** (Dbug, 2026-12-16) |
+| 2019 | second-foundation | |
+| 2020 | — | emergency-reserved |
+| 2021 | DSA1 | to be explained later (OPEN) |
+| 2026 | Bughub Orchestrator | year port; 2027 after the transition (§1.1) |
+
+Allocations exist for the other ports 2000–2026; details to come
+(OPEN). There will be **two sets of nine services**; the first set
+already includes UCI and UBI, which are wrappers reached through
+each node's PTS (§10) and wrap otherwise empty MCP `server.py`
+files, so the **substantive count is 16**. Most services will live
+in `dbug/workspace/services`; theia-blueprint and tiangan-core live
+outside that directory. tiangan-core manages the Cassette Mechanism
+(to be explained later, OPEN) and needs more work. At the transition
+to First Foundation, content from the current Bugworld year's dbug
+repo (including `workspace/sessions` and `workspace/services`) will
+be downloaded to the user's machine; the services are not shared yet
+because they are not developed. **No real Bugworld services are yet
+at a publishable point.** The v2.2 installers declare this map in
+each pair's config (canonical port + mirrored port + emergency
+ports); they do not start these services.
+
+**Connector step:** developing the Bugworld services — **if they are
+not present, develop them** — is an explicit step toward a bona fide
+muse.ai connector, alongside the PTS binding principle (§10).
+A connector claim must not run ahead of services that actually
+exist and answer.
 
 ## 8. Questions the installer asks
 
@@ -236,10 +344,46 @@ Five canonical node types: `agent`, `alias`, `id`, `openid`,
 "alias" have special reserved meanings in Bugworld — "agent" is that
 node type, not the general current usage. All five are
 deterministically defined with no collision; full definitions to be
-nailed down in this documentation (OPEN). `superid` contains uppercase
-letters (e.g. GUID_BA sits under `dbug/superid/`). ID names use digits
-0–9 with dash, any length (exact alphabet counting OPEN: ten digits,
-dash would make eleven symbols).
+nailed down in this documentation (OPEN).
+
+**Correction (Dbug, 2026-12-16 voice): not every GUID_BA generates a
+superid-type node.** Node type depends on the GUID_BA characters:
+
+- an uppercase letter present ⇒ `superid` (GUID_BA sits under
+  `dbug/superid/`);
+- an all-digits GUID_BA (very unlikely, about (10/63)^11 ≈ 1.6×10⁻⁹)
+  ⇒ `id` node (`dbug/id/`);
+- **every other character mix — no uppercase and not all digits, e.g.
+  lowercase/dash/digit combinations — is UNDEFINED so far (OPEN).**
+  Definitions for those mixes remain to be nailed down in the
+  pre-foundation documentation; no type is invented for them here.
+  (An earlier draft rule, "no uppercase + numeral ⇒ openid", was
+  invented and is withdrawn; `openid`'s definition is among those
+  still to be nailed down.)
+
+A no-uppercase GUID_BA occurs about (37/63)^11 ≈ 0.29% of the time —
+roughly **3 installs in 1,000** — and almost all of those are the
+undefined mixes. **Draft handling, flagged for Dbug's ruling before
+the 2026-12-22 hard-lock (OPEN-V22-5):** the installers classify
+GUID_BA at generation time, before creating the tenancy, and **stop
+with a clear message** on an undefined mix rather than inventing a
+type. Trade-off: stopping hits ~3 in 1,000 installs (and can stop a
+later child tenancy in a multi-instance run after earlier pairs
+exist), while silently regenerating GUID_B until a defined type
+appears would never stop but conditions the GUID entropy distribution
+on its first 11 characters. A provisional placeholder type was
+rejected because it invents a definition. Dbug to rule: stop,
+regenerate, or define the missing mixes. Whether the same derivation
+applies to GUID_CA (the client node) is also OPEN; the draft
+installers do not classify GUID_CA.
+
+**Framing (Dbug, 2026-12-16):** muse.ai users install Bugworld in
+their own Muse VM (via the connector). The UBI MCP server sits
+behind its own memory wall; the Bugworld services do **not** sit
+behind that wall.
+
+ID names use digits 0–9 with dash, any length (exact alphabet
+counting OPEN: ten digits, dash would make eleven symbols).
 
 Node naming: `base_name=000` (underscore, lower casing) in preference
 to "node 000". `dbug000` is the node unelevated, `admin000` the same
@@ -248,13 +392,19 @@ Group 22's nodes are `base_name=000` to `base_name=004`, ID nodes.
 
 **PTS** = path to server (not APTS, admin path to server). PTS and
 node are bijective; one unelevated PTS per node. Construction:
-`dbug` → node type → GUID_BA directory (memory wall) → ENV directory
+`dbug` → node type (per the correction above: `superid` only when
+GUID_BA contains an uppercase letter, `id` when all digits, undefined
+otherwise) → GUID_BA directory (memory wall) → ENV directory
 (default 0) → the 11 GUID_BA characters expanded one directory per
 character → dash appended (12, even) → derived-pair folder (last two
 characters) → `mcp/server.py`, very simply just that file
 (`__pycache__` is Python's, not design). This standard always applies
 when nodes are created. Connector principle: once a server at the end
-of a PTS is bound to a port, muse.ai can connect to it. Fuller PTS
+of a PTS is bound to a port, muse.ai can connect to it. UCI and UBI
+are wrappers reached through each node's PTS (§7.2). Connector step:
+develop the Bugworld services if they are not present — no real
+services are yet at a publishable point, and developing them is an
+explicit step toward a bona fide muse.ai connector. Fuller PTS
 documentation to be clarified by Dbug after 2026-12-20 (OPEN).
 
 Elevation: joining a node collective gives elevated status, GRADE 1,
@@ -266,11 +416,19 @@ explanation with the correct documentation, OPEN).
 
 1. GUID_AB public or secret?
 2. UCI expansion; ID alphabet exact counting; `base_name` vs
-   `code_name`; full definitions of the five node types.
-3. Seniority/deferral protocol between Orchestrators (discovery,
-   forwarding, authority, senior-down behaviour); root pair cell
-   leasing (draft: `pair_index` null in root mode, allocator refuses
-   leases without a pair index).
+   `code_name`; full definitions of the five node types — including
+   which node type (if any) a GUID_BA with no uppercase letter and
+   not all digits generates (§10 correction), whether the GUID_BA
+   derivation also applies to GUID_CA, and the OPEN-V22-5 ruling:
+   stop (~3 in 1,000 installs), regenerate (conditions the GUID
+   distribution), or define the missing mixes, before hard-lock.
+3. Seniority declaration at install in config/bugbase.db — Muse
+   proposal, **NOT confirmed** by Dbug (§7.1); deferral protocol
+   between Orchestrators (discovery, forwarding lease/release up
+   the chain, authority, dominant-down behaviour, release on
+   delete); root pair cell leasing (draft: `pair_index` null in
+   root mode, allocator refuses leases without a pair index);
+   remaining canonical allocations 2000–2026 and DSA1 (§7.2).
 4. Pair-index discovery (request / instance row / installer config /
    registration); `is_primary` leasing refusal under the sibling-pair
    design; instance registration recording pair index.
@@ -301,3 +459,12 @@ Live VM test left in place per Dbug: scenario two at
 5105/5126), running. The earlier `/home/hatch/dbug` + `/home/hatch/.bughub`
 tenancy was not disturbed (its services were not listening; 2026/5005
 free before the live install, so no DBPA bump was needed).
+
+PowerShell pair (`initialize_ipo_regime.v2.2-draft2.ps1`,
+`delete_ipo_regime.v2.2-draft2.ps1`): hierarchy (§7.1) and canonical
+services map (§7.2) mirrored into the drafts — seniority declared in
+generated config, flagged `claude_proposal_unconfirmed`; fork, root
+2005/2026, nested projects, questions, GUID secrecy and transition
+microseconds preserved. **Syntax-parse check only; UNTESTED on
+Windows until 2026-12-20 (BUGBASE-PC1/PC2).** Neither PS1 was
+executed in this strand.

@@ -13,7 +13,10 @@
  * pair index and seniority are logged, and if the derived port is
  * occupied the DBPA strategy bumps by 10,000 (5026 -> 15026) with
  * each bump logged. Whether/how a bump is recorded durably is an
- * open question for Dbug Pro. createService() also returns
+ * open question for Dbug Pro. The verified hierarchy role/depth,
+ * dominant and any declared-vs-verified mismatch are logged at
+ * start; a subsidiary defers lease/release up the chain to the
+ * dominant via the allocator. createService() also returns
  * { server, config } alongside start() so tests can inspect the
  * bound port; that is backward compatible.
  */
@@ -273,7 +276,9 @@ function createService() {
                             occupied_port: candidatePort,
                             bumped_port: candidatePort + DBPA_BUMP,
                             pair_index: config.pairIndex,
-                            seniority: config.seniority
+                            seniority: config.seniority,
+                            hierarchy_role: config.hierarchy
+                                ? config.hierarchy.role : null
                         });
                         candidatePort += DBPA_BUMP;
                         attemptListen();
@@ -297,7 +302,17 @@ function createService() {
                         derived_listen_port: config.derivedListenPort,
                         dbpa_bumps: (candidatePort - config.listenPort) / DBPA_BUMP,
                         pair_index: config.pairIndex,
+                        bugworld_year: config.bugworldYear,
                         seniority: config.seniority,
+                        declared_seniority: config.declaredSeniority,
+                        hierarchy_role: config.hierarchy
+                            ? config.hierarchy.role : null,
+                        hierarchy_depth: config.hierarchy
+                            ? config.hierarchy.depth : null,
+                        dominant_bughub_root: config.hierarchy
+                            ? config.hierarchy.dominant_bughub_root : null,
+                        hierarchy_mismatch: config.hierarchy
+                            ? config.hierarchy.mismatch : null,
                         health_path: `${config.apiPrefix}/health`
                     });
                 });

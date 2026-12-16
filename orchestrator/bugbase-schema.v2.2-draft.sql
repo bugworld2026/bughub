@@ -15,7 +15,12 @@
 --   * Audit already has a home: lifecycle_events.
 --   * What the current schema cannot say, and v2.2 must record:
 --       - which sibling pair (1-10) an instance / lease belongs to;
---       - seniority (root/home pair has top seniority);
+--       - seniority / hierarchy: root .bughub is most senior
+--         dominant, else bugworld_project_0 (or renamed top
+--         folder); subsidiaries defer up the chain and the
+--         dominant leases/releases. Declared seniority at install
+--         is a FLAGGED design decision (Muse proposal, not
+--         confirmed by Dbug), verified by looking up/down;
 --       - that cells are leased working downward;
 --       - the reserved sibling-pair ports and each cell's
 --         emergency zero-reserve port;
@@ -28,11 +33,17 @@
 
 ALTER TABLE bugworld_instances ADD COLUMN pair_index INTEGER;
 ALTER TABLE bugworld_instances ADD COLUMN seniority TEXT;
+ALTER TABLE bugworld_instances ADD COLUMN hierarchy_role TEXT;
+ALTER TABLE bugworld_instances ADD COLUMN parent_bughub_root TEXT;
+ALTER TABLE bugworld_instances ADD COLUMN dominant_bughub_root TEXT;
 
 ALTER TABLE port_allocation_blocks ADD COLUMN pair_index INTEGER;
 ALTER TABLE port_allocation_blocks ADD COLUMN cell_direction TEXT DEFAULT 'downward';
 ALTER TABLE port_allocation_blocks ADD COLUMN jurisdiction_authority TEXT;
 ALTER TABLE port_allocation_blocks ADD COLUMN seniority TEXT;
+ALTER TABLE port_allocation_blocks ADD COLUMN hierarchy_role TEXT;
+ALTER TABLE port_allocation_blocks ADD COLUMN dominant_bughub_root TEXT;
+ALTER TABLE port_allocation_blocks ADD COLUMN deferred_from_bughub_root TEXT;
 
 ALTER TABLE port_allocations ADD COLUMN pair_index INTEGER;
 ALTER TABLE port_allocations ADD COLUMN cell_start INTEGER;
@@ -63,6 +74,27 @@ CREATE TABLE IF NOT EXISTS port_bumps (
     FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
 );
 
+-- Central-hub hierarchy registry: every Orchestrator this hub
+-- knows, its verified role/depth, parent and dominant, the
+-- install declaration, and any declared-vs-verified mismatch.
+CREATE TABLE IF NOT EXISTS orchestrator_hierarchy (
+    bughub_root TEXT PRIMARY KEY,
+    pair_folder TEXT,
+    role TEXT,
+    dominant_kind TEXT,
+    depth INTEGER,
+    pair_index INTEGER,
+    parent_bughub_root TEXT,
+    dominant_bughub_root TEXT,
+    declared_seniority TEXT,
+    verification TEXT,
+    mismatch_json TEXT,
+    updated_at TEXT NOT NULL
+);
+
+ALTER TABLE sibling_pairs ADD COLUMN hierarchy_role TEXT;
+ALTER TABLE sibling_pairs ADD COLUMN dominant_bughub_root TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_sibling_pairs_instance
     ON sibling_pairs (instance_id);
 CREATE INDEX IF NOT EXISTS idx_port_bumps_instance
@@ -72,7 +104,8 @@ CREATE INDEX IF NOT EXISTS idx_port_allocations_pair
 
 -- Seed rows (the allocator draft seeds the same rows idempotently):
 -- ten sibling_pairs rows (pair n: UBI 5005+(n-1)*100, Orchestrator
--- 5026+(n-1)*100), ten port_reservations rows of scope
+-- ending follows the Bugworld year: 5026+(n-1)*100 in 2026,
+-- 5027+(n-1)*100 in 2027), ten port_reservations rows of scope
 -- 'sibling_pair_reserved' over each hundred-block, and sixty
 -- port_reservations rows of scope 'emergency_zero_reserve', one
 -- for the 0-ending port of every leasable cell (tens digit 4-9).

@@ -15,6 +15,16 @@
 #                       DBPA-bumped pairs are checked on their own ports).
 # Questions: exactly 1 typed phrase per run (plus a conditional root
 # acknowledgement only when a pointer exists). Idempotent on clean slate.
+#
+# HIERARCHY (Dbug, 2026-12-16): one central hub manages port bindings;
+# root .bughub = most senior dominant, otherwise the top project
+# folder Orchestrator is dominant, subsidiaries defer up, dominant
+# leases/releases ports. Delete order is deepest subsidiary first,
+# dominant last. --hierarchy-check reports the declared/observed
+# chain and deletes nothing. FLAGGED: no protocol yet to notify an
+# external dominant or update its manifest when a subsidiary project
+# is deleted, nor to release leases held in a dominant's bugbase.db
+# for pairs outside the deleted tree — this script warns instead.
 # ==============================================================================
 # ==============================================================================
 # delete_ipo_regime.v2.2-draft.sh — DRAFT v2.2, PRE-FOUNDATION
@@ -103,6 +113,7 @@ PROJECT_ROOT=""
 ROOT_MODE=false
 ROOT_PARENT="/"
 CONFIRMED=false
+HIERARCHY_CHECK=false
 
 usage() {
     cat <<'EOF_USAGE'
@@ -114,7 +125,9 @@ Usage: delete_ipo_regime.v2.2-draft2.sh
 DRAFT v2.2 second draft. --project deletes the whole nested project
 tree (one phrase: DELETE BUGWORLD PROJECT). --root deletes the root
 pair. Named roots delete one pair. Ports are read from the pair's own
-config. Exactly one typed phrase per run.
+config. Exactly one typed phrase per run. --hierarchy-check (with
+--project, --root or named roots) reports the dominant/subsidiary
+chain and deletes nothing.
 EOF_USAGE
 }
 
@@ -124,6 +137,7 @@ while [ $# -gt 0 ]; do
         --root)        ROOT_MODE=true; shift ;;
         --root-parent) ROOT_PARENT="$2"; ROOT_MODE=true; shift 2 ;;
         --confirmed)   CONFIRMED=true; shift ;;
+        --hierarchy-check) HIERARCHY_CHECK=true; shift ;;
         --dbug-root)   DBUG_ROOT="$2"; ALLOW_OUTSIDE_HOME=true; shift 2 ;;
         --bughub-root) BUGHUB_ROOT="$2"; shift 2 ;;
         --second-pair-parent) SECOND_PAIR_PARENT="$2"; shift 2 ;;
@@ -142,6 +156,55 @@ if [ "$ROOT_MODE" = "true" ]; then
     else DBUG_ROOT="$ROOT_PARENT/dbug"; BUGHUB_ROOT="$ROOT_PARENT/.bughub"; fi
     ALLOW_OUTSIDE_HOME=true
 fi
+
+# --- Hierarchy helpers (structural, name-independent) -------------------
+pair_at() { [ -d "$1/.bughub" ] || [ -d "$1/dbug" ]; }
+find_senior_above() {
+    local _dir="${1%/}"; [ -n "$_dir" ] || _dir="/"
+    while :; do
+        if pair_at "$_dir"; then printf '%s' "$_dir"; return 0; fi
+        [ "$_dir" = "/" ] && return 0
+        _dir="$(dirname "$_dir")"
+    done
+}
+list_subsidiaries() {
+    local _level="$1" _n=1
+    while [ "$_n" -le 9 ]; do
+        _level="$_level/bugworld_project_$_n"
+        pair_at "$_level" || return 0
+        printf '%s\n' "$_level"
+        _n=$((_n + 1))
+    done
+}
+# Declared hierarchy of the pair in folder $1, from its bughub.json.
+declared_hierarchy() {
+    python3 - "$1/.bughub/config/bughub.json" <<'EOF_DECLHIER' 2>/dev/null || true
+import json, sys
+try:
+    h = json.load(open(sys.argv[1])).get("hierarchy") or {}
+    print("%s rank=%s dominant=%s" % (h.get("role", "?"), h.get("seniority_rank", "?"),
+                                      h.get("dominant_bughub_root", "?")))
+except Exception:
+    print("not declared (pre-hierarchy install)")
+EOF_DECLHIER
+}
+hierarchy_report() {
+    local _own_parent="${1%/}" _above _subs
+    if [ "$_own_parent" = "/" ]; then _above=""; else _above="$(find_senior_above "$(dirname "$_own_parent")")"; fi
+    _subs="$(list_subsidiaries "$_own_parent")"
+    echo "Hierarchy for pair at $_own_parent: declared $(declared_hierarchy "$_own_parent")"
+    if [ -n "$_above" ]; then
+        echo "  look-up: senior pair above at $_above — the dominant central hub is above; this pair is a subsidiary."
+    else
+        echo "  look-up: no senior pair above — this pair is the most senior dominant (central hub)."
+    fi
+    if [ -n "$_subs" ]; then
+        echo "  look-down: subsidiary pair(s) nested below:"
+        printf '%s\n' "$_subs" | while read -r _sub; do echo "    $_sub"; done
+    else
+        echo "  look-down: no nested subsidiary pairs below."
+    fi
+}
 
 # Whole-project delete: discover nested pairs, confirm once, delete
 # deepest pair first via child runs, then remove emptied project folders.
@@ -165,8 +228,20 @@ if [ -n "$PROJECT_ROOT" ]; then
         echo "STOPPED: no sibling pair found under $PROJECT_ROOT; this does not look like a Bugworld project. Nothing will be deleted."
         exit 1
     fi
+    hierarchy_report "$PROJECT_ROOT"
+    if [ "$HIERARCHY_CHECK" = "true" ]; then
+        echo "Hierarchy check complete. Nothing has been deleted."
+        exit 0
+    fi
+    _senior_above="$(find_senior_above "$(dirname "$PROJECT_ROOT")")"
+    if [ -n "$_senior_above" ]; then
+        echo "NOTE: the dominant central hub at $_senior_above/.bughub is OUTSIDE this project and will NOT be touched."
+        echo "Its hierarchy manifest/leases for this project will be stale afterwards (no notification protocol yet — flagged)."
+    else
+        echo "NOTE: this project's top Orchestrator is the dominant central hub; deleting deepest-first releases subsidiary leases before the dominant itself goes."
+    fi
     echo "BUGWORLD PROJECT DELETE"
-    echo "This will stop the services and delete ${#_pairs[@]} sibling pair(s), deepest first:"
+    echo "This will stop the services and delete ${#_pairs[@]} sibling pair(s), deepest first (subsidiaries before dominant):"
     for _p in "${_pairs[@]}"; do echo "  $_p/dbug + $_p/.bughub"; done
     echo "then the project folder $PROJECT_ROOT itself. This cannot be undone."
     echo "It will NOT touch any pair outside $PROJECT_ROOT."
@@ -250,7 +325,13 @@ fi
 # Live RUN5, checked 2026-12-09 06:50 GMT:
 #   orchestrator PID 5889: cmdline "node main.js" (NO $HOME in it),
 #     cwd $HOME/.bughub/src, exe /usr/bin/node
-#   server PID 5923: cmdline "python3 -u $HOME/dbug/superid/.../server.py",
+#   server PID 5923: cmdline "python3 -u $HOME/dbug/superid/.../server.py"
+#     (that run's GUID_BA had an uppercase letter; per the 2026-12-16
+#     correction the type directory is superid only then, id for an
+#     all-digits GUID_BA, undefined otherwise — OPEN-V22-5). The check
+#     below matches on the dbug root prefix, never on the type
+#     directory, so server.py is found under whichever type directory
+#     the install used.
 #     cwd $HOME, exe /usr/bin/python3.12
 # So cmdline alone is NOT enough for the orchestrator — its cwd is the
 # proof. A process is ours only if its cmdline names our folders, or its
@@ -353,6 +434,16 @@ if [ "$DELETE_SECOND_PAIR" = "true" ] && [ "$SECOND_PAIR_ONLY" != "true" ]; then
         --bughub-root "$SECOND_PAIR_PARENT/.bughub"
     echo "Second pair deleted. Now the root pair."
     echo ""
+fi
+
+hierarchy_report "$PARENT_DIR"
+if pair_at "$PARENT_DIR/bugworld_project_0"; then
+    echo "  look-down: project at $PARENT_DIR/bugworld_project_0 sits below this pair and will NOT be deleted by this run."
+    echo "  WARNING: if this pair is its dominant, deleting it leaves that project without its central hub (leases/manifest orphaned — flagged)."
+fi
+if [ "$HIERARCHY_CHECK" = "true" ]; then
+    echo "Hierarchy check complete. Nothing has been deleted."
+    exit 0
 fi
 
 echo "BUGWORLD 2026 - DELETING YOUR TENANCY AND CONTROL FOLDER"

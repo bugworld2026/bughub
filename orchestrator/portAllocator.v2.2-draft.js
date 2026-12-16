@@ -52,10 +52,35 @@
  * bugworld_instances.pair_index if that column exists, or
  * config.pairIndex), because cells are leased inside one pair's
  * hundred-block and nowhere else.
+ *
+ * Hierarchy (Dbug, 2026-12-16): one central hub manages bindings.
+ * A .bughub at the root has priority — top, most senior dominant,
+ * "number one boss". Otherwise the bugworld_project_0 (or
+ * user-renamed top folder) Orchestrator is most senior dominant.
+ * Subsidiary, less-dominant Orchestrators defer up the chain: they
+ * answer their own allocations but check up the line, and the
+ * dominant leases ports and releases them to avoid collision. A
+ * renamed top folder is determined by looking UP (is there a root
+ * .bughub / parent pair above?) and DOWN (is bugworld_project_1
+ * nested inside?).
+ *
+ * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ * declared at install (config/bughub.json port_doctrine, mirrored
+ * in bugbase.db) was Muse's proposal. This draft implements it as
+ * a declaration that is VERIFIED by the look-up/down filesystem
+ * check; the filesystem wins. On a declared-vs-verified mismatch
+ * the allocator fails closed (409, no lease) and records the
+ * mismatch in bugbase.db, rather than self-promoting to dominant
+ * or leasing under a stale declaration. A subsidiary whose
+ * dominant is unreachable also fails closed (503, no local lease).
+ * Both behaviours need Dbug's ruling before lock.
  */
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
+const path = require('node:path');
 
 const CELL_SIZE = 10;
 const USABLE_PORTS_PER_CELL = 9; // the 0-ending port is emergency reserve
@@ -72,49 +97,132 @@ const DBPA_BUMP = 10000;
 const MAX_TCP_PORT = 65535;
 const ALLOCATION_STRATEGY = 'sibling_pair_cellular_downward_v2_2';
 const ALLOCATION_MODE = '6x9';
+// Bugworld year drives the Orchestrator port ending (5026 in 2026,
+// 5027 in 2027, ...). It is NOT derived from the calendar date:
+// Bugworld years turn at the Chinese New Year new moon, so the
+// year is declared in config (port_doctrine.bugworld_year).
+const DEFAULT_BUGWORLD_YEAR = 2026;
+
+/*
+ * Canonical root services (Dbug, 2026-12-16). 2000/2010/2020 are
+ * emergency-reserved. The Orchestrator port follows the Bugworld
+ * year (2026, then 2027, ...); every other allocation is fixed.
+ * Scenario-two instances mirror the same offsets in their pair
+ * hundred-block (5000-5040, 5100-5140, ... 5900-5940), so e.g.
+ * tiangan-core is 5001 in pair 1 and 5101 in pair 2, UBI is
+ * 5005/5105, and the Orchestrator is 5026/5126 in Bugworld 2026.
+ */
+const CANONICAL_SERVICES = [
+    { name: 'emergency-reserve-2000', root_port: 2000, emergency_reserve: true },
+    { name: 'tiangan-core', root_port: 2001 },
+    { name: 'agent-dashboard', root_port: 2002 },
+    { name: 'alias-monitor', root_port: 2003 },
+    { name: 'uci', root_port: 2004 },
+    { name: 'ubi', root_port: 2005 },
+    { name: 'script-writer', root_port: 2006 },
+    { name: 'peer-api', root_port: 2007 },
+    { name: 'bug-switch-control', root_port: 2008 },
+    { name: 'first-foundation', root_port: 2009 },
+    { name: 'emergency-reserve-2010', root_port: 2010, emergency_reserve: true },
+    { name: 'theia-blueprint', root_port: 2011 },
+    { name: 'gaia-machine', root_port: 2012 },
+    { name: 'operations-report', root_port: 2013 },
+    { name: 'encoder-model', root_port: 2014 },
+    { name: 'secret-moon', root_port: 2015 },
+    { name: 'bbc-book-editor', root_port: 2016 },
+    { name: 'multiplayer-api', root_port: 2017 },
+    { name: 'bank-account-manager', root_port: 2018 },
+    { name: 'second-foundation', root_port: 2019 },
+    { name: 'emergency-reserve-2020', root_port: 2020, emergency_reserve: true },
+    { name: 'dsa1', root_port: 2021 },
+    { name: 'bughub-orchestrator', root_port: 2026, follows_bugworld_year: true }
+];
+
+function orchestratorEndingForYear(bugworldYear) {
+    const year = bugworldYear === undefined || bugworldYear === null
+        ? DEFAULT_BUGWORLD_YEAR
+        : bugworldYear;
+
+    if (!Number.isInteger(year) || year < 2026 || year > 2031) {
+        throw new RangeError(
+            `bugworld_year must be an integer between 2026 and 2031: ${year}`
+        );
+    }
+
+    return year % 100;
+}
+
+function canonicalRootServices(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const ending = orchestratorEndingForYear(bugworldYear);
+
+    return CANONICAL_SERVICES.map(service => ({
+        name: service.name,
+        port: service.follows_bugworld_year ? 2000 + ending : service.root_port,
+        emergency_reserve: service.emergency_reserve === true,
+        follows_bugworld_year: service.follows_bugworld_year === true
+    }));
+}
+
+function canonicalServicesForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const pair = siblingPairPorts(pairIndex, bugworldYear);
+
+    return canonicalRootServices(bugworldYear).map(service => ({
+        name: service.name,
+        // Mirror the root offset (2001 -> +1) into the pair block
+        // (5001, 5101, ...). The Orchestrator offset is the year
+        // ending, which siblingPairPorts already applied.
+        port: pair.block_start + (service.port - 2000),
+        emergency_reserve: service.emergency_reserve,
+        follows_bugworld_year: service.follows_bugworld_year
+    }));
+}
 
 function isValidPairIndex(pairIndex) {
     return Number.isInteger(pairIndex) && pairIndex >= 1 && pairIndex <= MAX_PAIRS;
 }
 
-function siblingPairPorts(pairIndex) {
+function siblingPairPorts(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
     if (!isValidPairIndex(pairIndex)) {
         throw new RangeError(`pair_index must be an integer between 1 and ${MAX_PAIRS}`);
     }
 
     const offset = (pairIndex - 1) * PAIR_STEP;
+    const blockStart = SERIES_START + offset;
 
     return {
         pair_index: pairIndex,
-        block_start: SERIES_START + offset,
-        block_end: SERIES_START + offset + 99,
+        bugworld_year: bugworldYear,
+        block_start: blockStart,
+        block_end: blockStart + 99,
         unelevated_ubi_port: UBI_BASE_PORT + offset,
-        orchestrator_port: ORCHESTRATOR_BASE_PORT + offset
+        // Orchestrator ending follows the Bugworld year:
+        // 5026/5126/.../5926 in 2026, 5027/5127/... in 2027.
+        orchestrator_port: blockStart + orchestratorEndingForYear(bugworldYear)
     };
 }
 
-function siblingPairTable() {
+function siblingPairTable(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
     const table = [];
 
     for (let pairIndex = 1; pairIndex <= MAX_PAIRS; pairIndex++) {
-        table.push(siblingPairPorts(pairIndex));
+        table.push(siblingPairPorts(pairIndex, bugworldYear));
     }
 
     return table;
 }
 
-function reservedSiblingPorts() {
+function reservedSiblingPorts(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
     const ports = [];
 
-    for (const pair of siblingPairTable()) {
+    for (const pair of siblingPairTable(bugworldYear)) {
         ports.push(pair.unelevated_ubi_port, pair.orchestrator_port);
     }
 
     return ports.sort((a, b) => a - b);
 }
 
-function isReservedSiblingPort(port) {
-    return reservedSiblingPorts().includes(port);
+function isReservedSiblingPort(port, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    return reservedSiblingPorts(bugworldYear).includes(port);
 }
 
 function isEmergencyReservePort(port) {
@@ -126,8 +234,8 @@ function isEmergencyReservePort(port) {
  * working down from the top, tens digit 9 first, 4 last. Cells with
  * tens digit 0-3 are never leased; the year endings 26-31 live there.
  */
-function cellsForPair(pairIndex) {
-    const pair = siblingPairPorts(pairIndex);
+function cellsForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const pair = siblingPairPorts(pairIndex, bugworldYear);
 
     return CELL_TENS_DIGITS_DOWNWARD.map(tensDigit => {
         const cellStart = pair.block_start + tensDigit * CELL_SIZE;
@@ -156,16 +264,16 @@ function usablePortsInCell(cellStart) {
     return ports;
 }
 
-function isLeasableCellPort(pairIndex, port) {
+function isLeasableCellPort(pairIndex, port, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
     if (!isValidPairIndex(pairIndex) || !Number.isInteger(port)) {
         return false;
     }
 
-    if (isEmergencyReservePort(port) || isReservedSiblingPort(port)) {
+    if (isEmergencyReservePort(port) || isReservedSiblingPort(port, bugworldYear)) {
         return false;
     }
 
-    return cellsForPair(pairIndex).some(cell =>
+    return cellsForPair(pairIndex, bugworldYear).some(cell =>
         port >= cell.cell_start && port <= cell.cell_end
     );
 }
@@ -212,6 +320,301 @@ async function resolveDbpaPort(port, isAvailable) {
 }
 
 
+/*
+ * ------------------------------------------------------------------
+ * Port-allocation hierarchy determination (Dbug, 2026-12-16).
+ *
+ * One central hub manages bindings. Dominance, most senior first:
+ *   1. a .bughub at the root ("number one boss");
+ *   2. otherwise the bugworld_project_0 Orchestrator, or the
+ *      user-renamed top folder's Orchestrator;
+ *   3. subsidiary Orchestrators nested below (bugworld_project_1
+ *      inside the top folder, bugworld_project_2 inside that, ...),
+ *      each deferring up the chain to the dominant.
+ *
+ * Determination is by looking UP and DOWN the filesystem from this
+ * pair's .bughub directory. Only directory existence is checked;
+ * no ancestor config, database or vault contents are read.
+ *   - Look up: every ancestor folder that itself contains a
+ *     .bughub is a senior pair folder. The nearest is the parent,
+ *     the topmost is the dominant. This finds a root .bughub above
+ *     a bugworld_project_0, and the top folder above a subsidiary.
+ *   - Look down: a nested bugworld_project_1/.bughub inside this
+ *     pair folder confirms this folder is the top of a scenario-two
+ *     chain — which is how a renamed top folder (not literally
+ *     called bugworld_project_0) is recognised as top.
+ *
+ * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ * declared at install in config/bughub.json port_doctrine (and
+ * mirrored in bugbase.db) was Muse's proposal. Here the
+ * declaration is treated as a claim to be verified by look-up/down;
+ * the filesystem wins, and a mismatch is reported (and, in the
+ * allocator, fails closed) instead of being silently obeyed.
+ * ------------------------------------------------------------------
+ */
+
+const PROJECT_FOLDER_PATTERN = /^bugworld_project_([0-9])$/;
+
+function projectIndexForFolderName(folderName) {
+    const match = PROJECT_FOLDER_PATTERN.exec(folderName || '');
+
+    return match ? Number(match[1]) : null;
+}
+
+function normalizeDeclaredHierarchy(declared) {
+    if (!declared) {
+        return null;
+    }
+
+    if (typeof declared === 'string') {
+        return { seniority: declared };
+    }
+
+    return {
+        role: declared.role || null,
+        seniority: declared.seniority === undefined ? null : declared.seniority,
+        depth: declared.depth === undefined ? null : declared.depth,
+        pair_index: declared.pair_index === undefined ? null : declared.pair_index,
+        parent_bughub_root: declared.parent_bughub_root || null,
+        dominant_bughub_root: declared.dominant_bughub_root || null
+    };
+}
+
+function declaredDominanceClaim(declared) {
+    if (!declared) {
+        return null;
+    }
+
+    const words = [declared.role, declared.seniority]
+        .filter(value => typeof value === 'string')
+        .map(value => value.toLowerCase());
+
+    if (words.some(word =>
+        ['dominant', 'root', 'top', 'most_senior', 'number_one_boss'].includes(word))) {
+        return 'dominant';
+    }
+
+    if (words.some(word =>
+        ['subsidiary', 'junior', 'less_dominant', 'deferring'].includes(word))) {
+        return 'subsidiary';
+    }
+
+    // Legacy labels such as 'pair-2' name a pair, not a dominance
+    // claim, so they neither confirm nor contradict verification.
+    return null;
+}
+
+function determineHierarchy(options = {}) {
+    const exists = options.existsSync || fs.existsSync;
+    const declared = normalizeDeclaredHierarchy(options.declared);
+
+    if (!options.bughubRoot) {
+        return {
+            determined: false,
+            verification: 'unverified_no_bughub_root',
+            role: null,
+            is_dominant: null,
+            depth: null,
+            declared,
+            mismatch: null,
+            evidence: {}
+        };
+    }
+
+    const bughubRoot = path.resolve(options.bughubRoot);
+
+    if (path.basename(bughubRoot) !== '.bughub') {
+        // BUGHUB_ROOT is expected to be the .bughub directory
+        // itself. Anything else (e.g. a test boot root mimicking
+        // .bughub contents) cannot be placed in the hierarchy by
+        // look-up/down, so say so rather than guessing dominance.
+        return {
+            determined: false,
+            verification: 'unverified_bughub_root_not_dot_bughub',
+            bughub_root: bughubRoot,
+            role: null,
+            is_dominant: null,
+            depth: null,
+            declared,
+            mismatch: null,
+            evidence: { bughub_root_basename: path.basename(bughubRoot) }
+        };
+    }
+
+    const pairFolder = path.dirname(bughubRoot);
+    const pairFolderName = path.basename(pairFolder);
+    const projectIndex = projectIndexForFolderName(pairFolderName);
+
+    // Look down: nested next project confirms a chain below us.
+    const nestedProject1 = exists(path.join(pairFolder, 'bugworld_project_1', '.bughub'));
+    const nestedNextProject = projectIndex === null
+        ? nestedProject1
+        : exists(path.join(
+            pairFolder, `bugworld_project_${projectIndex + 1}`, '.bughub'));
+    const siblingDbug = exists(path.join(pairFolder, 'dbug'));
+
+    // Look up: senior pair folders above us, nearest first. An
+    // ancestor containing a .bughub is a senior pair; the topmost
+    // such ancestor is the dominant (root .bughub if there is one,
+    // otherwise the top project folder).
+    const seniorAncestors = [];
+    let ancestor = path.dirname(pairFolder);
+
+    while (true) {
+        if (exists(path.join(ancestor, '.bughub'))) {
+            seniorAncestors.push({
+                pair_folder: ancestor,
+                bughub_root: path.join(ancestor, '.bughub'),
+                folder_name: path.basename(ancestor),
+                project_index: projectIndexForFolderName(path.basename(ancestor))
+            });
+        }
+
+        const parent = path.dirname(ancestor);
+
+        if (parent === ancestor) {
+            break;
+        }
+
+        ancestor = parent;
+    }
+
+    const depth = seniorAncestors.length;
+    const isDominant = depth === 0;
+    const parentNode = seniorAncestors[0] || null;
+    const dominantNode = seniorAncestors[seniorAncestors.length - 1] || null;
+
+    let role;
+    let dominantKind = null;
+
+    if (!isDominant) {
+        role = 'subsidiary';
+    } else if (projectIndex === 0) {
+        role = 'dominant';
+        dominantKind = 'bugworld_project_0_top';
+    } else if (projectIndex !== null) {
+        // Named bugworld_project_N (N>=1) but no senior ancestor:
+        // the chain above is missing (moved/orphaned install).
+        role = 'dominant';
+        dominantKind = 'orphaned_project_top';
+    } else if (nestedProject1) {
+        role = 'dominant';
+        dominantKind = 'renamed_top_folder';
+    } else {
+        // A lone .bughub+dbug pair with nothing nested below is
+        // dominant either way, but the filesystem alone cannot
+        // tell a root pair from a single-instance renamed top
+        // folder: both look identical. The install declaration
+        // (or Dbug's ruling) must settle which; see open questions.
+        role = 'dominant';
+        dominantKind = 'root_or_standalone_top';
+    }
+
+    if (!isDominant) {
+        const dominantProjectIndex = dominantNode.project_index;
+
+        dominantKind = dominantProjectIndex === 0
+            ? 'bugworld_project_0_top'
+            : dominantProjectIndex !== null
+                ? 'project_top'
+                : exists(path.join(dominantNode.pair_folder, 'bugworld_project_1', '.bughub'))
+                    ? 'renamed_top_folder'
+                    : 'root';
+    }
+
+    // Pair index inferred from position: project_N is pair N+1;
+    // a renamed/standalone top is pair 1; a root .bughub is the
+    // canonical root pair and is not assigned a 5000-series pair
+    // index here (open question for Dbug when root and
+    // bugworld_project_0 coexist).
+    const inferredPairIndex = projectIndex !== null
+        ? projectIndex + 1
+        : dominantKind === 'renamed_top_folder'
+            ? 1
+            : null;
+
+    const verification = !isDominant || projectIndex === 0 || nestedProject1
+        ? 'verified_look_up_down'
+        : dominantKind === 'orphaned_project_top'
+            ? 'partially_verified_orphaned_project'
+            : 'partially_verified_no_nested_project_1';
+
+    const hierarchy = {
+        determined: true,
+        verification,
+        bughub_root: bughubRoot,
+        pair_folder: pairFolder,
+        pair_folder_name: pairFolderName,
+        project_index: projectIndex,
+        inferred_pair_index: inferredPairIndex,
+        role,
+        is_dominant: isDominant,
+        dominant_kind: dominantKind,
+        depth,
+        parent_bughub_root: parentNode ? parentNode.bughub_root : null,
+        parent_pair_folder: parentNode ? parentNode.pair_folder : null,
+        dominant_bughub_root: isDominant ? bughubRoot : dominantNode.bughub_root,
+        dominant_pair_folder: isDominant ? pairFolder : dominantNode.pair_folder,
+        chain_bughub_roots: [
+            ...seniorAncestors.map(node => node.bughub_root).reverse(),
+            bughubRoot
+        ],
+        declared,
+        mismatch: null,
+        evidence: {
+            look_up_senior_ancestors: seniorAncestors.map(node => node.bughub_root),
+            look_down_nested_bugworld_project_1: nestedProject1,
+            look_down_nested_next_project: nestedNextProject,
+            sibling_dbug_present: siblingDbug
+        }
+    };
+
+    hierarchy.mismatch = hierarchyMismatch(hierarchy, declared);
+
+    return hierarchy;
+}
+
+function hierarchyMismatch(hierarchy, declared) {
+    if (!declared || !hierarchy.determined) {
+        return null;
+    }
+
+    const reasons = [];
+    const claim = declaredDominanceClaim(declared);
+
+    if (claim === 'dominant' && !hierarchy.is_dominant) {
+        reasons.push('declared_dominant_but_senior_orchestrator_exists_above');
+    }
+
+    if (claim === 'subsidiary' && hierarchy.is_dominant) {
+        reasons.push('declared_subsidiary_but_verified_dominant');
+    }
+
+    if (declared.depth !== null && declared.depth !== hierarchy.depth) {
+        reasons.push(
+            `declared_depth_${declared.depth}_but_verified_depth_${hierarchy.depth}`);
+    }
+
+    if (declared.pair_index !== null
+        && hierarchy.inferred_pair_index !== null
+        && declared.pair_index !== hierarchy.inferred_pair_index) {
+        reasons.push(
+            `declared_pair_index_${declared.pair_index}_but_inferred_${hierarchy.inferred_pair_index}`);
+    }
+
+    for (const [field, verified] of [
+        ['parent_bughub_root', hierarchy.parent_bughub_root],
+        ['dominant_bughub_root', hierarchy.dominant_bughub_root]
+    ]) {
+        if (declared[field]
+            && path.resolve(declared[field]) !== (verified ? path.resolve(verified) : null)) {
+            reasons.push(`declared_${field}_does_not_match_verified`);
+        }
+    }
+
+    return reasons.length === 0 ? null : { reasons, declared };
+}
+
 function tableExists(database, tableName) {
     return database.prepare(`
         SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?
@@ -247,10 +650,16 @@ function ensureColumn(database, tableName, columnName, columnDefinition) {
 function ensureV22Schema(database) {
     ensureColumn(database, 'bugworld_instances', 'pair_index', 'INTEGER');
     ensureColumn(database, 'bugworld_instances', 'seniority', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'parent_bughub_root', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'dominant_bughub_root', 'TEXT');
     ensureColumn(database, 'port_allocation_blocks', 'pair_index', 'INTEGER');
     ensureColumn(database, 'port_allocation_blocks', 'cell_direction', "TEXT DEFAULT 'downward'");
     ensureColumn(database, 'port_allocation_blocks', 'jurisdiction_authority', 'TEXT');
     ensureColumn(database, 'port_allocation_blocks', 'seniority', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'dominant_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'deferred_from_bughub_root', 'TEXT');
     ensureColumn(database, 'port_allocations', 'pair_index', 'INTEGER');
     ensureColumn(database, 'port_allocations', 'cell_start', 'INTEGER');
 
@@ -287,7 +696,30 @@ function ensureV22Schema(database) {
             ON port_bumps (instance_id);
         CREATE INDEX IF NOT EXISTS idx_port_allocations_pair
             ON port_allocations (pair_index, cell_start);
+
+        -- Central-hub hierarchy registry: every Orchestrator this
+        -- hub knows about, its verified role/depth, its parent and
+        -- its dominant. The dominant's bugbase.db is the record
+        -- subsidiaries defer to; a subsidiary mirrors its own chain
+        -- here so its deferral is auditable locally too.
+        CREATE TABLE IF NOT EXISTS orchestrator_hierarchy (
+            bughub_root TEXT PRIMARY KEY,
+            pair_folder TEXT,
+            role TEXT,
+            dominant_kind TEXT,
+            depth INTEGER,
+            pair_index INTEGER,
+            parent_bughub_root TEXT,
+            dominant_bughub_root TEXT,
+            declared_seniority TEXT,
+            verification TEXT,
+            mismatch_json TEXT,
+            updated_at TEXT NOT NULL
+        );
     `);
+
+    ensureColumn(database, 'sibling_pairs', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'sibling_pairs', 'dominant_bughub_root', 'TEXT');
 }
 
 /*
@@ -297,7 +729,7 @@ function ensureV22Schema(database) {
  * reservation over 5000-5999 is marked released (deprecated), not
  * deleted, so the history stays readable.
  */
-function seedReservations(database, now) {
+function seedReservations(database, now, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
     if (!tableExists(database, 'port_reservations')) {
         return;
     }
@@ -309,7 +741,7 @@ function seedReservations(database, now) {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    for (const pair of siblingPairTable()) {
+    for (const pair of siblingPairTable(bugworldYear)) {
         database.prepare(`
             INSERT INTO sibling_pairs (
                 pair_index, block_start, block_end, unelevated_ubi_port,
@@ -337,7 +769,7 @@ function seedReservations(database, now) {
             now
         );
 
-        for (const cell of cellsForPair(pair.pair_index)) {
+        for (const cell of cellsForPair(pair.pair_index, bugworldYear)) {
             insertReservation.run(
                 `emergency-zero-pair-${pair.pair_index}-cell-${cell.cell_start}`,
                 cell.emergency_reserve_port,
@@ -408,6 +840,157 @@ function recordDbpaBump(database, bump, now) {
     return bumpId;
 }
 
+/*
+ * Record a determined hierarchy in bugbase.db: this Orchestrator,
+ * its parent and its dominant in orchestrator_hierarchy, plus a
+ * lifecycle audit event. Everything through the database.
+ */
+function recordHierarchy(database, hierarchy, now) {
+    if (!hierarchy || !hierarchy.determined
+        || !tableExists(database, 'orchestrator_hierarchy')) {
+        return;
+    }
+
+    const upsert = database.prepare(`
+        INSERT INTO orchestrator_hierarchy (
+            bughub_root, pair_folder, role, dominant_kind, depth,
+            pair_index, parent_bughub_root, dominant_bughub_root,
+            declared_seniority, verification, mismatch_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(bughub_root) DO UPDATE SET
+            pair_folder = excluded.pair_folder,
+            role = excluded.role,
+            dominant_kind = excluded.dominant_kind,
+            depth = excluded.depth,
+            pair_index = excluded.pair_index,
+            parent_bughub_root = excluded.parent_bughub_root,
+            dominant_bughub_root = excluded.dominant_bughub_root,
+            declared_seniority = excluded.declared_seniority,
+            verification = excluded.verification,
+            mismatch_json = excluded.mismatch_json,
+            updated_at = excluded.updated_at
+    `);
+
+    const declaredSeniority = hierarchy.declared
+        ? (hierarchy.declared.role || hierarchy.declared.seniority || null)
+        : null;
+
+    upsert.run(
+        hierarchy.bughub_root,
+        hierarchy.pair_folder,
+        hierarchy.role,
+        hierarchy.dominant_kind,
+        hierarchy.depth,
+        hierarchy.inferred_pair_index,
+        hierarchy.parent_bughub_root,
+        hierarchy.dominant_bughub_root,
+        declaredSeniority === null ? null : String(declaredSeniority),
+        hierarchy.verification,
+        hierarchy.mismatch ? JSON.stringify(hierarchy.mismatch) : null,
+        now
+    );
+
+    // Parent and dominant stubs, so the chain is readable from any
+    // one bugbase.db. Their own rows are completed when they run.
+    for (const [bughubRoot, role] of [
+        [hierarchy.parent_bughub_root, 'parent'],
+        [hierarchy.dominant_bughub_root, 'dominant']
+    ]) {
+        if (bughubRoot && bughubRoot !== hierarchy.bughub_root) {
+            database.prepare(`
+                INSERT OR IGNORE INTO orchestrator_hierarchy (
+                    bughub_root, pair_folder, role, updated_at
+                ) VALUES (?, ?, ?, ?)
+            `).run(bughubRoot, path.dirname(bughubRoot), role, now);
+        }
+    }
+
+    recordLifecycleEvent(
+        database,
+        null,
+        hierarchy.mismatch ? 'hierarchy_mismatch_detected' : 'hierarchy_determined',
+        {
+            bughub_root: hierarchy.bughub_root,
+            role: hierarchy.role,
+            dominant_kind: hierarchy.dominant_kind,
+            depth: hierarchy.depth,
+            parent_bughub_root: hierarchy.parent_bughub_root,
+            dominant_bughub_root: hierarchy.dominant_bughub_root,
+            verification: hierarchy.verification,
+            mismatch: hierarchy.mismatch
+        },
+        now
+    );
+}
+
+/*
+ * Default deferral transport: HTTP to the dominant Orchestrator's
+ * lease endpoints. Tests inject an in-process client instead, so
+ * no real port is bound or contacted. The dominant is the central
+ * hub: it leases and releases, the subsidiary only forwards.
+ */
+function createHttpDominantClient(options = {}) {
+    const baseUrl = (options.baseUrl || '').replace(/\/$/, '');
+    const apiPrefix = options.apiPrefix || '/bughub/v1';
+    const timeoutMs = options.timeoutMs || 5000;
+
+    function call(method, route, body) {
+        return new Promise((resolve, reject) => {
+            const url = new URL(`${baseUrl}${apiPrefix}${route}`);
+            const transport = url.protocol === 'https:' ? https : http;
+            const payload = body === undefined ? null : JSON.stringify(body);
+
+            const request = transport.request(url, {
+                method,
+                timeout: timeoutMs,
+                headers: payload
+                    ? {
+                        'Content-Type': 'application/json',
+                        'Content-Length': Buffer.byteLength(payload)
+                    }
+                    : {}
+            }, response => {
+                let raw = '';
+
+                response.on('data', chunk => { raw += chunk; });
+                response.on('end', () => {
+                    try {
+                        resolve({
+                            status: response.statusCode,
+                            body: raw ? JSON.parse(raw) : {}
+                        });
+                    } catch (error) {
+                        reject(new Error(
+                            `Dominant Orchestrator returned non-JSON: ${error.message}`));
+                    }
+                });
+            });
+
+            request.on('timeout', () => {
+                request.destroy(new Error(
+                    `Dominant Orchestrator at ${baseUrl} timed out after ${timeoutMs}ms`));
+            });
+            request.on('error', reject);
+
+            if (payload) {
+                request.write(payload);
+            }
+
+            request.end();
+        });
+    }
+
+    return {
+        requestLease: payload => call('POST', '/port-leases/request', payload),
+        releaseLease: blockId => call(
+            'POST', `/port-leases/${encodeURIComponent(blockId)}/release`, {}),
+        getLease: blockId => call(
+            'GET', `/port-leases/${encodeURIComponent(blockId)}`),
+        verifyLease: blockId => call(
+            'POST', `/port-leases/${encodeURIComponent(blockId)}/verify`, {})
+    };
+}
+
 function createPortAllocator(database, config, logger) {
     function ensureAllocationSchema() {
         const columns = database.prepare(`
@@ -422,9 +1005,66 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
+    const bugworldYear = config && config.bugworldYear !== undefined
+        ? config.bugworldYear
+        : DEFAULT_BUGWORLD_YEAR;
+
+    // Throws on an out-of-range declared year rather than leasing
+    // under a wrong Orchestrator ending.
+    orchestratorEndingForYear(bugworldYear);
+
+    /*
+     * Hierarchy: supplied by config (config.v2.2-draft.js determines
+     * it), or determined here from config.bughubRoot. With neither,
+     * this is a legacy/standalone allocator and leases locally as
+     * before. Declared seniority (config.seniority /
+     * config.hierarchyDeclaration) is a claim verified by
+     * look-up/down — flagged design decision, not confirmed by Dbug.
+     */
+    const hierarchy = config && config.hierarchy
+        ? config.hierarchy
+        : config && config.bughubRoot
+            ? determineHierarchy({
+                bughubRoot: config.bughubRoot,
+                declared: config.hierarchyDeclaration
+                    || (config.seniority !== undefined
+                        ? { seniority: config.seniority, pair_index: config.pairIndex }
+                        : null)
+            })
+            : null;
+
+    const isSubsidiary = Boolean(
+        hierarchy && hierarchy.determined && hierarchy.is_dominant === false);
+    const hierarchyMismatchDetected = Boolean(hierarchy && hierarchy.mismatch);
+
+    /*
+     * Deferral transport to the dominant. An injected client wins
+     * (tests); otherwise an HTTP client to the configured dominant
+     * URL. config.dominantClient === null disables deferral, in
+     * which case a subsidiary fails closed instead of leasing
+     * locally behind the dominant's back.
+     */
+    const dominantClient = config && config.dominantClient !== undefined
+        ? config.dominantClient
+        : config && config.dominantOrchestratorUrl
+            ? createHttpDominantClient({
+                baseUrl: config.dominantOrchestratorUrl,
+                apiPrefix: config.apiPrefix
+            })
+            : null;
+
     ensureAllocationSchema();
     ensureV22Schema(database);
-    seedReservations(database, new Date().toISOString());
+    seedReservations(database, new Date().toISOString(), bugworldYear);
+    recordHierarchy(database, hierarchy, new Date().toISOString());
+
+    if (hierarchyMismatchDetected && logger && logger.warn) {
+        logger.warn('Declared seniority does not match verified hierarchy', {
+            bughub_root: hierarchy.bughub_root,
+            role: hierarchy.role,
+            mismatch: hierarchy.mismatch
+        });
+    }
 
     function instanceHasPairIndexColumn() {
         return database.prepare(`
@@ -432,7 +1072,14 @@ function createPortAllocator(database, config, logger) {
         `).all().map(column => column.name).includes('pair_index');
     }
 
-    function isPortAvailable(port) {
+    async function isPortAvailable(port) {
+        // Injectable checker (tests simulate occupation without
+        // binding any real port). Production behaviour is the
+        // bind-probe below.
+        if (config && typeof config.isPortAvailable === 'function') {
+            return Boolean(await config.isPortAvailable(port));
+        }
+
         return new Promise(resolve => {
             const server = http.createServer();
 
@@ -571,7 +1218,7 @@ function createPortAllocator(database, config, logger) {
         const selectedCells = [];
         const rejectedCells = [];
 
-        for (const cell of cellsForPair(pairIndex)) {
+        for (const cell of cellsForPair(pairIndex, bugworldYear)) {
             if (selectedCells.length >= cellsRequired) {
                 break;
             }
@@ -642,12 +1289,138 @@ function createPortAllocator(database, config, logger) {
         return null;
     }
 
+    function hierarchySummary() {
+        if (!hierarchy) {
+            return null;
+        }
+
+        return {
+            determined: hierarchy.determined,
+            verification: hierarchy.verification,
+            role: hierarchy.role,
+            is_dominant: hierarchy.is_dominant,
+            dominant_kind: hierarchy.dominant_kind || null,
+            depth: hierarchy.depth,
+            bughub_root: hierarchy.bughub_root || null,
+            parent_bughub_root: hierarchy.parent_bughub_root || null,
+            dominant_bughub_root: hierarchy.dominant_bughub_root || null,
+            mismatch: hierarchy.mismatch || null
+        };
+    }
+
     function jurisdiction() {
         return {
-            authority: 'bughub_orchestrator',
-            seniority: config && config.seniority !== undefined ? config.seniority : null,
+            authority: isSubsidiary
+                ? 'dominant_bughub_orchestrator_via_deferral'
+                : 'bughub_orchestrator',
+            seniority: hierarchy && hierarchy.determined
+                ? hierarchy.role
+                : config && config.seniority !== undefined ? config.seniority : null,
+            hierarchy: hierarchySummary(),
             guarantee: 'better_chance_not_absolute',
             on_collision: 'apply_dbpa_strategy_bump_by_10000'
+        };
+    }
+
+    function describeHierarchy() {
+        return {
+            status: 200,
+            body: {
+                bugworld_year: bugworldYear,
+                hierarchy: hierarchySummary(),
+                chain_bughub_roots: hierarchy && hierarchy.chain_bughub_roots
+                    ? hierarchy.chain_bughub_roots
+                    : null,
+                evidence: hierarchy ? hierarchy.evidence : null,
+                deferral: {
+                    required: isSubsidiary,
+                    transport_configured: dominantClient !== null,
+                    dominant_bughub_root: hierarchy
+                        ? hierarchy.dominant_bughub_root || null
+                        : null
+                },
+                canonical_root_services: canonicalRootServices(bugworldYear)
+            }
+        };
+    }
+
+    /*
+     * Declared-vs-verified mismatch: fail closed. Leasing under a
+     * stale declaration (e.g. still claiming dominant after a root
+     * .bughub appeared above, or after the folder was moved) is
+     * exactly how two hubs end up managing the same bindings.
+     * FLAGGED design decision for Dbug's ruling.
+     */
+    function hierarchyMismatchRefusal(action) {
+        recordLifecycleEvent(database, null, 'port_lease_refused', {
+            reason: 'hierarchy_mismatch',
+            action,
+            mismatch: hierarchy.mismatch,
+            verified_role: hierarchy.role,
+            dominant_bughub_root: hierarchy.dominant_bughub_root
+        }, new Date().toISOString());
+
+        return {
+            status: 409,
+            body: {
+                error: 'Declared seniority does not match verified hierarchy',
+                hierarchy: hierarchySummary(),
+                mismatch: hierarchy.mismatch,
+                policy: 'Seniority declared at install is verified by looking up (root .bughub / parent) and down (nested bugworld_project_1); the filesystem wins and no lease is granted under a mismatched declaration.',
+                workaround: 'Correct port_doctrine seniority/hierarchy in config/bughub.json to match the verified hierarchy, or move the install back, then retry.'
+            }
+        };
+    }
+
+    function dominantUnreachableRefusal(action, error) {
+        recordLifecycleEvent(database, null, 'hierarchy_deferral_failed', {
+            action,
+            dominant_bughub_root: hierarchy.dominant_bughub_root,
+            error: error ? error.message : 'no dominant transport configured'
+        }, new Date().toISOString());
+
+        return {
+            status: 503,
+            body: {
+                error: 'Dominant Orchestrator unreachable; subsidiary will not lease locally',
+                hierarchy: hierarchySummary(),
+                detail: error ? error.message : 'No dominant transport configured',
+                policy: 'A subsidiary Orchestrator defers up the chain; the dominant leases and releases ports to avoid collision. If the dominant cannot be reached, the request fails closed rather than leasing behind its back.',
+                workaround: 'Start the dominant Orchestrator (or fix dominant_orchestrator_url in config/bughub.json), then retry.'
+            }
+        };
+    }
+
+    async function deferToDominant(action, payload, invoke) {
+        if (!dominantClient || typeof dominantClient[action] !== 'function') {
+            return dominantUnreachableRefusal(action, null);
+        }
+
+        let result;
+
+        try {
+            result = await invoke(dominantClient);
+        } catch (error) {
+            return dominantUnreachableRefusal(action, error);
+        }
+
+        recordLifecycleEvent(database, payload.instance_id || null,
+            'hierarchy_deferred_to_dominant', {
+                action,
+                dominant_bughub_root: hierarchy.dominant_bughub_root,
+                dominant_status: result.status,
+                block_id: result.body ? result.body.block_id || null : null
+            }, new Date().toISOString());
+
+        return {
+            status: result.status,
+            body: {
+                ...result.body,
+                deferred: true,
+                answered_by: 'dominant_bughub_orchestrator',
+                deferred_from_bughub_root: hierarchy.bughub_root,
+                hierarchy: hierarchySummary()
+            }
         };
     }
 
@@ -657,7 +1430,7 @@ function createPortAllocator(database, config, logger) {
      * permanently and records nothing (recording is an open question).
      */
     async function describePair(pairIndex, options = {}) {
-        const pair = siblingPairPorts(pairIndex);
+        const pair = siblingPairPorts(pairIndex, bugworldYear);
         const ubi = await resolveDbpaPort(pair.unelevated_ubi_port, isPortAvailable);
         const orchestrator = await resolveDbpaPort(pair.orchestrator_port, isPortAvailable);
 
@@ -693,7 +1466,7 @@ function createPortAllocator(database, config, logger) {
             reserved: true,
             unelevated_ubi: ubi,
             orchestrator,
-            leasable_cells: cellsForPair(pairIndex).map(cell => ({
+            leasable_cells: cellsForPair(pairIndex, bugworldYear).map(cell => ({
                 cell_start: cell.cell_start,
                 cell_end: cell.cell_end,
                 emergency_reserve_port: cell.emergency_reserve_port
@@ -745,6 +1518,8 @@ function createPortAllocator(database, config, logger) {
                 usable_ports_per_cell: USABLE_PORTS_PER_CELL,
                 max_pairs: MAX_PAIRS,
                 max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                bugworld_year: bugworldYear,
+                jurisdiction: jurisdiction(),
                 leases: blocks.map(block => ({
                     ...block,
                     allocation_count: getLeaseAllocations(block.block_id).length
@@ -753,7 +1528,7 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    function getLease(blockId) {
+    function getLeaseLocally(blockId) {
         if (!blockId) {
             return {
                 status: 400,
@@ -821,6 +1596,23 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
+    /*
+     * A subsidiary answers its own allocations, but the lease rows
+     * live in the dominant's bugbase.db: a local miss defers up.
+     * Returns a plain result locally (legacy shape), or a Promise
+     * when deferring; route handlers already await results.
+     */
+    function getLease(blockId) {
+        const local = getLeaseLocally(blockId);
+
+        if (!isSubsidiary || local.status !== 404) {
+            return local;
+        }
+
+        return deferToDominant('getLease', {},
+            client => client.getLease(blockId));
+    }
+
     async function verifyLease(blockId) {
         if (!blockId) {
             return {
@@ -829,6 +1621,11 @@ function createPortAllocator(database, config, logger) {
                     error: 'block_id is required'
                 }
             };
+        }
+
+        if (isSubsidiary && getLeaseLocally(blockId).status === 404) {
+            return deferToDominant('verifyLease', {},
+                client => client.verifyLease(blockId));
         }
 
         const block = database.prepare(`
@@ -986,15 +1783,107 @@ function createPortAllocator(database, config, logger) {
             };
         }
 
+        if (hierarchyMismatchDetected) {
+            return hierarchyMismatchRefusal('request_lease');
+        }
+
+        /*
+         * Subsidiary: defer up the chain. The dominant (central
+         * hub) leases the ports in its bugbase.db; this Orchestrator
+         * answers its own allocation request only by forwarding it
+         * and relaying the dominant's answer. No local lease rows
+         * are written here, only the deferral audit event.
+         */
+        if (isSubsidiary) {
+            const deferredPairIndex = options.pair_index !== undefined
+                ? options.pair_index
+                : config && config.pairIndex !== undefined
+                    ? config.pairIndex
+                    : hierarchy.inferred_pair_index;
+            const payload = {
+                instance_id: instanceId,
+                service_count: serviceCount,
+                contiguous: contiguous === true,
+                pair_index: deferredPairIndex,
+                deferred_from: options.deferred_from || {
+                    bughub_root: hierarchy.bughub_root,
+                    pair_folder: hierarchy.pair_folder,
+                    pair_index: deferredPairIndex,
+                    role: hierarchy.role,
+                    depth: hierarchy.depth
+                }
+            };
+
+            return deferToDominant('requestLease', payload,
+                client => client.requestLease(payload));
+        }
+
         const pairIndexColumn = instanceHasPairIndexColumn()
             ? ', pair_index'
             : '';
 
-        const instance = database.prepare(`
+        let instance = database.prepare(`
             SELECT instance_id${pairIndexColumn}
             FROM bugworld_instances
             WHERE instance_id = ?
         `).get(instanceId);
+
+        if (!instance && options.deferred_from && options.deferred_from.bughub_root) {
+            /*
+             * Central hub: a subsidiary instance deferring its first
+             * lease is registered in the dominant's bugbase.db, so
+             * the dominant's record of bindings is complete.
+             * FLAGGED design decision: whether registration must
+             * instead happen centrally before any lease is an open
+             * question for Dbug (instanceRoutes is outside this
+             * strand). Only the deferred-from path is recorded; no
+             * config/vault contents are read.
+             */
+            const registeredAt = new Date().toISOString();
+            const deferredPairIndex = isValidPairIndex(options.pair_index)
+                ? options.pair_index
+                : options.deferred_from.pair_index;
+
+            try {
+                database.prepare(`
+                    INSERT INTO bugworld_instances (
+                        instance_id, instance_name, root_path,
+                        created_at, updated_at, pair_index, seniority,
+                        hierarchy_role, parent_bughub_root,
+                        dominant_bughub_root
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'subsidiary', 'subsidiary', ?, ?)
+                `).run(
+                    instanceId,
+                    instanceId,
+                    options.deferred_from.pair_folder
+                        || path.dirname(options.deferred_from.bughub_root),
+                    registeredAt,
+                    registeredAt,
+                    isValidPairIndex(deferredPairIndex) ? deferredPairIndex : null,
+                    hierarchy && hierarchy.determined ? hierarchy.bughub_root : null,
+                    hierarchy && hierarchy.determined ? hierarchy.dominant_bughub_root : null
+                );
+            } catch (error) {
+                return {
+                    status: 409,
+                    body: {
+                        error: `Could not register deferred instance in dominant bugbase.db: ${error.message}`,
+                        instance_id: instanceId
+                    }
+                };
+            }
+
+            recordLifecycleEvent(database, instanceId,
+                'hierarchy_deferred_instance_registered', {
+                    deferred_from: options.deferred_from
+                }, registeredAt);
+
+            instance = database.prepare(`
+                SELECT instance_id${pairIndexColumn}
+                FROM bugworld_instances
+                WHERE instance_id = ?
+            `).get(instanceId);
+        }
 
         if (!instance) {
             return {
@@ -1089,7 +1978,7 @@ function createPortAllocator(database, config, logger) {
                     cell_size: CELL_SIZE,
                     usable_ports_per_cell: USABLE_PORTS_PER_CELL,
                     allocation_strategy: ALLOCATION_STRATEGY,
-                    pair: siblingPairPorts(pairIndex),
+                    pair: siblingPairPorts(pairIndex, bugworldYear),
                     rejected_cells: allocation.rejectedCells,
                     policy: 'BUGHUB does not terminate unrelated processes automatically, and does not lease outside the pair hundred-block.',
                     workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, request fewer services, or apply the DBPA strategy to a colliding service port.'
@@ -1101,6 +1990,17 @@ function createPortAllocator(database, config, logger) {
         const now = new Date().toISOString();
         const cellStarts = allocation.selectedCells.map(cell => cell.cell_start);
         const cellEnds = allocation.selectedCells.map(cell => cell.cell_end);
+        const deferredFrom = options.deferred_from || null;
+        const recordedSeniority = deferredFrom
+            ? 'subsidiary'
+            : hierarchy && hierarchy.determined
+                ? hierarchy.role
+                : config && config.seniority !== undefined
+                    ? String(config.seniority)
+                    : null;
+        const dominantBughubRoot = hierarchy && hierarchy.determined
+            ? hierarchy.dominant_bughub_root
+            : null;
 
         database.exec('BEGIN');
 
@@ -1118,9 +2018,12 @@ function createPortAllocator(database, config, logger) {
                     pair_index,
                     cell_direction,
                     jurisdiction_authority,
-                    seniority
+                    seniority,
+                    hierarchy_role,
+                    dominant_bughub_root,
+                    deferred_from_bughub_root
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, 'downward', 'bughub_orchestrator', ?)
+                VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, 'downward', ?, ?, ?, ?, ?)
             `).run(
                 blockId,
                 instanceId,
@@ -1130,18 +2033,28 @@ function createPortAllocator(database, config, logger) {
                 ALLOCATION_MODE,
                 now,
                 pairIndex,
-                config && config.seniority !== undefined ? String(config.seniority) : null
+                deferredFrom
+                    ? 'dominant_bughub_orchestrator'
+                    : 'bughub_orchestrator',
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                deferredFrom ? deferredFrom.bughub_root || null : null
             );
 
             database.prepare(`
                 UPDATE bugworld_instances
                 SET pair_index = ?,
                     seniority = COALESCE(seniority, ?),
+                    hierarchy_role = COALESCE(hierarchy_role, ?),
+                    dominant_bughub_root = COALESCE(dominant_bughub_root, ?),
                     updated_at = ?
                 WHERE instance_id = ?
             `).run(
                 pairIndex,
-                config && config.seniority !== undefined ? String(config.seniority) : null,
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
                 now,
                 instanceId
             );
@@ -1150,11 +2063,15 @@ function createPortAllocator(database, config, logger) {
                 UPDATE sibling_pairs
                 SET instance_id = ?,
                     seniority = COALESCE(seniority, ?),
+                    hierarchy_role = COALESCE(hierarchy_role, ?),
+                    dominant_bughub_root = COALESCE(dominant_bughub_root, ?),
                     updated_at = ?
                 WHERE pair_index = ?
             `).run(
                 instanceId,
-                config && config.seniority !== undefined ? String(config.seniority) : null,
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
                 now,
                 pairIndex
             );
@@ -1251,6 +2168,8 @@ function createPortAllocator(database, config, logger) {
                 service_count: serviceCount,
                 allocation_strategy: ALLOCATION_STRATEGY,
                 cell_direction: 'downward',
+                deferred_from: deferredFrom,
+                dominant_bughub_root: dominantBughubRoot,
                 cells: allocation.selectedCells.map(cell => ({
                     cell_start: cell.cell_start,
                     cell_end: cell.cell_end,
@@ -1277,7 +2196,7 @@ function createPortAllocator(database, config, logger) {
                     block_id: blockId,
                     instance_id: instanceId,
                     pair_index: pairIndex,
-                    pair: siblingPairPorts(pairIndex),
+                    pair: siblingPairPorts(pairIndex, bugworldYear),
                     allocation_mode: ALLOCATION_MODE,
                     allocation_strategy: ALLOCATION_STRATEGY,
                     cell_size: CELL_SIZE,
@@ -1310,7 +2229,7 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
-    function releaseLease(blockId) {
+    function releaseLeaseLocally(blockId) {
         if (!blockId) {
             return {
                 status: 400,
@@ -1413,6 +2332,42 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
+    /*
+     * The dominant releases ports, so a subsidiary defers release
+     * up the chain too. A legacy block that only exists locally
+     * (leased before the hierarchy was determined) is released
+     * locally only if the dominant does not know it. Release is
+     * allowed even under a declared-vs-verified mismatch: freeing
+     * ports through the verified path cannot create a collision.
+     * Returns a plain result locally, or a Promise when deferring.
+     */
+    function releaseLease(blockId) {
+        if (!isSubsidiary || !blockId) {
+            return releaseLeaseLocally(blockId);
+        }
+
+        return (async () => {
+            const deferred = await deferToDominant('releaseLease', {},
+                client => client.releaseLease(blockId));
+
+            if (deferred.status === 404
+                && getLeaseLocally(blockId).status === 200) {
+                const local = releaseLeaseLocally(blockId);
+
+                return {
+                    status: local.status,
+                    body: {
+                        ...local.body,
+                        released_locally_legacy_block: true,
+                        hierarchy: hierarchySummary()
+                    }
+                };
+            }
+
+            return deferred;
+        })();
+    }
+
     return {
         listLeases,
         getLease,
@@ -1420,6 +2375,9 @@ function createPortAllocator(database, config, logger) {
         verifyLease,
         releaseLease,
         describePair,
+        describeHierarchy,
+        hierarchy: hierarchySummary(),
+        bugworldYear,
         recordDbpaBump(bump) {
             return recordDbpaBump(database, bump, new Date().toISOString());
         }
@@ -1434,6 +2392,11 @@ module.exports = {
     MAX_CELLS_PER_INSTANCE,
     MAX_SERVICES_PER_INSTANCE,
     ALLOCATION_STRATEGY,
+    DEFAULT_BUGWORLD_YEAR,
+    CANONICAL_SERVICES,
+    orchestratorEndingForYear,
+    canonicalRootServices,
+    canonicalServicesForPair,
     isValidPairIndex,
     siblingPairPorts,
     siblingPairTable,
@@ -1445,8 +2408,13 @@ module.exports = {
     isLeasableCellPort,
     dbpaSequence,
     resolveDbpaPort,
+    determineHierarchy,
+    hierarchyMismatch,
+    normalizeDeclaredHierarchy,
+    createHttpDominantClient,
     ensureV22Schema,
     seedReservations,
+    recordHierarchy,
     recordLifecycleEvent,
     recordDbpaBump
 };

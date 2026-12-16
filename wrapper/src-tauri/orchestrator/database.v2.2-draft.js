@@ -7,7 +7,9 @@
  * .bughub/src/database.js without Dbug Pro's approval.
  *
  * database.js is the natural home for the v2.2 bugbase.db
- * migration: pair index and seniority on bugworld_instances,
+ * migration: pair index, seniority and hierarchy role/parent/
+ * dominant on bugworld_instances, hierarchy/deferral on lease
+ * blocks, and the orchestrator_hierarchy central-hub registry;
  * pair/direction/jurisdiction on lease blocks, pair/cell on
  * allocations, plus sibling_pairs and port_bumps tables. The
  * allocator draft ensures the same additions idempotently so it
@@ -48,10 +50,16 @@ function migrateInstanceRegistry(database) {
 function migratePortDoctrineV22(database) {
     ensureColumn(database, 'bugworld_instances', 'pair_index', 'INTEGER');
     ensureColumn(database, 'bugworld_instances', 'seniority', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'parent_bughub_root', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'dominant_bughub_root', 'TEXT');
     ensureColumn(database, 'port_allocation_blocks', 'pair_index', 'INTEGER');
     ensureColumn(database, 'port_allocation_blocks', 'cell_direction', "TEXT DEFAULT 'downward'");
     ensureColumn(database, 'port_allocation_blocks', 'jurisdiction_authority', 'TEXT');
     ensureColumn(database, 'port_allocation_blocks', 'seniority', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'dominant_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'deferred_from_bughub_root', 'TEXT');
     ensureColumn(database, 'port_allocations', 'pair_index', 'INTEGER');
     ensureColumn(database, 'port_allocations', 'cell_start', 'INTEGER');
 
@@ -81,7 +89,25 @@ function migratePortDoctrineV22(database) {
             recorded_at TEXT NOT NULL,
             FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
         );
+
+        CREATE TABLE IF NOT EXISTS orchestrator_hierarchy (
+            bughub_root TEXT PRIMARY KEY,
+            pair_folder TEXT,
+            role TEXT,
+            dominant_kind TEXT,
+            depth INTEGER,
+            pair_index INTEGER,
+            parent_bughub_root TEXT,
+            dominant_bughub_root TEXT,
+            declared_seniority TEXT,
+            verification TEXT,
+            mismatch_json TEXT,
+            updated_at TEXT NOT NULL
+        );
     `);
+
+    ensureColumn(database, 'sibling_pairs', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'sibling_pairs', 'dominant_bughub_root', 'TEXT');
 }
 
 function openDatabase(databasePath) {

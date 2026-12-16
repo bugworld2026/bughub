@@ -1,9 +1,109 @@
 {
-    "_comment": "DRAFT v2.2 pre-foundation, Bugworld 2026, not locked, hard-lock 2026-12-22. Pair 1 defaults shown; listen_port is derived from pair_index by config.v2.2-draft.js. The old secondary lease range 5000-5999 is removed: the whole series is reserved for the ten sibling pairs and their downward cells.",
+    "_comment": "DRAFT v2.2 pre-foundation, Bugworld 2026, not locked, hard-lock 2026-12-22. Pair 1 defaults shown; listen_port is derived from pair_index and bugworld_year by config.v2.2-draft.js (Orchestrator ending follows the Bugworld year: 5026 in 2026, 5027 in 2027). The old secondary lease range 5000-5999 is removed: the whole series is reserved for the ten sibling pairs and their downward cells. Hierarchy: root .bughub is most senior dominant, else bugworld_project_0/renamed top folder; subsidiaries defer up the chain to the dominant, which leases and releases. Declared seniority at install is a FLAGGED design decision (Muse proposal, not confirmed by Dbug), verified by looking up/down.",
     "allocation_modes": {
         "6x9": 54
     },
     "api_prefix": "/bughub/v1",
+    "bugworld_year": 2026,
+    "canonical_root_services": [
+        {
+            "name": "emergency-reserve-2000",
+            "port": 2000,
+            "emergency_reserve": true
+        },
+        {
+            "name": "tiangan-core",
+            "port": 2001
+        },
+        {
+            "name": "agent-dashboard",
+            "port": 2002
+        },
+        {
+            "name": "alias-monitor",
+            "port": 2003
+        },
+        {
+            "name": "uci",
+            "port": 2004
+        },
+        {
+            "name": "ubi",
+            "port": 2005
+        },
+        {
+            "name": "script-writer",
+            "port": 2006
+        },
+        {
+            "name": "peer-api",
+            "port": 2007
+        },
+        {
+            "name": "bug-switch-control",
+            "port": 2008
+        },
+        {
+            "name": "first-foundation",
+            "port": 2009
+        },
+        {
+            "name": "emergency-reserve-2010",
+            "port": 2010,
+            "emergency_reserve": true
+        },
+        {
+            "name": "theia-blueprint",
+            "port": 2011
+        },
+        {
+            "name": "gaia-machine",
+            "port": 2012
+        },
+        {
+            "name": "operations-report",
+            "port": 2013
+        },
+        {
+            "name": "encoder-model",
+            "port": 2014
+        },
+        {
+            "name": "secret-moon",
+            "port": 2015
+        },
+        {
+            "name": "bbc-book-editor",
+            "port": 2016
+        },
+        {
+            "name": "multiplayer-api",
+            "port": 2017
+        },
+        {
+            "name": "bank-account-manager",
+            "port": 2018
+        },
+        {
+            "name": "second-foundation",
+            "port": 2019
+        },
+        {
+            "name": "emergency-reserve-2020",
+            "port": 2020,
+            "emergency_reserve": true
+        },
+        {
+            "name": "dsa1",
+            "port": 2021
+        },
+        {
+            "name": "bughub-orchestrator",
+            "port": 2026,
+            "follows_bugworld_year": true
+        }
+    ],
+    "canonical_services_scenario_two_mirror": "Pair n mirrors root offsets in its hundred-block 5000+(n-1)*100 .. +40: tiangan-core 5001/5101/..., ubi 5005/5105, orchestrator 5026/5126 in Bugworld 2026 (5027/5127 in 2027).",
     "cell_tens_digits_downward": [
         9,
         8,
@@ -12,12 +112,19 @@
         5,
         4
     ],
+    "hierarchy": {
+        "role": "dominant",
+        "depth": 0,
+        "parent_bughub_root": null,
+        "dominant_bughub_root": null,
+        "_note": "Declared at install (flagged, unconfirmed); verified by look-up/down. A subsidiary declares role subsidiary, its depth, parent and dominant, and dominant_orchestrator_url/port if the dominant is a root .bughub."
+    },
     "listen_host": "127.0.0.1",
     "max_cells_per_instance": 6,
     "max_pairs": 10,
     "orchestrator_port": 5026,
     "pair_index": 1,
-    "seniority": "root",
+    "seniority": "dominant",
     "unelevated_ubi_port": 5005,
     "usable_ports_per_cell": 9
 }

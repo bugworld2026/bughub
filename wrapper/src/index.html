@@ -13,10 +13,20 @@
   (unelevated UBI on 2005, Bughub Orchestrator on the Bugworld year port, 2026 in Bugworld 2026),
   or at a <strong>location you choose</strong>, as <code>bugworld_project_0</code> — renameable —
   with nested instances on the 5000-series ports (pair 1: 5005/5026, pair 2: 5105/5126, and so on).</p>
+  <p class="sub"><strong>Hierarchy:</strong> one central hub manages the port bindings. A
+  <code>.bughub</code> at the root is the top, most senior <strong>dominant</strong> (“number one boss”);
+  otherwise the top project folder’s Orchestrator is dominant and the nested pairs are
+  <strong>subsidiaries</strong> deferring up the chain. The dominant leases and releases ports.
+  If a root pair already exists above your chosen location, the root stays dominant and your
+  project top folder becomes its subsidiary. <em>Seniority declared at install time is a design
+  proposal, not yet confirmed by Dbug.</em></p>
+  <p class="sub hint">Windows note: the bundled PowerShell (.ps1) pair is the v2.2 draft2 fork pair but is
+  <strong>untested</strong> — the Windows build and testing wait for BUGBASE-PC1/PC2 on 2026-12-20.</p>
 
   <section id="hashes">
     <h2>1. Check the files first</h2>
-    <p>Before anything runs, the app checks the fingerprints of both scripts. If either one has changed, it will not run.</p>
+    <p>Before anything runs, the app checks the fingerprints of both scripts and of the four
+    Orchestrator overlay files the installer copies into each pair. If a script has changed, it will not run.</p>
     <button id="btn-hashes">Check hashes</button>
     <div id="hash-results" class="mono"></div>
   </section>
@@ -64,8 +74,20 @@
     <button id="btn-clear-log">Clear log</button>
   </section>
 
+  <section id="hierarchy">
+    <h2>5. Check the hierarchy (read-only)</h2>
+    <p>Looks <strong>up</strong> for a senior pair above the folder named in your choices, and
+    <strong>down</strong> for nested subsidiary pairs below it, and shows the role each pair declared
+    at install. This changes nothing. (Linux/macOS only for now — the Windows .ps1 draft has no
+    hierarchy-check switch yet.)</p>
+    <button id="btn-hierarchy">Check hierarchy</button>
+    <div id="hierarchy-results" class="mono"></div>
+  </section>
+
   <section id="health">
-    <h2>5. Check it is running</h2>
+    <h2>6. Check it is running</h2>
+    <p>Root pair first (Orchestrator on the Bugworld year port, unelevated UBI on 2005), then the
+    project pairs (5005/5026, 5105/5126, …), each labelled with its hierarchy role.</p>
     <button id="btn-health">Check health</button>
     <div id="health-results" class="mono"></div>
     <div id="guid-results" class="mono"></div>
