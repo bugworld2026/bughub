@@ -3,7 +3,7 @@
 Draft outline, 2026-12-16. Pre-foundation. Specification v2.2 hard-lock 2026-12-22.
 
 ## Where we are
-- Two-instance Bugworld running on Muse's Linux VM: /home/hatch/bugworld_project_0 (5005/5026) and nested bugworld_project_1 (5105/5126), health ok.
+- Two-instance Bugworld running on Muse's Linux VM: /home/hatch/bugworld_project_0 (5005/5026) and bugworld_project_1 inside it (5105/5126), health ok.
 - Draft2 initialize/delete shell scripts, v2.2 spec, transition table pushed to branch initialize-ipo-regime-v2-2-draft on bugworld2026/bughub (commit 0cd10cd).
 - Rust wrapper adaptation + Linux executable, and PowerShell ports, in progress; Windows test from 2026-12-20.
 

@@ -447,7 +447,7 @@ test('integration: test Orchestrator boots on 15026 and leases through bugbase.d
 /*
  * Hierarchy tests (Dbug, 2026-12-16): root .bughub most senior
  * dominant; else bugworld_project_0 / renamed top folder dominant;
- * subsidiaries defer up the chain; dominant leases and releases.
+ * subsidiaries defer directly to the dominant; dominant leases and releases.
  * All structures are throwaway /tmp directories; deferral uses an
  * injected in-process client, so no port is bound.
  */
@@ -542,7 +542,7 @@ test('hierarchy: renamed top folder determined by looking up and down', () => {
         const project1 = makePairFolder(renamedTop, 'bugworld_project_1');
 
         // Look up finds no root .bughub/parent; look down finds
-        // nested bugworld_project_1, so the renamed folder is top.
+        // flat bugworld_project_1, so the renamed folder is top.
         const top = hierarchyOf(renamedTop, { seniority: 'dominant', pair_index: 1 });
         assert.equal(top.is_dominant, true);
         assert.equal(top.dominant_kind, 'renamed_top_folder');
@@ -556,6 +556,24 @@ test('hierarchy: renamed top folder determined by looking up and down', () => {
         assert.equal(subsidiary.dominant_kind, 'renamed_top_folder');
         assert.equal(subsidiary.dominant_bughub_root,
             path.join(renamedTop, '.bughub'));
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('hierarchy: flat bugworld_project_2 sibling defers directly to top', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bughub-v22-flat-'));
+    try {
+        const project0 = makePairFolder(root, 'bugworld_project_0');
+        makePairFolder(project0, 'bugworld_project_1');
+        const project2 = makePairFolder(project0, 'bugworld_project_2');
+        const hierarchy = determineHierarchy({
+            bughubRoot: path.join(project2, '.bughub')
+        });
+        assert.equal(hierarchy.role, 'subsidiary');
+        assert.equal(hierarchy.parent_pair_folder, project0);
+        assert.equal(hierarchy.dominant_pair_folder, project0);
+        assert.equal(hierarchy.depth, 1);
     } finally {
         fs.rmSync(root, { recursive: true, force: true });
     }

@@ -8,8 +8,8 @@
 #
 # Usage: supervise_ipo_regime.v2.2-draft.sh <top-pair-dir> [--ensure]
 #   <top-pair-dir>  folder holding the top sibling pair (.bughub + dbug),
-#                   e.g. /home/hatch/bugworld_project_0. Nested pairs are
-#                   found by walking bugworld_project_* children.
+#                   e.g. /home/hatch/bugworld_project_0. Flat sibling pairs
+#                   are found among its bugworld_project_1..9 children.
 #   --mark-stale    only mark stale UBI heartbeats presumed_stopped
 #                   in each pair's bugbase.db, then exit (see below).
 #   --ensure        idempotent recovery mode: re-link units into

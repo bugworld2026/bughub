@@ -15,7 +15,7 @@
 # it, otherwise mark presumed_stopped (last heartbeat preserved,
 # certainty never claimed) in bugbase.db and in this log before the
 # folders are removed.
-#   --project <folder>  delete a whole nested bugworld_project_0 tree
+#   --project <folder>  delete a whole bugworld_project_0 tree (flat sibling projects inside)
 #                       (all pairs, deepest first; one typed phrase
 #                       DELETE BUGWORLD PROJECT). Renamed first folder OK.
 #   --root [--root-parent <folder>]  delete the root pair (2026/2005 era;
@@ -32,7 +32,7 @@
 # folder Orchestrator is dominant, subsidiaries defer up, dominant
 # leases/releases ports. Delete order is deepest subsidiary first,
 # dominant last. --hierarchy-check reports the declared/observed
-# chain and deletes nothing. FLAGGED: no protocol yet to notify an
+# hierarchy and deletes nothing. FLAGGED: no protocol yet to notify an
 # external dominant or update its manifest when a subsidiary project
 # is deleted, nor to release leases held in a dominant's bugbase.db
 # for pairs outside the deleted tree — this script warns instead.
@@ -136,7 +136,7 @@ Usage: delete_ipo_regime.v2.2-draft2.sh
         --root [--root-parent <folder>] |
         --dbug-root <path> --bughub-root <path>]
 
-DRAFT v2.2 second draft. --project deletes the whole nested project
+DRAFT v2.2 second draft. --project deletes the whole flat project
 tree (one phrase: DELETE BUGWORLD PROJECT). --root deletes the root
 pair. Named roots delete one pair. Ports are read from the pair's own
 config. Exactly one typed phrase per run. A bounded whole-machine
@@ -145,7 +145,7 @@ scenario-two outer by contents + bugworld_project_1 marker) and
 reports the top / port-leasing authority and the delete extent.
 --machine-scan reports the scan only. --hierarchy-check (with
 --project, --root or named roots) reports the dominant/subsidiary
-chain and deletes nothing.
+hierarchy and deletes nothing.
 EOF_USAGE
 }
 
@@ -188,11 +188,11 @@ find_senior_above() {
     done
 }
 list_subsidiaries() {
-    local _level="$1" _n=1
+    local _top="$1" _n=1
     while [ "$_n" -le 9 ]; do
-        _level="$_level/bugworld_project_$_n"
-        pair_at "$_level" || return 0
-        printf '%s\n' "$_level"
+        if pair_at "$_top/bugworld_project_$_n"; then
+            printf '%s\n' "$_top/bugworld_project_$_n"
+        fi
         _n=$((_n + 1))
     done
 }
@@ -219,10 +219,10 @@ hierarchy_report() {
         echo "  look-up: no senior pair above — this pair is the most senior dominant (central hub)."
     fi
     if [ -n "$_subs" ]; then
-        echo "  look-down: subsidiary pair(s) nested below:"
+        echo "  look-down: subsidiary pair(s) flat inside:"
         printf '%s\n' "$_subs" | while read -r _sub; do echo "    $_sub"; done
     else
-        echo "  look-down: no nested subsidiary pairs below."
+        echo "  look-down: no flat subsidiary pairs inside."
     fi
 }
 
@@ -500,7 +500,7 @@ except Exception as exc:
 EOF_HBDELETE
 }
 
-# Whole-project delete: discover nested pairs, confirm once, delete
+# Whole-project delete: discover flat sibling pairs, confirm once, delete
 # deepest pair first via child runs, then remove emptied project folders.
 if [ -n "$PROJECT_ROOT" ]; then
     PROJECT_ROOT="${PROJECT_ROOT%/}"
@@ -512,11 +512,13 @@ if [ -n "$PROJECT_ROOT" ]; then
         echo "Already gone: $PROJECT_ROOT (clean slate). Nothing to delete."
         exit 0
     fi
-    _pairs=(); _level="$PROJECT_ROOT"; _n=1
-    while [ -d "$_level" ]; do
+    _pairs=()
+    if [ -e "$PROJECT_ROOT/dbug" ] || [ -e "$PROJECT_ROOT/.bughub" ]; then _pairs+=("$PROJECT_ROOT"); fi
+    _n=1
+    while [ "$_n" -le 9 ]; do
+        _level="$PROJECT_ROOT/bugworld_project_$_n"
         if [ -e "$_level/dbug" ] || [ -e "$_level/.bughub" ]; then _pairs+=("$_level"); fi
-        _level="$_level/bugworld_project_$_n"; _n=$((_n+1))
-        [ "$_n" -le 11 ] || break
+        _n=$((_n+1))
     done
     if [ "${#_pairs[@]}" -eq 0 ]; then
         echo "STOPPED: no sibling pair found under $PROJECT_ROOT; this does not look like a Bugworld project. Nothing will be deleted."
@@ -538,10 +540,10 @@ if [ -n "$PROJECT_ROOT" ]; then
         echo "NOTE: the dominant central hub at $_senior_above/.bughub is OUTSIDE this project and will NOT be touched."
         echo "Its hierarchy manifest/leases for this project will be stale afterwards (no notification protocol yet — flagged)."
     else
-        echo "NOTE: this project's top Orchestrator is the dominant central hub; deleting deepest-first releases subsidiary leases before the dominant itself goes."
+        echo "NOTE: this project's top Orchestrator is the dominant central hub; deleting subsidiaries first releases their leases before the dominant itself goes."
     fi
     echo "BUGWORLD PROJECT DELETE"
-    echo "This will stop the services and delete ${#_pairs[@]} sibling pair(s), deepest first (subsidiaries before dominant):"
+    echo "This will stop the services and delete ${#_pairs[@]} sibling pair(s), subsidiaries first, dominant last:"
     for _p in "${_pairs[@]}"; do echo "  $_p/dbug + $_p/.bughub"; done
     echo "then the project folder $PROJECT_ROOT itself. This cannot be undone."
     echo "It will NOT touch any pair outside $PROJECT_ROOT."

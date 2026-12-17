@@ -12,11 +12,11 @@
   <p class="sub">Version 2.2 draft (pre-foundation). Two ways in: at the <strong>root</strong> of the machine
   (unelevated UBI on 2005, Bughub Orchestrator on the Bugworld year port, 2026 in Bugworld 2026),
   or at a <strong>location you choose</strong>, as <code>bugworld_project_0</code> — renameable —
-  with nested instances on the 5000-series ports (pair 1: 5005/5026, pair 2: 5105/5126, and so on).</p>
+  with flat sibling instances on the 5000-series ports (pair 1: 5005/5026, pair 2: 5105/5126, and so on).</p>
   <p class="sub"><strong>Hierarchy:</strong> one central hub manages the port bindings. A
   <code>.bughub</code> at the root is the top, most senior <strong>dominant</strong> (“number one boss”);
-  otherwise the top project folder’s Orchestrator is dominant and the nested pairs are
-  <strong>subsidiaries</strong> deferring up the chain. The dominant leases and releases ports.
+  otherwise the top project folder’s Orchestrator is dominant and the flat sibling pairs are
+  <strong>subsidiaries</strong> deferring directly to the dominant. The dominant leases and releases ports.
   If a root pair already exists above your chosen location, the root stays dominant and your
   project top folder becomes its subsidiary. <em>Seniority declared at install time is a design
   proposal, not yet confirmed by Dbug.</em></p>
@@ -79,7 +79,7 @@
   <section id="hierarchy">
     <h2>5. Check the hierarchy (read-only)</h2>
     <p>Looks <strong>up</strong> for a senior pair above the folder named in your choices, and
-    <strong>down</strong> for nested subsidiary pairs below it, and shows the role each pair declared
+    <strong>inside</strong> for flat subsidiary pairs, and shows the role each pair declared
     at install. This changes nothing. (Linux/macOS only for now — the Windows .ps1 draft has no
     hierarchy-check switch yet.)</p>
     <button id="btn-hierarchy">Check hierarchy</button>

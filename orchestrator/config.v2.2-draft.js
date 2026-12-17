@@ -19,9 +19,9 @@
  *   bindings. A .bughub at the root is top, most senior dominant
  *   ("number one boss"); otherwise bugworld_project_0 (or the
  *   user-renamed top folder) is most senior dominant; subsidiary
- *   Orchestrators defer up the chain and the dominant leases and
+ *   Orchestrators defer directly to the dominant and the dominant leases and
  *   releases ports. This config determines the hierarchy by
- *   looking up (root .bughub / parent pair) and down (nested
+ *   looking up (root .bughub / parent pair) and inside (flat
  *   bugworld_project_1), via portAllocator's determineHierarchy.
  * - DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
  *   declared at install in port_doctrine (seniority, and the

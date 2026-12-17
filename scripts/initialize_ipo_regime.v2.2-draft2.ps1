@@ -14,13 +14,13 @@
 # year port (2026 now), unelevated UBI straight to canonical 2005.
 # Scenario two (-NonRoot, or answer NO): chosen location, first folder
 # default bugworld_project_0 (underscores exact, final character a
-# digit; renameable anyway the user wishes), nested
-# bugworld_project_1..9, 2-10 instances (REDRAFT Dbug 2026-12-16:
-# minimum TWO embedded, outer renameable, inner exactly
-# bugworld_project_1 marker; whole-machine scan before install for
-# top / port-leasing authority - see Invoke-MachineScan), three
-# directories per level
-# (.bughub, dbug, next project except last), 5000-series ports
+# digit; renameable anyway the user wishes). The installer creates,
+# inside it on the user's machine: .bughub, dbug and flat sibling
+# bugworld_project_1..9 (not nested inside each other), 2-10 instances
+# (REDRAFT Dbug 2026-12-16: minimum TWO embedded, outer renameable,
+# inner exactly bugworld_project_1 marker; whole-machine scan before
+# install for top / port-leasing authority - see Invoke-MachineScan),
+# 5000-series ports
 # pair n UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+YY where YY
 # is the Bugworld year ending (2026: 5026/5126; 2027: 5027/5127).
 # DBPA strategy: occupied port bumps +10000, recorded in
@@ -42,11 +42,10 @@
 # .bughub at the root (C:\.bughub) is the top / most senior dominant
 # Orchestrator, the "number one boss". Otherwise the Orchestrator in
 # bugworld_project_0 (or the renamed top folder) is most senior /
-# dominant; nested pairs are subsidiaries and defer up the chain to
+# dominant; flat sibling pairs are subsidiaries and defer directly to
 # the dominant, which leases and releases ports (through bugbase.db).
 # A renamed top folder is recognised by looking UP (a root .bughub or
-# an ancestor pair above it) and DOWN (bugworld_project_1 nested
-# inside it), never by its name alone.
+# an ancestor pair above it) and DOWN (bugworld_project_1..9 flat inside it), never by its name alone.
 # DESIGN DECISION - NOT CONFIRMED: declaring seniority at install
 # time in the pair's config (config\bughub.json, config.json,
 # src\config\defaults.json; leases themselves live in bugbase.db)
@@ -255,7 +254,7 @@ $Script:Fsc62Plus = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVW
 # Capture caller-supplied ports BEFORE the defaults below: $Script:X
 # and the param $X are the same script-scope variable, so assigning
 # the default would otherwise erase a passed -OrchestratorPort /
-# -UbiPort (nested pairs must keep their 5000-series ports). The
+# -UbiPort (sibling project pairs must keep their 5000-series ports). The
 # hierarchy params are likewise left untouched here for that reason.
 $Script:RequestedOrchestratorPort = $OrchestratorPort
 $Script:RequestedUbiPort = $UbiPort
@@ -391,7 +390,7 @@ function Show-Usage {
     Write-Host 'Scenario one: root pair (default C:\dbug + C:\.bughub), Orchestrator'
     Write-Host 'on the year port (2026), unelevated UBI canonical 2005.'
     Write-Host 'Scenario two: bugworld_project_0 (renameable) at a chosen location,'
-    Write-Host 'nested bugworld_project_1..9, 2-10 instances (minimum two embedded;'
+    Write-Host 'flat bugworld_project_1..9 siblings inside it, 2-10 instances (minimum two embedded;'
     Write-Host 'outer renameable, inner exactly bugworld_project_1), 5000-series ports.'
     Write-Host 'Whole-machine scan runs before install (-MachineScan reports only;'
     Write-Host '-ScanRoot is a test hook). WINDOWS UNTESTED.'
@@ -607,10 +606,9 @@ function Test-InstallRoot {
 # HIERARCHY (Dbug 2026-12-16): central hub manages bindings; root
 # .bughub is top/most senior dominant ("number one boss"); otherwise
 # the bugworld_project_0 / renamed-top Orchestrator is dominant and
-# nested subsidiaries defer up the chain; the dominant leases and
+# flat sibling subsidiaries defer directly to the top folder; the dominant leases and
 # releases. A renamed top folder is recognised by looking UP (root
-# .bughub, or an ancestor pair) and DOWN (bugworld_project_1 nested
-# inside it), not by name. DESIGN DECISION - NOT CONFIRMED: declaring
+# .bughub, or an ancestor pair) and DOWN (bugworld_project_1..9 flat inside it), not by name. DESIGN DECISION - NOT CONFIRMED: declaring
 # this seniority at install time in config (leases in bugbase.db) is
 # a Muse proposal awaiting Dbug's ruling; no deferral protocol is
 # invented here beyond recording who defers to whom.
@@ -906,7 +904,7 @@ function Resolve-Fork {
         Write-Info 'Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine.'
         Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
         Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
-        Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 nested instances (minimum two), 5000-series ports.'
+        Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports.'
         $answer = (Read-Host 'Install at the root? Press Enter for yes (root), or type NO for a chosen location').Trim()
         if ($answer -eq '' -or $answer -in @('YES','yes','Y','y')) { $Script:ForkMode = 'root' }
         elseif ($answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
@@ -1070,7 +1068,7 @@ function Invoke-ProjectParent {
     # Hierarchy: look UP from the (possibly renamed) top folder. A root
     # .bughub (C:\.bughub) or any ancestor pair above it outranks this
     # project; otherwise the top folder's Orchestrator is dominant.
-    # Looking DOWN, bugworld_project_1 nested inside marks subsidiaries.
+    # Looking INSIDE, bugworld_project_1..9 flat inside marks subsidiaries.
     if ($Script:ScanTopKind -eq 'ambiguous_multiple') {
         Write-Fatal 'Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed.'
     }
@@ -1084,14 +1082,14 @@ function Invoke-ProjectParent {
     $rankOffset = if ($topIsDominant) { 0 } else { 1 }
     Write-Section 'WHAT WILL HAPPEN - PLEASE READ THIS FIRST'
     Write-Info "Scenario two: $($script:Instances) instance(s) under $($Script:ProjectRoot)"
-    Write-Info "Nested chain: $($script:ProjectName), then bugworld_project_1 .. bugworld_project_$($script:Instances - 1) inside each level."
-    Write-Info 'Each level holds .bughub, dbug and the next project folder (except the last).'
+    Write-Info "Flat layout: $($script:ProjectName) holds .bughub, dbug and bugworld_project_1 .. bugworld_project_$($script:Instances - 1) side by side (not nested)."
+    Write-Info 'Each bugworld_project_N folder holds its own .bughub/dbug pair.'
     Write-Info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$($Script:OrchYearEnding) (Bugworld $($Script:BugworldYear) ending); DBPA bump +10000 if occupied."
     Write-Info "Username: $UserName (display only). ENV: $Environment. Bugworld $($Script:BugworldYear)."
     if ($topIsDominant) {
-        Write-Info "Hierarchy: no root .bughub above, so the Orchestrator in $($script:ProjectName) is the most senior / dominant; nested pairs are subsidiaries deferring up to it, and it leases/releases ports."
+        Write-Info "Hierarchy: no root .bughub above, so the Orchestrator in $($script:ProjectName) is the most senior / dominant; sibling project pairs are subsidiaries deferring directly to it, and it leases/releases ports."
     } else {
-        Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring up the chain to the dominant, which leases/releases ports."
+        Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring to the dominant, which leases/releases ports."
     }
     Write-Info 'Seniority is declared in each pair''s config at install (Muse proposal, not yet confirmed by Dbug).'
     Write-Host ''
@@ -1118,7 +1116,7 @@ function Invoke-ProjectParent {
         Write-Section "Instance $pair of $($script:Instances): $parent (UBI $ubi, Orchestrator $orch)"
         $nowArg = if ([string]::IsNullOrWhiteSpace($NowUtc)) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } else { $NowUtc }
         $hierarchyRole = if (($level -eq 0) -and $topIsDominant) { 'dominant' } else { 'subsidiary' }
-        $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $previousParent '.bughub' }
+        $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $Script:ProjectRoot '.bughub' }
         $seniorityRank = $pair + $rankOffset
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
             '-ChildTenancy', '-AllowOutsideHome', '-Confirmed',
@@ -1160,7 +1158,7 @@ function Invoke-ProjectParent {
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
         [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
         $previousParent = $parent
-        $parent = Join-Path $parent "bugworld_project_$pair"
+        $parent = Join-Path $Script:ProjectRoot "bugworld_project_$pair"
     }
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
     Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."

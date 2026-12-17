@@ -13,7 +13,7 @@
 # documented exclusions). Heartbeat consistency: report unelevated
 # UBI activation/heartbeat before stopping, then record graceful
 # stop or mark presumed_stopped in bugbase.db + log before removal.
-#   -Project <folder>  delete a whole nested bugworld_project_0 tree
+#   -Project <folder>  delete a whole bugworld_project_0 tree (flat sibling projects inside)
 #                      (all pairs, deepest first; one typed phrase
 #                      DELETE BUGWORLD PROJECT). Renamed first folder OK.
 #   -Root [-RootParent <folder>]  delete the root pair (default
@@ -30,11 +30,11 @@
 # HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
 # .bughub at the root (C:\.bughub) is the top / most senior dominant
 # Orchestrator, the "number one boss"; otherwise the Orchestrator in
-# bugworld_project_0 (or the renamed top folder) is dominant, nested
-# pairs are subsidiaries deferring up the chain, and the dominant
+# bugworld_project_0 (or the renamed top folder) is dominant, flat sibling
+# pairs are subsidiaries deferring directly to the top folder, and the dominant
 # leases and releases ports (through bugbase.db). A renamed top
 # folder is recognised by looking UP (root .bughub / ancestor pair)
-# and DOWN (bugworld_project_1 nested inside), not by name. This
+# and DOWN (bugworld_project_1..9 flat inside), not by name. This
 # draft therefore deletes deepest pair first (subsidiaries before
 # the dominant) and warns when the dominant itself is being deleted
 # while subsidiaries or a root pair remain. It does NOT notify a
@@ -201,7 +201,7 @@ function Test-DeleteRoots {
 }
 
 # Hierarchy look-up: the nearest .bughub above a pair (root pair
-# C:\.bughub included), or '' if none. Look-down is the nested
+# C:\.bughub included), or '' if none. Look-inside is the flat
 # bugworld_project_1 pair inside a top folder. Together they
 # recognise a renamed top folder without trusting its name.
 function Get-AncestorBugHub {
@@ -232,7 +232,7 @@ function Write-HierarchyNote {
         Write-Host "Hierarchy: this pair is a subsidiary; it defers up to $above, and the dominant leases/releases ports."
         Write-Host 'This draft does not notify the surviving dominant or release leases in its bugbase.db (protocol OPEN).'
     } elseif (Test-Path -LiteralPath $below -PathType Container) {
-        Write-Host 'Hierarchy: no pair above and bugworld_project_1 nested below, so this top folder holds the dominant Orchestrator.' -ForegroundColor Yellow
+        Write-Host 'Hierarchy: no pair above and bugworld_project_1..9 flat inside, so this top folder holds the dominant Orchestrator.' -ForegroundColor Yellow
         Write-Host 'Deleting it while subsidiaries remain removes their central hub; delete the whole project (deepest first) instead where possible.' -ForegroundColor Yellow
     } else {
         Write-Host 'Hierarchy: no pair above or below; this pair is its own dominant Orchestrator.'
@@ -246,7 +246,7 @@ if ($Help) {
     Write-Host '        -DbugRoot <path> -BugHubRoot <path>]'
     Write-Host ''
     Write-Host 'DRAFT v2.2 second draft (UNTESTED on Windows). -Project deletes the'
-    Write-Host 'whole nested project tree (one phrase: DELETE BUGWORLD PROJECT).'
+    Write-Host 'whole flat project tree (one phrase: DELETE BUGWORLD PROJECT).'
     Write-Host '-Root deletes the root pair. Named roots delete one pair.'
     Write-Host 'Ports are read from the pair''s own config. One typed phrase per run.'
     Write-Host 'Bounded whole-machine scan runs before delete (-MachineScan reports only).'
@@ -478,8 +478,8 @@ function Invoke-SelfChild {
     return $childExit
 }
 
-# Whole-project delete: discover nested pairs, confirm once, delete
-# deepest pair first via child runs, then remove the project folder.
+# Whole-project delete: discover flat sibling pairs, confirm once, delete
+# subsidiaries first, dominant last via child runs, then remove the project folder.
 if (-not [string]::IsNullOrWhiteSpace($Project)) {
     $projectRoot = $Project.TrimEnd('\')
     if ($projectRoot -match '^[A-Za-z]:$') { $projectRoot += '\' }
@@ -496,22 +496,21 @@ if (-not [string]::IsNullOrWhiteSpace($Project)) {
         return
     }
     $pairs = @()
-    $level = $projectRoot
-    $n = 1
-    while (Test-Path -LiteralPath $level -PathType Container) {
+    if ((Test-Path -LiteralPath (Join-Path $projectRoot 'dbug')) -or (Test-Path -LiteralPath (Join-Path $projectRoot '.bughub'))) {
+        $pairs += $projectRoot
+    }
+    for ($n = 1; $n -le 9; $n++) {
+        $level = Join-Path $projectRoot "bugworld_project_$n"
         if ((Test-Path -LiteralPath (Join-Path $level 'dbug')) -or (Test-Path -LiteralPath (Join-Path $level '.bughub'))) {
             $pairs += $level
         }
-        $level = Join-Path $level "bugworld_project_$n"
-        $n++
-        if ($n -gt 11) { break }
     }
     if ($pairs.Count -eq 0) {
         Write-Host "STOPPED: no sibling pair found under $projectRoot; this does not look like a Bugworld project. Nothing will be deleted." -ForegroundColor Red
         return
     }
     Write-Section 'BUGWORLD PROJECT DELETE'
-    Write-Host "This will stop the services and delete $($pairs.Count) sibling pair(s), deepest first:"
+    Write-Host "This will stop the services and delete $($pairs.Count) sibling pair(s), subsidiaries first, dominant last:"
     foreach ($p in $pairs) { Write-Host "  $p\dbug + $p\.bughub" }
     Write-Host "then the project folder $projectRoot itself. This cannot be undone."
     Write-Host "It will NOT touch any pair outside $projectRoot."
@@ -523,7 +522,7 @@ if (-not [string]::IsNullOrWhiteSpace($Project)) {
         return
     }
     Write-HierarchyNote -PairParent $projectRoot -OwnBugHub (Join-Path $projectRoot '.bughub')
-    Write-Host 'Order is deepest first: subsidiaries are removed before the dominant that leases/releases their ports.'
+    Write-Host 'Order is subsidiaries first: they are removed before the dominant that leases/releases their ports.'
     if (-not $Confirmed) {
         Write-Host 'If you are sure, type exactly this and press Enter:'
         Write-Host '    DELETE BUGWORLD PROJECT'

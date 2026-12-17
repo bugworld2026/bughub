@@ -17,13 +17,15 @@
 // v2.2 fork (Dbug, 2026-12-16): scenario one installs at the root,
 // unelevated UBI straight to canonical 2005, Orchestrator on the
 // Bugworld year port (2026 in Bugworld 2026). Scenario two installs
-// bugworld_project_0 (renameable) at a chosen location, nested
-// bugworld_project_1..9, 2-10 instances (minimum TWO embedded:
-// outer renameable, inner exactly bugworld_project_1, the marker),
-// 5000-series ports. Before install/delete the scripts run a bounded
-// whole-machine scan for the top / port-leasing authority (root pair
-// outranks; else verified scenario-two outer by contents); the UI
-// exposes that scan read-only (machine_scan command). The
+// bugworld_project_0 (renameable) at a chosen location; the installer
+// creates flat bugworld_project_1..9 siblings inside it on the user's
+// machine (not nested inside each other, not repo directories),
+// 2-10 instances (minimum TWO embedded: outer renameable, inner
+// exactly bugworld_project_1, the marker), 5000-series ports. Before
+// install/delete the scripts run a bounded whole-machine scan for the
+// top / port-leasing authority (root pair outranks; else verified
+// scenario-two outer by contents); the UI exposes that scan read-only
+// (machine_scan command). The
 // Orchestrator ending is the Bugworld year, tied to Lunar New Year
 // new-moon transitions cached to microseconds until 2031 in the
 // script and the v2.2 specification; the table below mirrors it.
@@ -31,8 +33,8 @@
 // Hierarchy (Dbug, 2026-12-16): one central hub manages port
 // bindings. A .bughub at the root is the top/most senior dominant
 // ("number one boss"); otherwise the top project folder's
-// Orchestrator is dominant and nested pairs are subsidiaries
-// deferring up the chain; the dominant leases/releases ports. If a
+// Orchestrator is dominant and flat sibling pairs are subsidiaries
+// deferring directly to the dominant; the dominant leases/releases ports. If a
 // root pair already exists above a chosen-location project, the
 // root stays dominant and the project top is its subsidiary.
 // DESIGN DECISION, NOT CONFIRMED BY DBUG: seniority declared at
@@ -526,7 +528,7 @@ fn orchestrator_health(port: u16) -> (bool, String) {
 /// records those in port-binding.json. Roles: root pair = top/most
 /// senior dominant; project pair 1 (top folder) = dominant unless a
 /// root pair sits above it, when it is that root's subsidiary;
-/// pairs 2..10 = subsidiaries deferring up the chain.
+/// pairs 2..10 = subsidiaries deferring directly to the dominant.
 #[tauri::command]
 fn check_health(instances: u32) -> HealthResult {
     let year = bugworld_year();
@@ -562,7 +564,7 @@ fn check_health(instances: u32) -> HealthResult {
             role: if pair == 1 {
                 "project top — dominant central hub, unless a root pair sits above it (then subsidiary of the root)".to_string()
             } else {
-                "subsidiary — defers up the chain to the dominant".to_string()
+                "subsidiary — defers directly to the dominant".to_string()
             },
             ok,
             body,
@@ -661,9 +663,9 @@ fn hierarchy_check(app: AppHandle, options: InstallOptions) -> Result<HierarchyR
         };
         let mut folders = vec![project.clone()];
         for n in 1..=9 {
-            let nested = project.join(format!("bugworld_project_{}", n));
-            if nested.join(".bughub").is_dir() {
-                folders.push(nested);
+            let sibling = project.join(format!("bugworld_project_{}", n));
+            if sibling.join(".bughub").is_dir() {
+                folders.push(sibling);
             }
         }
         (project.display().to_string(), folders)

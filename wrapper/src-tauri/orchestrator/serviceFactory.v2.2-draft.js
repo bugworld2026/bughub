@@ -15,7 +15,7 @@
  * each bump logged. Whether/how a bump is recorded durably is an
  * open question for Dbug Pro. The verified hierarchy role/depth,
  * dominant and any declared-vs-verified mismatch are logged at
- * start; a subsidiary defers lease/release up the chain to the
+ * start; a subsidiary defers lease/release directly to the
  * dominant via the allocator. createService() also returns
  * { server, config } alongside start() so tests can inspect the
  * bound port; that is backward compatible.

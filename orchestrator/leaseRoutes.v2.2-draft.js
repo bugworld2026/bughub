@@ -10,7 +10,7 @@
  *   because cells are leased inside one sibling pair's
  *   hundred-block and nowhere else.
  * - It also passes deferred_from through: a subsidiary Orchestrator
- *   defers up the chain to the dominant (central hub), which leases
+ *   defers directly to the dominant (central hub), which leases
  *   and releases ports in its bugbase.db. The dominant records who
  *   deferred. Release/get/verify may likewise defer, so handlers
  *   return the allocator result directly (the router awaits it).

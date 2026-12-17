@@ -19,10 +19,12 @@
 #     They choose a location and may rename the first folder anyway they
 #     wish (default bugworld_project_0 — underscores exact, final character
 #     a digit). Inside it: .bughub, dbug, bugworld_project_1 (singular
-#     "project"). Nested chain bugworld_project_0..9, each level holding its
-#     sibling pair and the next project folder. The user determines how
-#     many instances, 2-10 (minimum TWO embedded
-#     instances, so bugworld_project_1 always exists as the marker). bugworld_project_0 may also be installed at the
+#     "project"). The installer creates flat bugworld_project_1..9 siblings
+#     inside the top folder on the user's machine (not nested inside each
+#     other, and not directories in this repo), each holding its own
+#     sibling pair. The user determines how many instances, 2-10
+#     (minimum TWO embedded instances, so bugworld_project_1 always
+#     exists as the marker). bugworld_project_0 may also be installed at the
 #     root if the user so wishes (--non-root --location /).
 #   On Muse's VM /home/hatch is NOT the root: a directory beside hatch does
 #   not persist across VM replacement; only inside /home/hatch persists.
@@ -91,8 +93,8 @@
 # HIERARCHY (Dbug, 2026-12-16): one central hub manages port bindings.
 #   .bughub at the root = top/most senior dominant ("number one boss").
 #   Otherwise the bugworld_project_0 (or user-renamed top folder)
-#   Orchestrator is the most senior dominant; nested subsidiaries defer
-#   up the chain; the dominant leases/releases ports. If a root pair
+#   Orchestrator is the most senior dominant; flat sibling subsidiaries defer
+#   directly to the dominant; it leases/releases ports. If a root pair
 #   already exists above a chosen-location project, that root pair stays
 #   dominant and the project top folder is its subsidiary.
 #   DESIGN DECISION, NOT CONFIRMED BY DBUG: seniority is declared at
@@ -101,12 +103,12 @@
 #   lives at .bughub/db/bugbase.db in this layout, not config/).
 #   Verification is structural, by folder shape not folder name, so a
 #   renamed top folder works: look-up walks ancestors for a sibling
-#   pair (.bughub/dbug) above; look-down walks bugworld_project_1..9
-#   nested inside. --hierarchy-check / --check-project <folder> prints
+#   pair (.bughub/dbug) above; look-inside walks flat
+#   bugworld_project_1..9 siblings. --hierarchy-check / --check-project <folder> prints
 #   the declared-vs-observed report and changes nothing.
 #   FLAGGED: the deferral/lease protocol between Orchestrators (how a
 #   subsidiary asks the dominant to lease/release) is not yet defined;
-#   this draft declares and verifies the chain, it does not yet route
+#   this draft declares and verifies the hierarchy, it does not yet route
 #   lease requests up it. --port-offset <n> (default 0) is an internal
 #   test hook shifting scenario-two requested ports so throwaway tests
 #   never bind the live 5005/5026/5105/5126 ports.
@@ -1021,9 +1023,9 @@ The fork: scenario one installs the sibling pair at the root
 (Orchestrator on the year port, 2026 in Bugworld 2026; unelevated UBI
 straight to canonical 2005). Scenario two (--non-root, or answer NO to
 the fork question) installs bugworld_project_0 (renameable) at a chosen
-location, nested bugworld_project_1..9, 2-10 instances (minimum
-two embedded; outer renameable, inner exactly bugworld_project_1),
-5000-series
+location, flat bugworld_project_1..9 siblings inside it, 2-10 instances
+(minimum two embedded; outer renameable, inner exactly
+bugworld_project_1), 5000-series
 ports (pair 1: 5005/5026 ... pair 10: 5905/5926, DBPA bump +10000).
 
 Questions (Enter accepts defaults): root run asks 4 — fork, username,
@@ -1035,8 +1037,8 @@ verified scenario-two outer by contents + bugworld_project_1 marker;
 bounded, system dirs excluded). --machine-scan reports it only;
 --scan-root <folder> is a test hook bounding the scan roots.
 Hierarchy: root .bughub is the dominant central hub; otherwise the
-top project folder's Orchestrator is dominant and nested pairs are
-subsidiaries deferring up the chain. --hierarchy-check (with --root
+top project folder's Orchestrator is dominant and flat sibling pairs are
+subsidiaries deferring directly to the dominant. --hierarchy-check (with --root
 or --non-root) or --check-project <folder> reports the chain and
 changes nothing. --port-offset <n> is an internal test hook.
 EOF_USAGE
@@ -1201,14 +1203,14 @@ find_senior_above() {
     done
 }
 
-# Nested subsidiary chain inside a project top folder: echoes each
-# bugworld_project_N folder that holds a pair, top-down.
+# Flat subsidiary projects inside a project top folder: echoes each
+# bugworld_project_N sibling folder (1..9, same level) that holds a pair.
 list_subsidiaries() {
-    local _level="$1" _n=1
+    local _top="$1" _n=1
     while [ "$_n" -le 9 ]; do
-        _level="$_level/bugworld_project_$_n"
-        pair_at "$_level" || return 0
-        printf '%s\n' "$_level"
+        if pair_at "$_top/bugworld_project_$_n"; then
+            printf '%s\n' "$_top/bugworld_project_$_n"
+        fi
         _n=$((_n + 1))
     done
 }
@@ -1274,10 +1276,10 @@ hierarchy_report() {
         fi
     fi
     if [ -n "$_subs" ]; then
-        log_info "  look-down: subsidiary pair(s) nested below:"
+        log_info "  look-down: subsidiary pair(s) flat inside:"
         printf '%s\n' "$_subs" | while read -r _sub; do log_info "    $_sub"; done
     else
-        log_info "  look-down: no nested subsidiary pairs below."
+        log_info "  look-down: no flat subsidiary pairs inside."
     fi
 }
 
@@ -1506,7 +1508,7 @@ resolve_fork() {
         log_info "Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine." >&2
         log_info "  Orchestrator on $BUGWORLD_YEAR, unelevated UBI straight to canonical 2005." >&2
         log_info "Scenario two: you cannot, or do not wish to, install at the root." >&2
-        log_info "  bugworld_project_0 (renameable) at a location you choose, 2-10 nested instances (minimum two), 5000-series ports." >&2
+        log_info "  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports." >&2
         printf 'Install at the root? Press Enter for yes (root), or type NO for a chosen location: ' >&2
         read -r _answer || true
         case "$_answer" in
@@ -1817,15 +1819,15 @@ resolve_project_questions() {
 }
 resolve_project_questions
 
-# Parent run for scenario two: confirm once, then create the nested
-# chain, invoking this script once per pair as a child tenancy (separate
+# Parent run for scenario two: confirm once, then create the flat
+# sibling projects, invoking this script once per pair as a child tenancy (separate
 # tenancy each, services running on its 5000-series ports, DBPA applied).
 run_project_parent() {
     [ "$FORK_MODE" = "non-root" ] || return 0
     log_section "WHAT WILL HAPPEN - PLEASE READ THIS FIRST"
     log_info "Scenario two: $INSTANCE_COUNT instance(s) under $PROJECT_ROOT"
-    log_info "Nested chain: $PROJECT_NAME, then bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) inside each level."
-    log_info "Each level holds .bughub, dbug and the next project folder (except the last)."
+    log_info "Flat layout: $PROJECT_NAME holds .bughub, dbug and bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) side by side (not nested)."
+    log_info "Each bugworld_project_N folder holds its own .bughub/dbug pair."
     log_info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); DBPA bump +10000 if occupied."
     # Hierarchy: a senior pair above the chosen location (root .bughub
     # is the number one boss) stays dominant; otherwise this project's
@@ -1851,7 +1853,7 @@ run_project_parent() {
     else
         _top_role="dominant"; _top_rank=0
         _dominant_root="$PROJECT_ROOT/.bughub"; _dominant_port=""
-        log_info "Hierarchy: machine scan found no existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); nested pairs defer up to it."
+        log_info "Hierarchy: machine scan found no existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); flat sibling pairs defer directly to it."
     fi
     if [ "$PORT_OFFSET" -ne 0 ]; then
         log_warn "Test hook: --port-offset $PORT_OFFSET shifts requested ports (live ports untouched)."
@@ -1864,7 +1866,7 @@ run_project_parent() {
     read -r _confirmation || true
     [ "$_confirmation" = "INITIALIZE IPO REGIME" ] || log_fatal "Those words did not match, so nothing has been changed."
     local _level=0 _parent="$PROJECT_ROOT" _ubi _orch _log _status
-    local _prev_parent="$_parent" _prev_orch="" _manifest_entries=""
+    local _prev_parent="$_parent" _prev_orch="" _top_orch="" _manifest_entries=""
     while [ "$_level" -lt "$INSTANCE_COUNT" ]; do
         local _pair=$((_level + 1))
         _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
@@ -1885,7 +1887,7 @@ run_project_parent() {
             if [ "$_top_role" = "dominant" ] && [ -z "$_dominant_port" ]; then _dominant_port="$_orch"; fi
         else
             _role="subsidiary"; _rank=$((_top_rank + _level))
-            _parent_root="$_prev_parent/.bughub"; _parent_port="$_prev_orch"
+            _parent_root="$PROJECT_ROOT/.bughub"; _parent_port="$_top_orch"
         fi
         BUGWORLD_SCAN_DONE=1 bash "$0" --child-tenancy --allow-outside-home \
             --dbug-root "$_parent/dbug" --bughub-root "$_parent/.bughub" \
@@ -1917,9 +1919,9 @@ json.dump({"pair_index": pair, "unelevated_ubi_requested": ubi_req, "unelevated_
 EOF_BINDING
         _manifest_entries="$_manifest_entries
 $_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root"
-        _prev_parent="$_parent"; _prev_orch="$_orch"
+        _prev_parent="$_parent"; _prev_orch="$_orch"; [ "$_level" -eq 0 ] && _top_orch="$_orch"
         _level=$((_level + 1))
-        _parent="$_parent/bugworld_project_$_level"
+        _parent="$PROJECT_ROOT/bugworld_project_$_level"
     done
     # Hierarchy manifest in the top pair: the whole declared chain.
     # (If the dominant is an external root pair, its own manifest is
@@ -1940,7 +1942,7 @@ for line in sys.stdin:
                   "orchestrator_port": int(orch),
                   "parent_bughub_root": parent_root or None})
 json.dump({"design_status": "proposed_not_confirmed",
-           "central_hub": "dominant leases/releases ports; subsidiaries defer up the chain",
+           "central_hub": "dominant leases/releases ports; subsidiaries defer directly to the dominant",
            "dominant_bughub_root": dominant_root,
            "dominant_orchestrator_port": int(dominant_port) if dominant_port else None,
            "project_root": project_root, "top_folder_name": top_name,

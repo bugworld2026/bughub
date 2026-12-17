@@ -57,12 +57,12 @@
  * A .bughub at the root has priority — top, most senior dominant,
  * "number one boss". Otherwise the bugworld_project_0 (or
  * user-renamed top folder) Orchestrator is most senior dominant.
- * Subsidiary, less-dominant Orchestrators defer up the chain: they
+ * Subsidiary, less-dominant Orchestrators defer directly to the dominant: they
  * answer their own allocations but check up the line, and the
  * dominant leases ports and releases them to avoid collision. A
  * renamed top folder is determined by looking UP (is there a root
- * .bughub / parent pair above?) and DOWN (is bugworld_project_1
- * nested inside?).
+ * .bughub / parent pair above?) and INSIDE (are flat
+ * bugworld_project_1..9 siblings inside?).
  *
  * Redraft (Dbug, 2026-12-16): scenario two forces a minimum of TWO
  * embedded instances (2-10) — outer folder renameable, inner exactly
@@ -341,9 +341,10 @@ async function resolveDbpaPort(port, isAvailable) {
  *   1. a .bughub at the root ("number one boss");
  *   2. otherwise the bugworld_project_0 Orchestrator, or the
  *      user-renamed top folder's Orchestrator;
- *   3. subsidiary Orchestrators nested below (bugworld_project_1
- *      inside the top folder, bugworld_project_2 inside that, ...),
- *      each deferring up the chain to the dominant.
+ *   3. subsidiary Orchestrators flat inside the top folder
+ *      (bugworld_project_1 .. bugworld_project_9 side by side, NOT
+ *      nested inside each other), each deferring directly to the
+ *      dominant.
  *
  * Determination is by looking UP and DOWN the filesystem from this
  * pair's .bughub directory. Only directory existence is checked;
@@ -352,9 +353,9 @@ async function resolveDbpaPort(port, isAvailable) {
  *     .bughub is a senior pair folder. The nearest is the parent,
  *     the topmost is the dominant. This finds a root .bughub above
  *     a bugworld_project_0, and the top folder above a subsidiary.
- *   - Look down: a nested bugworld_project_1/.bughub inside this
+ *   - Look inside: a bugworld_project_1/.bughub inside this
  *     pair folder confirms this folder is the top of a scenario-two
- *     chain — which is how a renamed top folder (not literally
+ *     flat layout — which is how a renamed top folder (not literally
  *     called bugworld_project_0) is recognised as top.
  *
  * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
@@ -598,12 +599,17 @@ function determineHierarchy(options = {}) {
     const pairFolderName = path.basename(pairFolder);
     const projectIndex = projectIndexForFolderName(pairFolderName);
 
-    // Look down: nested next project confirms a chain below us.
+    // Flat layout (corrected 2026-12-17): bugworld_project_1..9 are
+    // siblings inside the top folder, NOT nested inside each other.
+    // Look inside: a top folder holds bugworld_project_1; a subsidiary
+    // bugworld_project_N looks sideways for bugworld_project_{N+1}
+    // beside it in the same top folder.
     const nestedProject1 = exists(path.join(pairFolder, 'bugworld_project_1', '.bughub'));
-    const nestedNextProject = projectIndex === null
+    const nestedNextProject = projectIndex === null || projectIndex === 0
         ? nestedProject1
         : exists(path.join(
-            pairFolder, `bugworld_project_${projectIndex + 1}`, '.bughub'));
+            path.dirname(pairFolder),
+            `bugworld_project_${projectIndex + 1}`, '.bughub'));
     const siblingDbug = exists(path.join(pairFolder, 'dbug'));
 
     // Look up: senior pair folders above us, nearest first. An
@@ -647,7 +653,7 @@ function determineHierarchy(options = {}) {
         dominantKind = 'bugworld_project_0_top';
     } else if (projectIndex !== null) {
         // Named bugworld_project_N (N>=1) but no senior ancestor:
-        // the chain above is missing (moved/orphaned install).
+        // the top folder above is missing (moved/orphaned install).
         role = 'dominant';
         dominantKind = 'orphaned_project_top';
     } else if (nestedProject1) {
@@ -720,6 +726,7 @@ function determineHierarchy(options = {}) {
             look_up_senior_ancestors: seniorAncestors.map(node => node.bughub_root),
             look_down_nested_bugworld_project_1: nestedProject1,
             bugworld_project_1_marker_present: nestedProject1,
+            look_inside_flat_bugworld_project_1: nestedProject1,
             scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
             scenario_two_minimum_met: nestedProject1,
             look_down_nested_next_project: nestedNextProject,
@@ -1524,7 +1531,7 @@ function createPortAllocator(database, config, logger) {
                 error: 'Declared seniority does not match verified hierarchy',
                 hierarchy: hierarchySummary(),
                 mismatch: hierarchy.mismatch,
-                policy: 'Seniority declared at install is verified by looking up (root .bughub / parent) and down (nested bugworld_project_1); the filesystem wins and no lease is granted under a mismatched declaration.',
+                policy: 'Seniority declared at install is verified by looking up (root .bughub / parent) and down (flat bugworld_project_1); the filesystem wins and no lease is granted under a mismatched declaration.',
                 workaround: 'Correct port_doctrine seniority/hierarchy in config/bughub.json to match the verified hierarchy, or move the install back, then retry.'
             }
         };
@@ -1543,7 +1550,7 @@ function createPortAllocator(database, config, logger) {
                 error: 'Dominant Orchestrator unreachable; subsidiary will not lease locally',
                 hierarchy: hierarchySummary(),
                 detail: error ? error.message : 'No dominant transport configured',
-                policy: 'A subsidiary Orchestrator defers up the chain; the dominant leases and releases ports to avoid collision. If the dominant cannot be reached, the request fails closed rather than leasing behind its back.',
+                policy: 'A subsidiary Orchestrator defers directly to the dominant; the dominant leases and releases ports to avoid collision. If the dominant cannot be reached, the request fails closed rather than leasing behind its back.',
                 workaround: 'Start the dominant Orchestrator (or fix dominant_orchestrator_url in config/bughub.json), then retry.'
             }
         };
@@ -1946,7 +1953,7 @@ function createPortAllocator(database, config, logger) {
         }
 
         /*
-         * Subsidiary: defer up the chain. The dominant (central
+         * Subsidiary: defer directly to the dominant. The dominant (central
          * hub) leases the ports in its bugbase.db; this Orchestrator
          * answers its own allocation request only by forwarding it
          * and relaying the dominant's answer. No local lease rows
@@ -2492,7 +2499,7 @@ function createPortAllocator(database, config, logger) {
 
     /*
      * The dominant releases ports, so a subsidiary defers release
-     * up the chain too. A legacy block that only exists locally
+     * directly to the dominant too. A legacy block that only exists locally
      * (leased before the hierarchy was determined) is released
      * locally only if the dominant does not know it. Release is
      * allowed even under a declared-vs-verified mismatch: freeing

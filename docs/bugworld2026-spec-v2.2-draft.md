@@ -148,26 +148,35 @@ Sibling pair at the root: **Bughub Orchestrator on the year port**
 longer used for the default standard root installation. The user may
 also install `bugworld_project_0` at the root if they wish.
 
-## 4. Scenario two: nested bugworld_project_0..9
+## 4. Scenario two: flat bugworld_project_0..9 (corrected 2026-12-17)
 
 - First folder default name **`bugworld_project_0`** — underscores
   exact, final character a digit/numeral, singular `project`
   throughout (`bugworld_project_1` … `bugworld_project_9`). The user
   **may rename the first folder anyway they wish**.
-- Inside the first folder, three directories: **`.bughub`**, **`dbug`**,
-  **`bugworld_project_1`**.
-- Nested chain: `bugworld_project_0` holds its sibling pair and
-  `bugworld_project_1`; that holds its pair and `bugworld_project_2`;
-  and so on to `bugworld_project_9`.
+- This layout is **what the installer creates on the user's own
+  machine** when they run the installation executable and choose
+  these options; it is not directories in this repo.
+- **Flat layout, NOT nested inside each other** (Dbug correction
+  2026-12-17; nesting would make paths very long). Inside the first
+  folder, all at that one level: **`.bughub`**, **`dbug`**,
+  **`bugworld_project_1`**, and optionally
+  **`bugworld_project_2`** through **`bugworld_project_9`** as
+  siblings of `bugworld_project_1`, never inside it. Each
+  `bugworld_project_N` folder holds its own sibling pair.
 - The user determines **how many instances, 2–10 — minimum TWO
   embedded instances** (Dbug, 2026-12-16 evening, superseding the
   earlier 1–10): two = outer folder (renameable skin) plus exactly
-  `bugworld_project_1` nested inside, the findable marker the
+  `bugworld_project_1` flat inside it, the findable marker the
   whole-machine scan verifies by contents (§2.1); ten =
-  `bugworld_project_0` (unless renamed) through
-  `bugworld_project_9`. **One instance is refused** in shell, PS1
-  (untested) and wrapper alike; the default count is 2. The inner
+  `bugworld_project_0` (unless renamed) with
+  `bugworld_project_1` … `bugworld_project_9` side by side inside
+  it. **One instance is refused** in shell, PS1 (untested) and
+  wrapper alike; the default count is 2. The inner
   `bugworld_project_1` name is never renamed.
+- Naming: the **bughub repo on GitHub** (`bugworld2026/bughub`) is
+  not to be confused with **`.bughub`**, the directory inside this
+  install structure.
 - A sibling pair is two directories side by side in one location —
   `.bughub` (Orchestrator service) and `dbug` (unelevated UBI). Only
   one sibling pair per location without conflict. Each pair is a
@@ -241,10 +250,10 @@ Orchestrators (Dbug, 2026-12-16):
 - **Otherwise**, the Orchestrator in **`bugworld_project_0`**, or in
   the **renamed top folder**, is the most senior / dominant
   Orchestrator for that project.
-- **Nested pairs are subsidiaries**: `bugworld_project_1` defers to
-  the top folder's Orchestrator, `bugworld_project_2` defers up
-  through `bugworld_project_1`, and so on up the chain. A subsidiary
-  does not lease on its own authority; it **defers up**.
+- **Sibling project pairs are subsidiaries**: each of
+  `bugworld_project_1` … `bugworld_project_9` defers **directly** to
+  the top folder's Orchestrator — flat, not up a nested chain. A
+  subsidiary does not lease on its own authority; it **defers up**.
 - The **dominant leases and releases** ports for the hierarchy,
   through **bugbase.db** (§7). A lease is not an absolute guarantee;
   on collision, DBPA (§6) applies.
@@ -252,7 +261,7 @@ Orchestrators (Dbug, 2026-12-16):
   never by its name alone: look **up** for a root `.bughub` or an
   ancestor pair above it (if found, it is a subsidiary of that more
   senior Orchestrator); look **down** for `bugworld_project_1`
-  nested inside it (its subsidiaries). The whole-machine scan
+  inside it (its flat sibling subsidiaries). The whole-machine scan
   (§2.1) extends look-up to the whole machine before install/delete,
   so an existing top that is not an ancestor is still found and
   remains the port-leasing authority.
@@ -268,11 +277,11 @@ in the v2.2 drafts and flagged
 hierarchy above is Dbug's design; this declaration mechanism still
 needs Dbug's confirmation before the 2026-12-22 hard-lock. The
 deferral protocol itself (discovery, forwarding a lease request up
-the chain, release on delete, behaviour when the dominant is down)
+to the dominant, release on delete, behaviour when the dominant is down)
 remains OPEN (§12).
 
-Delete follows the hierarchy: a whole project is deleted **deepest
-pair first** (subsidiaries before the dominant that leases/releases
+Delete follows the hierarchy: a whole project is deleted
+**subsidiaries first, dominant last** (subsidiaries before the dominant that leases/releases
 their ports), with one typed phrase; deleting the dominant — root
 pair, or top folder while subsidiaries remain — is warned about in
 plain words. The delete drafts do **not** yet notify a surviving
@@ -675,7 +684,7 @@ PowerShell pair (`initialize_ipo_regime.v2.2-draft2.ps1`,
 `delete_ipo_regime.v2.2-draft2.ps1`): hierarchy (§7.1) and canonical
 services map (§7.2) mirrored into the drafts — seniority declared in
 generated config, flagged `claude_proposal_unconfirmed`; fork, root
-2005/2026, nested projects, questions, GUID secrecy and transition
+2005/2026, flat sibling projects, questions, GUID secrecy and transition
 microseconds preserved. **UNTESTED on Windows until 2026-12-20
 (BUGBASE-PC1/PC2); no pwsh on the build VM, so not even a parse
 check this round** (embedded scan/heartbeat Python syntax-checked

@@ -17,7 +17,7 @@
 --       - which sibling pair (1-10) an instance / lease belongs to;
 --       - seniority / hierarchy: root .bughub is most senior
 --         dominant, else bugworld_project_0 (or renamed top
---         folder); subsidiaries defer up the chain and the
+--         folder); subsidiaries defer directly to the dominant and the
 --         dominant leases/releases. Declared seniority at install
 --         is a FLAGGED design decision (Muse proposal, not
 --         confirmed by Dbug), verified by looking up/down;

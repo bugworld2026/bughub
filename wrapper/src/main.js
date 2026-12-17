@@ -1,6 +1,6 @@
 // DBUG IPO Installer — plain-words frontend, v2.2 fork + hierarchy.
 // Root .bughub = top/most senior dominant; otherwise the top project
-// folder's Orchestrator is dominant and nested pairs are subsidiaries
+// folder's Orchestrator is dominant and flat sibling pairs are subsidiaries
 // deferring up. Seniority declared at install is a proposal, not yet
 // confirmed by Dbug — flagged wherever shown. No paid prompts, ever.
 const { invoke } = window.__TAURI__.core;

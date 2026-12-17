@@ -190,12 +190,12 @@ async function main() {
     database.close();
 
     /*
-     * Hierarchy demo: renamed top folder (dominant) with nested
-     * bugworld_project_1 (subsidiary). The subsidiary defers lease
+     * Hierarchy demo: renamed top folder (dominant) with flat
+     * bugworld_project_1 inside it (subsidiary). The subsidiary defers lease
      * and release to the dominant; rows land in the dominant's
      * throwaway bugbase.db only.
      */
-    console.log('\nHierarchy demo (renamed top + nested bugworld_project_1):');
+    console.log('\nHierarchy demo (renamed top + flat bugworld_project_1):');
     const renamedTop = makePairFolder(root, 'renamed-top');
     const project1 = makePairFolder(renamedTop, 'bugworld_project_1');
 
