@@ -26,14 +26,14 @@
  * - Cells are reused, working DOWN. A cell is 10 ports, tens-aligned,
  *   and the 0-ending port is held in reserve for emergencies and is
  *   never allocated. Within an instance's hundred-block only cells
- *   with tens digit 4-9 may be leased (endings 40-99): six cells
+ *   with tens digit 5-9 may be leased (endings 50-99): five cells (Douglas ruling 2026-12-18; ending 49 reserved for Orchestrator year-port to 5049 in 2049)
  *   maximum, because the years 2026-2031 are reserved (the Bugworld
  *   2026...2031 organisations exist; in Bugworld 2027 the ending
  *   becomes 27, not 26 — hence working down, away from the years).
  *   Worked example, pair 2 (5105/5126): cells 5190-5199, 5180-5189,
  *   5170-5179, 5160-5169, 5150-5159, 5140-5149, in that order.
  *   That's it; don't give any more.
- * - Six cells = 60 ports, 54 usable once the six reserved
+ * - Five cells = 50 ports, 45 usable once the five reserved
  *   0-ending ports are excluded.
  *
  * Everything goes through the Bughub DB, bugbase.db: leases in
@@ -103,13 +103,13 @@ const SERIES_END = 5999;
 const UBI_BASE_PORT = 5005;
 const ORCHESTRATOR_BASE_PORT = 5026;
 const PAIR_STEP = 100;
-const CELL_TENS_DIGITS_DOWNWARD = [9, 8, 7, 6, 5, 4];
-const MAX_CELLS_PER_INSTANCE = CELL_TENS_DIGITS_DOWNWARD.length; // six
-const MAX_SERVICES_PER_INSTANCE = MAX_CELLS_PER_INSTANCE * USABLE_PORTS_PER_CELL; // 54
+const CELL_TENS_DIGITS_DOWNWARD = [9, 8, 7, 6, 5]; // five cells, endings 90-99 down to 50-59
+const MAX_CELLS_PER_INSTANCE = CELL_TENS_DIGITS_DOWNWARD.length; // five
+const MAX_SERVICES_PER_INSTANCE = MAX_CELLS_PER_INSTANCE * USABLE_PORTS_PER_CELL; // 45
 const DBPA_BUMP = 10000;
 const MAX_TCP_PORT = 65535;
 const ALLOCATION_STRATEGY = 'sibling_pair_cellular_downward_v2_2';
-const ALLOCATION_MODE = '6x9';
+const ALLOCATION_MODE = '5x9';
 // Bugworld year drives the Orchestrator port ending (5026 in 2026,
 // 5027 in 2027, ...). It is NOT derived from the calendar date:
 // Bugworld years turn at the Chinese New Year new moon, so the
@@ -930,7 +930,7 @@ function seedReservations(database, now, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
             'sibling_pair_reserved',
             `Sibling pair ${pair.pair_index} (UBI ${pair.unelevated_ubi_port}, Orchestrator ${pair.orchestrator_port})`,
             'BUGHUB',
-            'Reserved hundred-block: sibling-pair ports plus downward cells ending 40-99 only; years 2026-2031 reserved. No free allocation in 5000-5999.',
+            'Reserved hundred-block: sibling-pair ports plus downward cells ending 50-99 only; years 2026-2031 reserved. No free allocation in 5000-5999.',
             now
         );
 
@@ -1375,7 +1375,7 @@ function createPortAllocator(database, config, logger) {
 
     /*
      * Select cells for one pair only, working down. There is no pool
-     * beyond the pair's own six cells: if they are gone, the answer
+     * beyond the pair's own five cells: if they are gone, the answer
      * is no, not a wander into another pair's hundred-block.
      */
     async function allocateCells(pairIndex, serviceCount, alreadyHeldCellStarts) {
@@ -1940,10 +1940,10 @@ function createPortAllocator(database, config, logger) {
             return {
                 status: 400,
                 body: {
-                    error: `service_count ${serviceCount} exceeds the maximum of ${MAX_SERVICES_PER_INSTANCE} usable ports per instance (six cells of nine usable ports; the 0-ending port of each cell is emergency reserve)`,
+                    error: `service_count ${serviceCount} exceeds the maximum of ${MAX_SERVICES_PER_INSTANCE} usable ports per instance (five cells of nine usable ports; the 0-ending port of each cell is emergency reserve)`,
                     max_services_per_instance: MAX_SERVICES_PER_INSTANCE,
                     max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
-                    workaround: 'Request at most 54 services for one instance, or use another sibling pair.'
+                    workaround: 'Request at most 45 services for one instance, or use another sibling pair.'
                 }
             };
         }
@@ -2104,7 +2104,7 @@ function createPortAllocator(database, config, logger) {
                     cells_already_held: heldCellStarts.length,
                     cells_required: cellsRequired,
                     max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
-                    policy: 'At most six cells (endings 40-99) may be leased to one instance; the years 2026-2031 are reserved. That is it; do not give any more.',
+                    policy: 'At most five cells (endings 50-99) may be leased to one instance; the years 2026-2031 are reserved. That is it; do not give any more.',
                     workaround: 'Release an existing lease, request fewer services, or use another sibling pair.'
                 }
             };

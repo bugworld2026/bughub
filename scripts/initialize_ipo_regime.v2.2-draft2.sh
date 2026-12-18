@@ -60,8 +60,8 @@
 #   DBPA strategy (Deterministic Bump Port Allocation): if a port is
 #   occupied, bump by 10000 (5005 -> 15005 -> 25005), capped at 65535.
 #   Further allocations only through the instance's Bughub Orchestrator,
-#   leased via bugbase.db as downward cells: six cells per instance,
-#   endings 40-99 in its hundred-block (pair 2: 5190-5199 down to
+#   leased via bugbase.db as downward cells: five cells per instance (Douglas ruling 2026-12-18),
+#   endings 50-99 in its hundred-block (pair 2: 5190-5199 down to
 #   5140-5149), 0-ending port held in reserve, never allocated. Cells
 #   stop at 40 partly because year endings through 2031 are reserved. This is
 #   the portAllocator v2.2 draft design; see OVERLAY note below.
@@ -3236,7 +3236,7 @@ data = {"listen_host": "127.0.0.1", "listen_port": orch, "orchestrator_port": or
         "dominant_orchestrator_port": int(dom_port) if dom_port else None,
         "api_prefix": "/bughub/v1",
         "secondary_lease_range_start": None, "secondary_lease_range_end": None,
-        "allocation_modes": {"6x9": 54}, "max_cells_per_instance": 6,
+        "allocation_modes": {"5x9": 45}, "max_cells_per_instance": 5,
         "cell_tens_digits_downward": [9,8,7,6,5,4], "usable_ports_per_cell": 9}
 json.dump(data, open(path, 'w', encoding='utf-8'), indent=2)
 EOF_DEFAULTSFIX
@@ -5276,7 +5276,7 @@ EOF_MAINJS
 log_ok "Done: the control service's folders and files are written. Next: installing its extra pieces and starting it."
 
 # ---------------------------------------------------------------------------
-# OVERLAY portAllocator v2.2 drafts (fork design): downward six cells,
+# OVERLAY portAllocator v2.2 drafts (fork design): downward five cells,
 # zero-reserve, DBPA recording, everything through bugbase.db. Copied
 # from ../orchestrator/ when present (local repo layout); otherwise the
 # embedded older allocator remains and this is flagged as a stub.

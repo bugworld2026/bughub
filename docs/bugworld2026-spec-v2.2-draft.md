@@ -245,11 +245,11 @@ through the Bughub database, **bugbase.db**.
   allocate it: OPEN).
 - Cells are leased **working down** from the top of the instance's
   hundred-block (working up would collide with next year's ending).
-- **Six cells maximum per instance**, endings **40–99** (tens digit
+- **Five cells maximum per instance** (Douglas ruling 2026-12-18), endings **50–99** (tens digit
   4–9), partly because year endings through 2031 are reserved.
   Worked example, pair 2 (5105/5126), in order: 5190–5199,
   5180–5189, 5170–5179, 5160–5169, 5150–5159, 5140–5149. "That's it.
-  Don't give any more." Six cells = 60 ports, 54 usable.
+  Don't give any more." Five cells = 50 ports, 45 usable; zero-ending emergency only; ending 49 reserved for Orchestrator year-port (5049 in 2049); safety lock reserves 5000-5999, 10 canonical projects x 100.
 - The old whole-range (5000–5999) allocator behaviour is deprecated:
   sibling-pair ports are reserved. The portAllocator v2.2 draft
   implements downward cells, zero-reserve, six-cell cap, DBPA
@@ -774,4 +774,4 @@ scenario one on BUGBASE PC1, BUGBASE PC2 (Windows 11, main) and
 BUGBASE PC3, ahead of the 2026-12-22 hard-lock. Note: the
 five-cell port ruling recorded in relay reports is **not** in this
 repo and is not documented here as implemented; §7 still describes
-six cells.
+five cells.

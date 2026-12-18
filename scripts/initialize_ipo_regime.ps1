@@ -1,4 +1,105 @@
-#Requires -Version 5.1
+# =============================================================================
+# initialize_ipo_regime.ps1 — Windows mirror of initialize_ipo_regime.v2.2-draft2.sh
+# Douglas rulings 2026-12-18. Bugs are free !!!
+# Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC2,
+# Windows 11). Scenario one = sibling pair .bughub+dbug at root (dominant
+# Orchestrator at root, unambiguous). Scenario two = non-root,
+# bugworld_project_0 (renamable) + flat bugworld_project_1..9, minimum two
+# instances. Six servers for two instances: Orchestrator year-ending port
+# (5026 in 2026 ... 5049 in 2049), unelevated UCI ending 04 materialised +
+# activated, unelevated UBI ending 05; elevated UCI ending 24 NOT started.
+# services_manifest.json CREATE then CHECK (sessions Bug World branch/config),
+# canonical services empty, supervisor starts none by default. Safety lock
+# reserves 5000-5999 (10 canonical projects x 100 ports). Five cells:
+# endings 90-99, 80-89, 70-79, 60-69, 50-59; zero-ending emergency only;
+# 45 usable; dominant Orchestrator allocates. Boss heartbeat 15s, one row
+# per MCP service overwritten in .bughub bugbase.db.
+# =============================================================================
+﻿#Requires -Version 5.1
+# ==============================================================================
+# initialize_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),
+# PRE-FOUNDATION, WINDOWS / PowerShell port of
+# initialize_ipo_regime.v2.2-draft2.sh (fork design, Dbug 2026-12-16).
+# STATUS: DRAFT ONLY - NOT LOCKED, LOCAL ONLY, UNTESTED ON WINDOWS.
+# Created 2026-12-16 from the tested initialize_ipo_regime.ps1 payloads
+# plus the draft2 shell changes. Windows testing waits until Sunday
+# 2026-12-20 (BUGBASE-PC1/PC2). Documentation hard-lock 2026-12-22.
+# This file does NOT replace initialize_ipo_regime.ps1.
+#
+# THE FORK: scenario one (preferred) installs the sibling pair at the
+# root (default C:\dbug + C:\.bughub): Orchestrator on the Bugworld
+# year port (2026 now), unelevated UBI straight to canonical 2005.
+# Scenario two (-NonRoot, or answer NO): chosen location, first folder
+# default bugworld_project_0 (underscores exact, final character a
+# digit; renameable anyway the user wishes). The installer creates,
+# inside it on the user's machine: .bughub, dbug and flat sibling
+# bugworld_project_1..9 (not nested inside each other), 2-10 instances
+# (REDRAFT Dbug 2026-12-16: minimum TWO embedded, outer renameable,
+# inner exactly bugworld_project_1 marker; whole-machine scan before
+# install for top / port-leasing authority - see Invoke-MachineScan),
+# 5000-series ports
+# pair n UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+YY where YY
+# is the Bugworld year ending (2026: 5026/5126; 2027: 5027/5127).
+# DBPA strategy: occupied port bumps +10000, recorded in
+# .bughub\config\port-binding.json. Transition table cached inline
+# to microseconds until 2031; .bughub\config.json generated from it.
+# Questions: root 4 (fork, username, ENV, INITIALIZE IPO REGIME);
+# chosen location 7 (fork, username, ENV, location, project name,
+# instances, confirmation). Options supplied are not asked; child
+# tenancy runs ask nothing. Existence tests run before creating:
+# root pair both present = report + health-check + change nothing;
+# one present = rebuild missing half; project folder present = stop.
+# GUID_A/B/C per tenancy; GUID_AA completely secret, GUID_BA/GUID_CA
+# public only, secret halves never printed (GUID_AB treated secret,
+# still open). Username display-only, open characters, never in a path.
+# OVERLAY: ..\orchestrator\*.v2.2-draft.js beside this script's
+# folder are copied into each pair; without them the embedded older
+# allocator remains - STUB fallback for standalone use, flagged.
+# HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
+# .bughub at the root (C:\.bughub) is the top / most senior dominant
+# Orchestrator, the "number one boss". Otherwise the Orchestrator in
+# bugworld_project_0 (or the renamed top folder) is most senior /
+# dominant; flat sibling pairs are subsidiaries and defer directly to
+# the dominant, which leases and releases ports (through bugbase.db).
+# A renamed top folder is recognised by looking UP (a root .bughub or
+# an ancestor pair above it) and DOWN (bugworld_project_1..9 flat inside it), never by its name alone.
+# DESIGN DECISION - NOT CONFIRMED: declaring seniority at install
+# time in the pair's config (config\bughub.json, config.json,
+# src\config\defaults.json; leases themselves live in bugbase.db)
+# is a Muse proposal, not a Dbug ruling. The hierarchy above is
+# Dbug's; this declaration mechanism still needs his confirmation.
+# CANONICAL SERVICES (root base 2000; scenario-two mirrors
+# 5000-5040, 5100-5140, ... 5900-5940, same offsets): 2000/2010/2020
+# emergency-reserved; 2001 tiangan-core, 2002 agent-dashboard,
+# 2003 alias-monitor, 2004 UCI, 2005 UBI, 2006 script-writer,
+# 2007 peer-api, 2008 bug-switch-control, 2009 first-foundation,
+# 2011 theia-blueprint, 2012 gaia-machine, 2013 operations-report,
+# 2014 encoder-model, 2015 secret-moon, 2016 bbc-book-editor,
+# 2017 multiplayer-api, 2018 bank-account-manager (settled),
+# 2019 second-foundation, 2021 DSA1, 2026 Orchestrator (year port).
+# This installer declares the map in config; it does not start the
+# services (developing them is a connector step, spec v2.2 draft).
+# OPEN: seniority declaration (above), deferral protocol details,
+# root cell leasing, GUID_AB, DBPA read-back,
+# emergency 0-ending ports. OPEN-V22-5 (node type, CORRECTION Dbug
+# 2026-12-16 voice): not every GUID_BA is superid. Uppercase present
+# => superid; all-digits GUID_BA (very unlikely) => id; every other
+# character mix is UNDEFINED in the pre-foundation documentation so
+# far and no type is invented for it (the earlier "no uppercase +
+# numeral => openid" rule was invented and is removed). DRAFT
+# DEFAULT, FLAGGED FOR DBUG'S RULING before the 2026-12-22 hard-lock:
+# stop before creating this tenancy. Trade-off: no-uppercase GUID_BA
+# is about (37/63)^11 = 0.29% (~3 in 1,000 installs; all-digits
+# ~1.6e-9), so stopping hits roughly 3 in 1,000 installs and can stop
+# a later child tenancy after earlier pairs exist; silently
+# regenerating would never stop but conditions the GUID distribution
+# on its first 11 characters. Framing (Dbug, 2026-12-16): muse.ai
+# users install Bugworld in their own Muse VM; the UBI MCP server
+# sits behind its own memory wall, services do not. Windows risks:
+# execution policy, admin
+# rights for C:\ root, long paths in nested PTS, process/PID and
+# port checks, Node/Python on PATH. UNTESTED - see header of delete.
+# ==============================================================================
 <#
 .SYNOPSIS
     BUGWORLD 2026 - IPO Regime Initialization for Windows (v2, PowerShell).
@@ -127,13 +228,39 @@
 
 [CmdletBinding()]
 param(
-    [string]$Environment = '0',
+    [switch]$Root,
+    [string]$RootParent = 'C:\',
+    [switch]$NonRoot,
+    [string]$Location = '',
+    [string]$ProjectName = 'bugworld_project_0',
+    [int]$Instances = 2,
+    [string]$Environment = '',
     [string]$UserName = '',
     [string]$ProtocolVersion = '2026',
     [string]$DbugRoot = 'C:\dbug',
     [string]$BugHubRoot = 'C:\.bughub',
+    [string]$NowUtc = '',
+    [int]$PairIndex = 0,
+    [string]$Seniority = '',
+    # Hierarchy declaration (Muse proposal, NOT confirmed - see header).
+    # Supplied by the scenario-two parent per pair; computed from the
+    # install location (look up / look down) when not supplied.
+    [string]$HierarchyRole = '',
+    [int]$SeniorityRank = 0,
+    [string]$DefersTo = '',
+    [string]$DominantBugHub = '',
+    [switch]$SubsidiariesExpected,
+    [int]$OrchestratorPort = 0,
+    [int]$UbiPort = 0,
+    [switch]$ChildTenancy,
+    [switch]$QuietTenancy,
+    [switch]$AllowOutsideHome,
+    [switch]$Confirmed,
+    [switch]$MachineScan,
+    [string[]]$ScanRoot = @(),
     [switch]$Help
 )
+$Script:BoundParameters = $PSBoundParameters
 
 $ErrorActionPreference = 'Stop'
 
@@ -141,9 +268,47 @@ $ErrorActionPreference = 'Stop'
 # Fixed roots and constants (bash: R-01)
 # ============================================================================
 $Script:Fsc62Plus = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-'
+# Capture caller-supplied ports BEFORE the defaults below: $Script:X
+# and the param $X are the same script-scope variable, so assigning
+# the default would otherwise erase a passed -OrchestratorPort /
+# -UbiPort (sibling project pairs must keep their 5000-series ports). The
+# hierarchy params are likewise left untouched here for that reason.
+$Script:RequestedOrchestratorPort = $OrchestratorPort
+$Script:RequestedUbiPort = $UbiPort
 $Script:OrchestratorPort = 2026
-$Script:UbiPort = 5005
+$Script:UbiPort = 2005
 $Script:ProtocolVersionDefault = '2026'
+$Script:BugworldYear = 2026
+$Script:OrchYearEnding = 26
+$Script:TransitionInstant = ''
+$Script:NextTransition = ''
+$Script:ForkMode = ''
+$Script:ProjectRoot = ''
+$Script:AlreadyInstalled = $false
+$Script:ProjectParentDone = $false
+$Script:ServiceBasePort = 2000
+# Canonical service map (Dbug 2026-12-16), root allocations. Scenario
+# two mirrors the same offsets on 5000-5040 ... 5900-5940. 2000, 2010
+# and 2020 are emergency-reserved (no service). The Orchestrator entry
+# is the Bugworld year port: 2026 now, 2027 after the transition; its
+# mirrored port follows the year ending, not a fixed offset.
+$Script:CanonicalServices = [ordered]@{
+    2001 = 'tiangan-core';       2002 = 'agent-dashboard'
+    2003 = 'alias-monitor';      2004 = 'UCI'
+    2005 = 'UBI';                2006 = 'script-writer'
+    2007 = 'peer-api';           2008 = 'bug-switch-control'
+    2009 = 'first-foundation';   2011 = 'theia-blueprint'
+    2012 = 'gaia-machine';       2013 = 'operations-report'
+    2014 = 'encoder-model';      2015 = 'secret-moon'
+    2016 = 'bbc-book-editor';    2017 = 'multiplayer-api'
+    2018 = 'bank-account-manager'; 2019 = 'second-foundation'
+    2021 = 'DSA1'
+}
+$Script:EmergencyPorts = @(2000, 2010, 2020)
+$Script:EnvironmentGiven = $Script:BoundParameters.ContainsKey('Environment')
+$Script:ProtocolVersionGiven = $Script:BoundParameters.ContainsKey('ProtocolVersion')
+$Script:ProjectNameGiven = $Script:BoundParameters.ContainsKey('ProjectName')
+$Script:InstancesGiven = $Script:BoundParameters.ContainsKey('Instances')
 
 # ============================================================================
 # Logging helpers (bash: log_section / log_info / log_ok / log_warn / log_fatal)
@@ -232,18 +397,24 @@ if ($LASTEXITCODE -ne 0) {
 # Usage
 # ============================================================================
 function Show-Usage {
-    Write-Host 'Usage: initialize_ipo_regime.ps1 [-Environment <name>] [-UserName <name>]'
-    Write-Host '       [-ProtocolVersion <version>] [-DbugRoot <path>] [-BugHubRoot <path>]'
+    Write-Host 'Usage: initialize_ipo_regime.v2.2-draft2.ps1'
+    Write-Host '       [-Root [-RootParent <folder>] |'
+    Write-Host '        -NonRoot [-Location <folder>] [-ProjectName <name>] [-Instances <2-10>]]'
+    Write-Host '       [-Environment <name>] [-UserName <display name>]'
+    Write-Host '       [-ProtocolVersion <version>] [-NowUtc <ISO instant>]'
     Write-Host ''
-    Write-Host 'Run it with nothing after it to accept every default:'
-    Write-Host '    pwsh -File initialize_ipo_regime.ps1'
-    Write-Host ''
-    Write-Host 'Defaults: environment 0, protocol version 2026, and you will be asked'
-    Write-Host 'for a user name. Your secret codes are made fresh on every run.'
-    Write-Host 'Install location: if -DbugRoot / -BugHubRoot are not given, you will be'
-    Write-Host 'asked where the pair shall live. Press Enter for the usual place'
-    Write-Host '(C:\dbug + C:\.bughub), or type another folder. A place other than'
-    Write-Host 'the root leaves C:\dbug and C:\.bughub completely untouched.'
+    Write-Host 'DRAFT v2.2 second draft (pre-foundation, not locked, UNTESTED on Windows).'
+    Write-Host 'Scenario one: root pair (default C:\dbug + C:\.bughub), Orchestrator'
+    Write-Host 'on the year port (2026), unelevated UBI canonical 2005.'
+    Write-Host 'Scenario two: bugworld_project_0 (renameable) at a chosen location,'
+    Write-Host 'flat bugworld_project_1..9 siblings inside it, 2-10 instances (minimum two embedded;'
+    Write-Host 'outer renameable, inner exactly bugworld_project_1), 5000-series ports.'
+    Write-Host 'Whole-machine scan runs before install (-MachineScan reports only;'
+    Write-Host '-ScanRoot is a test hook). WINDOWS UNTESTED.'
+    Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
+    Write-Host 'Hierarchy: root .bughub is the dominant number one boss; otherwise'
+    Write-Host 'the top project folder Orchestrator is dominant, subsidiaries defer up.'
+    Write-Host 'You must type INITIALIZE IPO REGIME.'
 }
 
 # -Help is handled here, after the dependency checks, exactly as the
@@ -260,9 +431,11 @@ if ($Help) {
 # appended to force unsigned), converted to base 63 by repeated division:
 # 22 digits, each digit indexing the FSC62+ alphabet [a-z, 0-9, A-Z, -].
 # Exactly 22 digits are always emitted, even once the value reaches zero
-# (digit 'a'). This method has NO uppercase guarantee; validity is
-# enforced by regenerating until the base name satisfies the SPAS-30
-# DERIVED rule (S-02/S-03).
+# (digit 'a'). This method has NO uppercase guarantee and generation
+# applies NO character-mix filter and NO regeneration (the old filter
+# rested on the withdrawn invented openid rule; filtering would
+# silently condition the GUID distribution). GUID_BA is classified
+# after generation instead (OPEN-V22-5, see Get-NodeTypeForGuidBA).
 # ============================================================================
 function New-Fsc62Identifier {
     $alphabet = $Script:Fsc62Plus
@@ -287,26 +460,24 @@ function Test-Fsc62Identifier {
     return $true
 }
 
-# generate_valid_guid: a 22-char identifier whose first 11 characters
-# satisfy the SPAS-30 DERIVED rule (an uppercase letter or a numeral).
-# Retries up to 100 times; a base name with neither occurs about once
-# in 9,000 generations, so this loop essentially never retries.
-function New-ValidGuid {
-    for ($attempt = 0; $attempt -lt 100; $attempt++) {
-        $guid = New-Fsc62Identifier
-        $base = $guid.Substring(0, 11)
-        if (($base -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') -or ($base -cmatch '[0123456789]')) {
-            return $guid
-        }
-    }
+# Get-NodeTypeForGuidBA (CORRECTION Dbug 2026-12-16, OPEN-V22-5):
+# uppercase letter present => 'superid'; all digits => 'id'; every
+# other character mix => $null, because its node type is not yet
+# defined in the pre-foundation documentation and no type is invented
+# here. -cmatch is case-sensitive, so [A-Z] classes are exact.
+# Probability: no-uppercase in 11 chars over the 63-char alphabet is
+# about (37/63)^11 = 0.29% (~3 in 1,000 installs); all-digits is
+# (10/63)^11, about 1.6e-9.
+function Get-NodeTypeForGuidBA {
+    param([string]$GuidBA)
+    if ($GuidBA -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') { return 'superid' }
+    if ($GuidBA -cmatch '^[0123456789]+$') { return 'id' }
     return $null
 }
 
 $GuidA = New-Fsc62Identifier
-$GuidB = New-ValidGuid
-if (-not $GuidB) { Write-Fatal 'I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer''s supply of random numbers.' }
-$GuidC = New-ValidGuid
-if (-not $GuidC) { Write-Fatal 'I could not make a new secret code after 100 tries. This is very unusual. Please run the installer again. If it happens a second time, stop and ask for help — something is wrong with this computer''s supply of random numbers.' }
+$GuidB = New-Fsc62Identifier
+$GuidC = New-Fsc62Identifier
 if (-not (Test-Fsc62Identifier $GuidA 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidB 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidC 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
@@ -316,75 +487,92 @@ $GuidCA = $GuidC.Substring(0, 11)
 if (-not (Test-Fsc62Identifier $GuidBA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidCA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 
+# Classify the Bugworld node (GUID_BA) now, before anything is created
+# for this tenancy (OPEN-V22-5). GUID_BA is public, so naming it in the
+# stop message reveals no secret. GUID_CA is not classified: whether
+# the same derivation applies to the client node is OPEN.
+$UbiNodeType = Get-NodeTypeForGuidBA $GuidBA
+if (-not $UbiNodeType) { Write-Fatal "Your new public Bugworld code is $GuidBA. Its character mix has no node type defined yet in the pre-foundation documentation (an uppercase letter would make it a superid node; all digits would make it an id node; other mixes are still to be defined). This draft does not invent a type, so it is stopping before creating this tenancy. This happens to roughly 3 installs in 1,000. Nothing for this tenancy has been created; running the installer again will make a fresh code. This behaviour is flagged for a design ruling before the documentation hard-lock on 2026-12-22 (OPEN-V22-5)." }
+
 # Instance UUID for the machine database: the PRIMARY instance row this
 # installer records (for the 5005 bootstrap lease) and the node_pts row
 # (for the materialized PTS). Generated fresh on every run; it is a
 # plain UUID, not a GUID, and it is not secret.
 $InstanceId = [System.Guid]::NewGuid().ToString()
 
-# ---------------------------------------------------------------------------
-# Resolve ENV (bash: R-03): any FSC62++ characters, non-empty, any length.
-# ---------------------------------------------------------------------------
-if ([string]::IsNullOrWhiteSpace($Environment)) { $Environment = '0' }
-$Environment = $Environment -replace '\s', ''
-if (($Environment -eq '') -or ($Environment -cmatch '[^a-zA-Z0-9_-]')) {
-    Write-Fatal "The environment name '$Environment' is not allowed. It may only use letters (a-z, A-Z), numbers (0-9), a dash (-) or an underscore (_). The usual value is 0. Please run the installer again with a name that fits, or leave it out to use 0."
-}
-
-# ---------------------------------------------------------------------------
-# Resolve user_name — port of Resolve-UserName (initialize_ipo_regime.ps1).
-# Prompted if not supplied. 2-20 lowercase [a-z0-9_-]. The name is taken
-# exactly as typed (lowercased, spaces removed) — never polluted by
-# prompt text. That is the RUN4 glitch: on the VM the installer once
-# recorded the whole prompt as the user name. Passing -UserName avoids
-# the prompt entirely.
-# ---------------------------------------------------------------------------
-function Resolve-UserName {
-    param([string]$Requested)
-    if ([string]::IsNullOrWhiteSpace($Requested)) {
-        $default = ($env:USERNAME -replace '[^a-zA-Z0-9_-]', '').ToLower()
-        if ([string]::IsNullOrWhiteSpace($default)) { $default = 'user' }
-        Write-Section 'YOUR NAME FOR THIS TENANCY'
-        Write-Info 'Your user name is the name this tenancy will know you by.'
-        Write-Info 'It makes two display names for you: dbug_<name> for everyday use and admin_<name> for admin use.'
-        Write-Info 'Use 2 to 20 small letters, numbers, a dash (-) or an underscore (_).'
-        $Requested = Read-Host "Type your user name (press Enter to use $default)"
-        if ([string]::IsNullOrWhiteSpace($Requested)) { $Requested = $default }
-    }
-    $Requested = ($Requested -replace '\s', '').ToLower()
-    if (($Requested -eq '') -or ($Requested -cmatch '[^a-z0-9_-]')) {
-        Write-Fatal 'That user name is not allowed. Use 2 to 20 small letters, numbers, a dash (-) or an underscore (_). Please run the installer again and type a name that fits.'
-    }
-    if (($Requested.Length -lt 2) -or ($Requested.Length -gt 20)) {
-        Write-Fatal 'That user name is too short or too long. Use 2 to 20 characters. Please run the installer again and type a name that fits.'
-    }
-    return $Requested
-}
-$UserName = Resolve-UserName $UserName
-
-# ---------------------------------------------------------------------------
-# Timestamps (bash: ISO-8601 'o' format and yyMMdd-HHmmss-ffffff, UTC)
-# ---------------------------------------------------------------------------
-$TimestampIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
-$TimestampFile = (Get-Date).ToUniversalTime().ToString('yyMMdd-HHmmss-ffffff')
-$MachineName = $env:COMPUTERNAME
 
 # ============================================================================
-# INSTALL LOCATION (Douglas, 2026-12-10) — choose where the pair lives.
-# The pair is always two folders side by side in ONE folder, named dbug
-# and .bughub. Only the folder that holds them moves; the names do not.
-# Defaults: C:\dbug + C:\.bughub (the root pair). A place other than the
-# root leaves the root pair completely untouched. The ports do NOT move
-# with the folders (control service 2026, server 5005), so if something
-# is already answering on 2026 this script stops before making anything.
-# NOTE: $PSBoundParameters inside a function is the FUNCTION's own list,
-# so whether -DbugRoot / -BugHubRoot were given is captured here, at
-# script level, before calling the function below.
+# v2.2 FORK MACHINERY (port of draft2 .sh resolve_bugworld_year,
+# dbpa_resolve, validate_install_roots, resolve_fork)
 # ============================================================================
 $Script:DefaultDbugRoot = 'C:\dbug'
 $Script:DefaultBugHubRoot = 'C:\.bughub'
-$Script:DbugRootGiven = $PSBoundParameters.ContainsKey('DbugRoot')
-$Script:BugHubRootGiven = $PSBoundParameters.ContainsKey('BugHubRoot')
+$Script:DbugRootGiven = $Script:BoundParameters.ContainsKey('DbugRoot')
+$Script:BugHubRootGiven = $Script:BoundParameters.ContainsKey('BugHubRoot')
+
+# Transition table cached inline to microseconds (Dbug, 2026-12-16):
+# Lunar New Year new-moon instants, Skyfield/JPL DE440s. 2027 value is
+# Dbug's canonical instant (recomputed ...07.253406Z, 202 microseconds
+# later - delta-T model difference). Script stays the same across
+# years; config.json is generated from this table.
+$Script:TransitionTable = @(
+    @{ Year = 2027; Instant = '2027-02-06T15:56:07.253204Z' },
+    @{ Year = 2028; Instant = '2028-01-26T15:12:31.044744Z' },
+    @{ Year = 2029; Instant = '2029-02-13T10:31:31.675719Z' },
+    @{ Year = 2030; Instant = '2030-02-02T16:07:31.715394Z' },
+    @{ Year = 2031; Instant = '2031-01-23T04:31:01.021972Z' },
+    @{ Year = 2032; Instant = '2032-02-11T06:24:16.960850Z' }
+)
+
+function Resolve-BugworldYear {
+    $now = $NowUtc
+    if ([string]::IsNullOrWhiteSpace($now)) {
+        $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
+    }
+    $Script:BugworldYear = 2026
+    $Script:TransitionInstant = ''
+    $Script:NextTransition = ''
+    foreach ($row in $Script:TransitionTable) {
+        if (-not ($now -lt $row.Instant)) {
+            $Script:BugworldYear = $row.Year
+            $Script:TransitionInstant = $row.Instant
+        } elseif ([string]::IsNullOrEmpty($Script:NextTransition)) {
+            $Script:NextTransition = $row.Instant
+        }
+    }
+    $Script:OrchYearEnding = $Script:BugworldYear - 2000
+    $Script:ProtocolVersionDefault = "$($Script:BugworldYear)"
+    if (-not $Script:ProtocolVersionGiven) { $script:ProtocolVersion = "$($Script:BugworldYear)" }
+    $next = if ($Script:NextTransition) { $Script:NextTransition } else { 'beyond table' }
+    Write-Info "Bugworld iteration check: now (UTC) $now; this is Bugworld $($Script:BugworldYear) (Orchestrator ending $($Script:OrchYearEnding)); next transition $next."
+}
+
+function Test-PortFree {
+    param([int]$Port)
+    $listener = $null
+    try {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
+        $listener.Start()
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $listener) { try { $listener.Stop() } catch { } }
+    }
+}
+
+function Resolve-DbpaPort {
+    param([int]$Port, [string]$Label)
+    $resolved = $Port
+    while (-not (Test-PortFree -Port $resolved)) {
+        if ($resolved -gt 55535) {
+            Write-Fatal "DBPA: no free port for $Label at or above $Port within the TCP range. Nothing has been changed."
+        }
+        Write-Warn "DBPA: port $resolved ($Label) is occupied; bumping by 10000 to $($resolved + 10000)."
+        $resolved += 10000
+    }
+    return $resolved
+}
 
 function Test-IsUnderOrEqual {
     param([string]$Path, [string]$Folder)
@@ -400,93 +588,612 @@ function Test-InstallRoot {
         Write-Fatal 'A folder path is empty, so nothing will be made.'
     }
     if (-not [System.IO.Path]::IsPathRooted($Dbug)) {
-        Write-Fatal "The tenancy folder '$Dbug' is not a full path starting with a drive letter. Please give a full path, or leave it out to use the usual place."
+        Write-Fatal "The tenancy folder '$Dbug' is not a full path starting with a drive letter. Nothing has been changed."
     }
     if (-not [System.IO.Path]::IsPathRooted($BugHub)) {
-        Write-Fatal "The control folder '$BugHub' is not a full path starting with a drive letter. Please give a full path, or leave it out to use the usual place."
+        Write-Fatal "The control folder '$BugHub' is not a full path starting with a drive letter. Nothing has been changed."
     }
     if ((Split-Path -Leaf $Dbug) -ne 'dbug') {
-        Write-Fatal "The tenancy folder must be named 'dbug' (you gave '$Dbug'). Choose the folder that HOLDS the pair, not the pair itself — the pair is always named dbug and .bughub."
+        Write-Fatal "The tenancy folder must be named 'dbug' (you gave '$Dbug'). Nothing has been changed."
     }
     if ((Split-Path -Leaf $BugHub) -ne '.bughub') {
-        Write-Fatal "The control folder must be named '.bughub' (you gave '$BugHub'). Choose the folder that HOLDS the pair, not the pair itself — the pair is always named dbug and .bughub."
+        Write-Fatal "The control folder must be named '.bughub' (you gave '$BugHub'). Nothing has been changed."
     }
     $parent = Split-Path -Parent $Dbug
     if ($parent -ne (Split-Path -Parent $BugHub)) {
-        Write-Fatal 'The two folders must sit side by side in the same folder. Please give one folder that holds them both.'
+        Write-Fatal 'The two folders must sit side by side in the same folder. Nothing has been changed.'
     }
-    # The parent 'C:\' itself is allowed — that IS the default root pair.
     if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
-        Write-Fatal "The folder '$parent' does not exist. Please type a folder that already exists, or press Enter to use the usual place."
+        Write-Fatal "The folder '$parent' does not exist. Nothing has been changed."
     }
-    # Never install into Windows, Program Files, or the user's own folders.
-    foreach ($guard in @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)', $env:USERPROFILE, [Environment]::GetFolderPath('Desktop'))) {
-        if (($null -ne $guard) -and (Test-IsUnderOrEqual -Path $parent -Folder $guard)) {
-            Write-Fatal "The pair cannot live under '$guard'. Please choose another folder."
+    foreach ($guard in @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)')) {
+        if (Test-IsUnderOrEqual -Path $parent -Folder $guard) {
+            Write-Fatal "The pair cannot live under '$guard'. Please choose another folder. Nothing has been changed."
         }
     }
-    # Never install INSIDE the root pair unless it IS the root pair:
-    # installing under C:\dbug would put the new pair inside the live one.
     if ((Test-IsUnderOrEqual -Path $Dbug -Folder $Script:DefaultDbugRoot) -and ($Dbug -ine $Script:DefaultDbugRoot)) {
-        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder C:\dbug. Please choose a folder outside it, or use the root pair itself."
+        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder C:\dbug. Nothing has been changed."
     }
     if ((Test-IsUnderOrEqual -Path $BugHub -Folder $Script:DefaultBugHubRoot) -and ($BugHub -ine $Script:DefaultBugHubRoot)) {
-        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder C:\.bughub. Please choose a folder outside it, or use the root pair itself."
+        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder C:\.bughub. Nothing has been changed."
     }
 }
 
-function Resolve-InstallLocation {
-    if ($Script:DbugRootGiven -and $Script:BugHubRootGiven) {
-        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
-    } elseif ($Script:DbugRootGiven -or $Script:BugHubRootGiven) {
-        # Only one half given: the other half is its sibling, same folder.
-        if ($Script:DbugRootGiven) {
-            $script:BugHubRoot = Join-Path (Split-Path -Parent $script:DbugRoot) '.bughub'
-        } else {
-            $script:DbugRoot = Join-Path (Split-Path -Parent $script:BugHubRoot) 'dbug'
+# ---------------------------------------------------------------------------
+# HIERARCHY (Dbug 2026-12-16): central hub manages bindings; root
+# .bughub is top/most senior dominant ("number one boss"); otherwise
+# the bugworld_project_0 / renamed-top Orchestrator is dominant and
+# flat sibling subsidiaries defer directly to the top folder; the dominant leases and
+# releases. A renamed top folder is recognised by looking UP (root
+# .bughub, or an ancestor pair) and DOWN (bugworld_project_1..9 flat inside it), not by name. DESIGN DECISION - NOT CONFIRMED: declaring
+# this seniority at install time in config (leases in bugbase.db) is
+# a Muse proposal awaiting Dbug's ruling; no deferral protocol is
+# invented here beyond recording who defers to whom.
+# ---------------------------------------------------------------------------
+function Get-AncestorBugHub {
+    param([string]$PairParent, [string]$OwnBugHub)
+    $cursor = Split-Path -Parent $PairParent
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $candidate = Join-Path $cursor '.bughub'
+        if (($candidate -ine $OwnBugHub) -and (Test-Path -LiteralPath $candidate -PathType Container)) {
+            return $candidate
         }
-        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
-    } else {
-        Write-Section 'WHERE SHALL YOUR TENANCY LIVE?'
-        Write-Info 'Your tenancy is two folders that always sit side by side: dbug and .bughub.'
-        Write-Info 'The usual place is the root of C: — C:\dbug and C:\.bughub.'
-        Write-Info 'If this computer already has a BUGWORLD pair at the root of C:, choose another folder and the root pair will be left completely untouched.'
-        $parent = (Read-Host 'Type the folder that will hold the pair, or press Enter to use C:').Trim()
-        if ([string]::IsNullOrWhiteSpace($parent)) { $parent = 'C:\' }
-        if ($parent -match '^[A-Za-z]:$') { $parent += '\' }
-        $script:DbugRoot = Join-Path $parent 'dbug'
-        $script:BugHubRoot = Join-Path $parent '.bughub'
-        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
+        $next = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($next) -or ($next -ieq $cursor)) { break }
+        $cursor = $next
     }
-    if (($script:DbugRoot -ine $Script:DefaultDbugRoot) -or ($script:BugHubRoot -ine $Script:DefaultBugHubRoot)) {
-        Write-Warn "You chose $($script:DbugRoot) and $($script:BugHubRoot)."
-        Write-Warn 'The root pair C:\dbug and C:\.bughub will be left completely untouched.'
-        $answer = (Read-Host 'Type YES to install here and leave the root pair alone, or anything else to stop (nothing will be changed)').Trim()
-        if ($answer -ne 'YES') {
-            Write-Warn 'Understood — nothing has been changed.'
-            Write-Warn 'If you change your mind, run the installer again and answer YES.'
+    return ''
+}
+
+function Resolve-Hierarchy {
+    $pairParent = Split-Path -Parent $script:BugHubRoot
+    $lookDown = (Test-Path -LiteralPath (Join-Path $pairParent 'bugworld_project_1\.bughub') -PathType Container)
+    $Script:SubsidiariesExpected = ($SubsidiariesExpected -or $lookDown)
+    if ($PairIndex -gt 0) { $Script:ServiceBasePort = 5000 + ($PairIndex - 1) * 100 }
+    elseif ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot) { $Script:ServiceBasePort = 2000 }
+    else { $Script:ServiceBasePort = 5000 }
+    if (-not [string]::IsNullOrWhiteSpace($HierarchyRole)) {
+        # Parent (scenario two) already resolved the chain.
+        $Script:HierarchyRole = $HierarchyRole
+        $Script:SeniorityRank = $SeniorityRank
+        $Script:DefersTo = $DefersTo
+        $Script:DominantBugHub = $DominantBugHub
+        return
+    }
+    if (($Script:ForkMode -eq 'root') -or ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot)) {
+        # Scenario one: the root .bughub is the number one boss.
+        $Script:HierarchyRole = 'dominant'
+        $Script:SeniorityRank = 1
+        $Script:DefersTo = ''
+        $Script:DominantBugHub = $script:BugHubRoot
+        return
+    }
+    $ancestor = Get-AncestorBugHub -PairParent $pairParent -OwnBugHub $script:BugHubRoot
+    if (-not [string]::IsNullOrWhiteSpace($ancestor)) {
+        $Script:HierarchyRole = 'subsidiary'
+        $Script:DefersTo = $ancestor
+        $Script:DominantBugHub = $ancestor
+        $Script:SeniorityRank = if ($PairIndex -gt 0) { $PairIndex + 1 } else { 2 }
+    } else {
+        # No root pair and no ancestor pair above: this top folder
+        # (bugworld_project_0 or renamed) holds the dominant.
+        $Script:HierarchyRole = 'dominant'
+        $Script:SeniorityRank = 1
+        $Script:DefersTo = ''
+        $Script:DominantBugHub = $script:BugHubRoot
+    }
+}
+
+function Get-HierarchyJson {
+    $defersToJson = if ([string]::IsNullOrWhiteSpace($Script:DefersTo)) { 'null' } else { '"' + $Script:DefersTo.Replace('\', '\\') + '"' }
+    $dominantJson = $Script:DominantBugHub.Replace('\', '\\')
+    $subsidiariesJson = if ($Script:SubsidiariesExpected) { 'true' } else { 'false' }
+    return @"
+{
+      "role": "$($Script:HierarchyRole)",
+      "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+      "seniority_rank": $($Script:SeniorityRank),
+      "dominant_bughub": "$dominantJson",
+      "defers_to": $defersToJson,
+      "subsidiaries_expected": $subsidiariesJson,
+      "central_hub_manages_bindings": true,
+      "dominant_leases_and_releases": true,
+      "recognised_by": "look_up_and_look_down_not_folder_name",
+      "seniority_declared_at_install": true,
+      "seniority_declaration_status": "claude_proposal_unconfirmed"
+    }
+"@
+}
+
+function Get-CanonicalServicesJson {
+    # Declared map only: this installer does not start these services.
+    $entries = @()
+    foreach ($canonicalPort in $Script:CanonicalServices.Keys) {
+        $mirroredPort = $Script:ServiceBasePort + ([int]$canonicalPort - 2000)
+        $entries += ('"' + $Script:CanonicalServices[$canonicalPort] + '": {"canonical_port": ' + $canonicalPort + ', "port": ' + $mirroredPort + '}')
+    }
+    $entries += ('"bughub-orchestrator": {"canonical_port": ' + $Script:BugworldYear + ', "port": ' + $Script:OrchestratorPort + '}')
+    $emergency = @()
+    foreach ($emergencyPort in $Script:EmergencyPorts) {
+        $emergency += ($Script:ServiceBasePort + ($emergencyPort - 2000))
+    }
+    return ('{"service_base_port": ' + $Script:ServiceBasePort +
+        ', "emergency_reserved_ports": [' + ($emergency -join ', ') +
+        '], "services": {' + ($entries -join ', ') + '}}')
+}
+
+# ============================================================================
+# WHOLE-MACHINE SCAN (Dbug, 2026-12-16; redraft stage 4, WINDOWS
+# UNTESTED - no pwsh on the build VM; test on BUGBASE-PC1/PC2 from
+# Sunday 2026-12-20). Mirror of machine_scan in the .sh drafts:
+# before install AND before delete, scan the machine for the top of
+# the hierarchy / port-leasing authority. Verified root pair (at a
+# scan root, i.e. a drive root by default) outranks; otherwise the
+# verified scenario-two outer (ANY name - outer renameable, inner
+# exactly bugworld_project_1, the marker; scenario two minimum TWO
+# embedded instances 2-10). Verification by CONTENTS, never outer
+# name; secret vault never read, .secrets never descended into.
+# Bounded (30s / 200000 entries / depth 12; env BUGWORLD_SCAN_ROOTS
+# ';'-separated, BUGWORLD_SCAN_MAX_SECONDS/ENTRIES/DEPTH), documented
+# exclusions: Windows, Program Files, Program Files (x86),
+# ProgramData, $Recycle.Bin, System Volume Information, Recovery,
+# node_modules/.git/target/.cache/__pycache__/.secrets; symlinks /
+# junctions not followed; permission errors counted and tolerated;
+# truncation reported, never treated as proof of absence.
+# ============================================================================
+$Script:ScanTopKind = ''
+$Script:ScanTopPath = ''
+function Get-PythonCommand {
+    foreach ($candidate in @('python', 'python3', 'py')) {
+        if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
+    }
+    return $null
+}
+function Invoke-MachineScan {
+    if ($env:BUGWORLD_SCAN_DONE -eq '1') {
+        Write-Info 'Machine scan: skipped in child run (parent scanned first).'
+        return
+    }
+    Write-Section 'WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY'
+    $pythonCmd = Get-PythonCommand
+    if (-not $pythonCmd) {
+        Write-Warn 'Machine scan skipped: no Python found to run it (flagged).'
+        $Script:ScanTopKind = 'unscanned'
+        return
+    }
+    $scanCode = @'
+import os, string, sys, time
+raw = os.environ.get("BUGWORLD_SCAN_ROOTS", "")
+roots = [r for r in raw.split(";") if r]
+if not roots:
+    roots = [d + ":\\" for d in string.ascii_uppercase
+             if os.path.isdir(d + ":\\")] or [os.path.abspath(os.sep)]
+max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
+max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
+max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+excluded_names = {"node_modules", ".git", "target", ".cache",
+                  "__pycache__", ".secrets", "windows",
+                  "program files", "program files (x86)",
+                  "programdata", "$recycle.bin",
+                  "system volume information", "recovery"}
+node_types = ("agent", "alias", "id", "openid", "superid")
+start = time.monotonic()
+visited = perm_errors = excluded = 0
+truncated = False
+candidates = []
+def is_dir(p):
+    try:
+        return os.path.isdir(p) and not os.path.islink(p)
+    except OSError:
+        return False
+def verified_pair(folder):
+    hub = os.path.join(folder, ".bughub")
+    ten = os.path.join(folder, "dbug")
+    if not (is_dir(hub) and is_dir(ten)):
+        return False
+    hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
+                 ("config/bughub.json", "config.json", "db/bugbase.db",
+                  "src/main.js"))
+    ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
+        is_dir(os.path.join(ten, t)) for t in node_types)
+    return hub_ok and ten_ok
+for root in roots:
+    root = os.path.abspath(root)
+    print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
+          % (root, max_seconds, max_entries, max_depth))
+    stack = [(root, 0, False)]
+    while stack:
+        if visited >= max_entries or time.monotonic() - start > max_seconds:
+            truncated = True
+            break
+        folder, depth, suppressed = stack.pop()
+        visited += 1
+        if verified_pair(folder):
+            inner = os.path.join(folder, "bugworld_project_1")
+            if folder == root:
+                kind = "root_pair"
+            elif is_dir(inner) and verified_pair(inner):
+                kind = "scenario_two_outer"
+            else:
+                kind = "legacy_single_pair"
+            if not suppressed:
+                candidates.append((kind, folder))
+            if kind != "root_pair":
+                suppressed = True
+        if depth >= max_depth:
+            continue
+        try:
+            with os.scandir(folder) as it:
+                entries = list(it)
+        except OSError:
+            perm_errors += 1
+            continue
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                perm_errors += 1
+                continue
+            if entry.name.lower() in excluded_names or entry.name in (".bughub", "dbug"):
+                excluded += 1
+                continue
+            stack.append((os.path.join(folder, entry.name), depth + 1, suppressed))
+seen, uniq = set(), []
+for kind, path in candidates:
+    if path not in seen:
+        seen.add(path); uniq.append((kind, path))
+candidates = uniq
+for kind, path in candidates:
+    print("SCAN_CANDIDATE=%s %s" % (kind, path))
+roots_found = [p for k, p in candidates if k == "root_pair"]
+outers = [p for k, p in candidates if k == "scenario_two_outer"]
+if roots_found:
+    top_kind, top_path = "root_pair", roots_found[0]
+elif len(outers) == 1:
+    top_kind, top_path = "scenario_two_outer", outers[0]
+elif len(outers) > 1:
+    top_kind, top_path = "ambiguous_multiple", ""
+else:
+    top_kind, top_path = "none", ""
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d truncated=%s elapsed_seconds=%.2f"
+      % (visited, perm_errors, excluded,
+         "true" if truncated else "false", time.monotonic() - start))
+if truncated:
+    print("  WARNING: scan hit its bound and was truncated; a top outside the bound may exist undiscovered.")
+print("SCAN_TOP_KIND=%s" % top_kind)
+print("SCAN_TOP_PATH=%s" % top_path)
+'@
+    $scanOut = $scanCode | & $pythonCmd -
+    foreach ($line in $scanOut) {
+        Write-Host $line
+        if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
+        if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
+    }
+    Write-Info "Scan verdict: $($Script:ScanTopKind) $($Script:ScanTopPath)"
+}
+
+function Resolve-Fork {
+    Resolve-BugworldYear
+    if (-not $ChildTenancy) {
+        if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+        Invoke-MachineScan
+        if ($MachineScan) {
+            Write-Ok 'Machine scan complete. Nothing has been changed.'
+            $Script:AlreadyInstalled = $true
             return
         }
-        Write-Ok 'Install location accepted. The root pair will not be touched.'
+    }
+    if ($ChildTenancy -or $Script:DbugRootGiven -or $Script:BugHubRootGiven) {
+        # Internal per-pair run, or explicit roots (wrapper compatibility):
+        # roots and (usually) ports were given by the caller. Ask nothing
+        # about location.
+        $Script:ForkMode = 'child'
+        if ($Script:DbugRootGiven -xor $Script:BugHubRootGiven) {
+            if ($Script:DbugRootGiven) {
+                $script:BugHubRoot = Join-Path (Split-Path -Parent $script:DbugRoot) '.bughub'
+            } else {
+                $script:DbugRoot = Join-Path (Split-Path -Parent $script:BugHubRoot) 'dbug'
+            }
+        }
+        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
+        if ($Script:RequestedOrchestratorPort -gt 0) { $Script:OrchestratorPort = $Script:RequestedOrchestratorPort }
+        elseif (($script:DbugRoot -ieq $Script:DefaultDbugRoot)) { $Script:OrchestratorPort = $Script:BugworldYear }
+        else { $Script:OrchestratorPort = 5000 + $Script:OrchYearEnding }
+        if ($Script:RequestedUbiPort -gt 0) { $Script:UbiPort = $Script:RequestedUbiPort }
+        elseif (($script:DbugRoot -ieq $Script:DefaultDbugRoot)) { $Script:UbiPort = 2005 }
+        else { $Script:UbiPort = 5005 }
+        if (-not $ChildTenancy -and -not $QuietTenancy) {
+            $Script:OrchestratorPort = Resolve-DbpaPort -Port $Script:OrchestratorPort -Label 'Bughub Orchestrator'
+            $Script:UbiPort = Resolve-DbpaPort -Port $Script:UbiPort -Label 'unelevated UBI'
+        }
+        if ([string]::IsNullOrWhiteSpace($script:Seniority)) {
+            $script:Seniority = if ($PairIndex -gt 0) { "pair_$PairIndex" } else { 'root' }
+        }
+        Resolve-Hierarchy
+        return
+    }
+    if ($Root -and $NonRoot) { Write-Fatal 'Give -Root or -NonRoot, not both. Nothing has been changed.' }
+    if ($Root) { $Script:ForkMode = 'root' }
+    elseif ($NonRoot) { $Script:ForkMode = 'non-root' }
+    else {
+        Write-Section 'THE FORK - WHERE WILL BUGWORLD LIVE?'
+        Write-Info 'Scenario one (preferred): install the sibling pair (.bughub + dbug) at the root of this machine.'
+        Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
+        Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
+        Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports.'
+        $answer = (Read-Host 'Install at the root? Press Enter for yes (root), or type NO for a chosen location').Trim()
+        if ($answer -eq '' -or $answer -in @('YES','yes','Y','y')) { $Script:ForkMode = 'root' }
+        elseif ($answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
+        else { Write-Fatal 'Please answer Enter (root) or NO (chosen location). Nothing has been changed.' }
+    }
+    if ($Script:ForkMode -eq 'root') {
+        $rootParent = $RootParent.TrimEnd('\')
+        if ($rootParent -match '^[A-Za-z]:$') { $rootParent += '\' }
+        if ([string]::IsNullOrWhiteSpace($rootParent)) { $rootParent = 'C:\' }
+        $script:RootParent = $rootParent
+        $script:DbugRoot = Join-Path $rootParent 'dbug'
+        $script:BugHubRoot = Join-Path $rootParent '.bughub'
+        Test-InstallRoot -Dbug $script:DbugRoot -BugHub $script:BugHubRoot
+        # Script test: does the pair already exist at the root?
+        if ((Test-Path -LiteralPath $script:DbugRoot) -and (Test-Path -LiteralPath $script:BugHubRoot)) {
+            Write-Section 'ALREADY INSTALLED AT THE ROOT'
+            Write-Info "dbug and .bughub already exist at $rootParent - scenario one is already in place."
+            Write-Info 'Nothing will be changed. Health check:'
+            try {
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:BugworldYear)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+                Write-Ok "Orchestrator answers on $($Script:BugworldYear)."
+            } catch {
+                Write-Warn "Orchestrator does not answer on $($Script:BugworldYear) (services may be stopped)."
+            }
+            $Script:AlreadyInstalled = $true
+            return
+        }
+        if ((Test-Path -LiteralPath $script:DbugRoot) -or (Test-Path -LiteralPath $script:BugHubRoot)) {
+            Write-Warn "Only half of the root pair exists at $rootParent; the missing half will be rebuilt."
+        }
+        $Script:OrchestratorPort = Resolve-DbpaPort -Port $Script:BugworldYear -Label 'Bughub Orchestrator'
+        $Script:UbiPort = Resolve-DbpaPort -Port 2005 -Label 'unelevated UBI'
+        if ([string]::IsNullOrWhiteSpace($script:Seniority)) { $script:Seniority = 'root' }
+        Resolve-Hierarchy
+        Write-Info "Scenario one: root pair at $rootParent, Orchestrator $($Script:OrchestratorPort), unelevated UBI $($Script:UbiPort)."
+        Write-Info 'Hierarchy: this root .bughub is the top / most senior dominant Orchestrator (the number one boss); subsidiaries defer to it and it leases/releases ports.'
+    }
+    # Non-root questions are asked after username and ENV, so the order
+    # is: fork, username, ENV, location, project name, count, phrase.
+}
+Resolve-Fork
+if ($Script:AlreadyInstalled) { return }
+
+# ---------------------------------------------------------------------------
+# Resolve user_name — port of Resolve-UserName (initialize_ipo_regime.ps1).
+# Prompted if not supplied. Display-only, open characters (v2.2).
+# The name is taken exactly as typed (trimmed only) — never polluted by
+# prompt text. That is the RUN4 glitch: on the VM the installer once
+# recorded the whole prompt as the user name. Passing -UserName avoids
+# the prompt entirely.
+# ---------------------------------------------------------------------------
+function Resolve-UserName {
+    # v2.2: DISPLAY-ONLY. Open characters (upper/lower case, spaces,
+    # punctuation - e.g. "Douglas Dixon Westbury"); never used in a
+    # path; not part of the encoding systems, not a node name. Only
+    # empty names, control characters and >256 chars are refused.
+    param([string]$Requested)
+    if ([string]::IsNullOrWhiteSpace($Requested)) {
+        $default = $env:USERNAME
+        if ([string]::IsNullOrWhiteSpace($default)) { $default = 'user' }
+        Write-Section 'YOUR USERNAME'
+        Write-Info 'Your username is simply the name this system will use to address you.'
+        Write-Info 'Use upper or lower case and spaces if you like - for example: Douglas Dixon Westbury'
+        $Requested = Read-Host "Type your username (press Enter to use $default)"
+        if ([string]::IsNullOrWhiteSpace($Requested)) { $Requested = $default }
+    }
+    $Requested = $Requested.Trim()
+    if ([string]::IsNullOrWhiteSpace($Requested)) {
+        Write-Fatal 'That username is empty. Please run the installer again and type a name.'
+    }
+    if ($Requested -match '[\x00-\x1F\x7F]') {
+        Write-Fatal 'That username contains control characters, which cannot be displayed safely. Please run the installer again and type a name without them.'
+    }
+    if ($Requested.Length -gt 256) {
+        Write-Fatal 'That username is longer than 256 characters. Please run the installer again with a shorter name.'
+    }
+    return $Requested
+}
+$UserName = Resolve-UserName $UserName
+function ConvertTo-JsonStringContent {
+    param([string]$Value)
+    $json = ConvertTo-Json -InputObject $Value -Compress
+    return $json.Substring(1, $json.Length - 2)
+}
+$UserNameJson = ConvertTo-JsonStringContent $UserName
+$DisplayName = $UserName
+$DbugDisplayName = "dbug ($UserName)"
+$AdminDisplayName = "admin ($UserName)"
+$DbugDisplayNameJson = ConvertTo-JsonStringContent $DbugDisplayName
+$AdminDisplayNameJson = ConvertTo-JsonStringContent $AdminDisplayName
+$PairIndexJson = if ($PairIndex -gt 0) { "$PairIndex" } else { 'null' }
+# ---------------------------------------------------------------------------
+# Resolve ENV (bash: R-03): any FSC62++ characters, non-empty, any length.
+# ---------------------------------------------------------------------------
+if (-not $Script:EnvironmentGiven -and -not $QuietTenancy) {
+    Write-Host ''
+    Write-Host 'ENVIRONMENT (ENV)'
+    Write-Host "The ENV names this tenancy's environment. The usual value is 0."
+    $Environment = (Read-Host 'Type the ENV (press Enter to use 0)').Trim()
+}
+if ([string]::IsNullOrWhiteSpace($Environment)) { $Environment = '0' }
+$Environment = $Environment -replace '\s', ''
+if (($Environment -eq '') -or ($Environment -cmatch '[^a-zA-Z0-9_-]')) {
+    Write-Fatal "The environment name '$Environment' is not allowed. It may only use letters (a-z, A-Z), numbers (0-9), a dash (-) or an underscore (_). The usual value is 0. Please run the installer again with a name that fits, or leave it out to use 0."
+}
+
+
+
+# ============================================================================
+# SCENARIO TWO QUESTIONS + PARENT ORCHESTRATION (fork design)
+# Order: fork, username, ENV, location, project name, count, phrase.
+# ============================================================================
+function Resolve-ProjectQuestions {
+    if ($Script:ForkMode -ne 'non-root') { return }
+    if ([string]::IsNullOrWhiteSpace($script:Location)) {
+        $defaultLocation = $env:USERPROFILE
+        if ([string]::IsNullOrWhiteSpace($defaultLocation)) { $defaultLocation = 'C:\' }
+        Write-Section 'CHOSEN LOCATION'
+        $answer = (Read-Host "Where shall bugworld_project_0 live? Press Enter for $defaultLocation, or type a folder").Trim()
+        $script:Location = if ([string]::IsNullOrWhiteSpace($answer)) { $defaultLocation } else { $answer }
+    }
+    if ($script:Location -match '^[A-Za-z]:$') { $script:Location += '\' }
+    if (-not [System.IO.Path]::IsPathRooted($script:Location)) {
+        Write-Fatal "The location '$($script:Location)' is not a full path starting with a drive letter. Nothing has been changed."
+    }
+    if (-not (Test-Path -LiteralPath $script:Location -PathType Container)) {
+        Write-Fatal "The folder '$($script:Location)' does not exist. Nothing has been changed."
+    }
+    if (-not $Script:ProjectNameGiven) {
+        $answer = (Read-Host 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish').Trim()
+        $script:ProjectName = if ([string]::IsNullOrWhiteSpace($answer)) { 'bugworld_project_0' } else { $answer }
+    }
+    if ([string]::IsNullOrWhiteSpace($script:ProjectName) -or $script:ProjectName -match '[\\/:*?"<>|]' -or $script:ProjectName -in @('.','..')) {
+        Write-Fatal 'That project name cannot be used as a folder name. Nothing has been changed.'
+    }
+    if (-not $Script:InstancesGiven) {
+        $answer = (Read-Host 'How many Bugworld instances (2-10, minimum two embedded)? Press Enter for 2').Trim()
+        if ([string]::IsNullOrWhiteSpace($answer)) { $script:Instances = 2 }
+        else {
+            $parsed = 0
+            if (-not [int]::TryParse($answer, [ref]$parsed)) {
+                Write-Fatal "Instance count must be between 2 and 10 (you gave '$answer'). Nothing has been changed."
+            }
+            $script:Instances = $parsed
+        }
+    }
+    if ($script:Instances -eq 1) {
+        Write-Fatal 'Scenario two needs a minimum of TWO embedded instances (2-10): the outer folder (renameable) plus exactly bugworld_project_1 inside it, which is the marker the machine scan verifies by contents. One instance is refused. Nothing has been changed.'
+    }
+    if ($script:Instances -lt 2 -or $script:Instances -gt 10) {
+        Write-Fatal "Instance count must be between 2 and 10 (you gave '$($script:Instances)'). Nothing has been changed."
+    }
+    $Script:ProjectRoot = Join-Path $script:Location $script:ProjectName
+    if (Test-Path -LiteralPath $Script:ProjectRoot) {
+        Write-Fatal "$($Script:ProjectRoot) already exists. This draft will not merge into or overwrite an existing project. Nothing has been changed."
     }
 }
-Resolve-InstallLocation
 
-# PORT 2026 GUARD (Douglas, 2026-12-10) — the ports do not move with the
-# folders. If something is already listening on 2026, it is probably the
-# root pair's control service, and starting a second one would clash —
-# and the Step 4 health check would then answer for the WRONG service.
-# Stop before making anything. (Port 5005 needs no guard: server.py
-# falls back to 2020, then 2010, then 2000 if 5005 is taken.)
-$port2026Busy = $false
-try {
-    $port2026Busy = Test-NetConnection -ComputerName '127.0.0.1' -Port 2026 -InformationLevel Quiet -WarningAction SilentlyContinue
-} catch {
-    Write-Warn 'I could not check whether port 2026 is already in use, so I will carry on and the control service check in Step 4 will catch it.'
+function Invoke-ProjectParent {
+    if ($Script:ForkMode -ne 'non-root') { return }
+    # Hierarchy: look UP from the (possibly renamed) top folder. A root
+    # .bughub (C:\.bughub) or any ancestor pair above it outranks this
+    # project; otherwise the top folder's Orchestrator is dominant.
+    # Looking INSIDE, bugworld_project_1..9 flat inside marks subsidiaries.
+    if ($Script:ScanTopKind -eq 'ambiguous_multiple') {
+        Write-Fatal 'Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed.'
+    }
+    $aboveBugHub = Get-AncestorBugHub -PairParent $Script:ProjectRoot -OwnBugHub (Join-Path $Script:ProjectRoot '.bughub')
+    if ([string]::IsNullOrWhiteSpace($aboveBugHub) -and -not [string]::IsNullOrWhiteSpace($Script:ScanTopPath) -and ($Script:ScanTopPath -ine $Script:ProjectRoot)) {
+        $aboveBugHub = Join-Path $Script:ScanTopPath '.bughub'
+        Write-Info "Machine scan: existing top at $($Script:ScanTopPath) ($($Script:ScanTopKind)) is the port-leasing authority; this project will be its subsidiary."
+    }
+    $topIsDominant = [string]::IsNullOrWhiteSpace($aboveBugHub)
+    $dominantBugHub = if ($topIsDominant) { Join-Path $Script:ProjectRoot '.bughub' } else { $aboveBugHub }
+    $rankOffset = if ($topIsDominant) { 0 } else { 1 }
+    Write-Section 'WHAT WILL HAPPEN - PLEASE READ THIS FIRST'
+    Write-Info "Scenario two: $($script:Instances) instance(s) under $($Script:ProjectRoot)"
+    Write-Info "Flat layout: $($script:ProjectName) holds .bughub, dbug and bugworld_project_1 .. bugworld_project_$($script:Instances - 1) side by side (not nested)."
+    Write-Info 'Each bugworld_project_N folder holds its own .bughub/dbug pair.'
+    Write-Info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$($Script:OrchYearEnding) (Bugworld $($Script:BugworldYear) ending); DBPA bump +10000 if occupied."
+    Write-Info "Username: $UserName (display only). ENV: $Environment. Bugworld $($Script:BugworldYear)."
+    if ($topIsDominant) {
+        Write-Info "Hierarchy: no root .bughub above, so the Orchestrator in $($script:ProjectName) is the most senior / dominant; sibling project pairs are subsidiaries deferring directly to it, and it leases/releases ports."
+    } else {
+        Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring to the dominant, which leases/releases ports."
+    }
+    Write-Info 'Seniority is declared in each pair''s config at install (Muse proposal, not yet confirmed by Dbug).'
+    Write-Host ''
+    Write-Host 'If you are happy with the plan above, type exactly this and press Enter:'
+    Write-Host '    INITIALIZE IPO REGIME'
+    $confirmation = (Read-Host 'Type the words to go ahead').Trim()
+    if ($confirmation -ne 'INITIALIZE IPO REGIME') {
+        Write-Fatal 'Those words did not match, so nothing has been changed.'
+    }
+    $hostExe = (Get-Process -Id $PID).Path
+    if ([string]::IsNullOrWhiteSpace($hostExe)) { $hostExe = 'pwsh' }
+    if ([string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        Write-Fatal 'This script must be run as a file (pwsh -File ...) so it can invoke itself per instance. Nothing has been changed.'
+    }
+    $parent = $Script:ProjectRoot
+    $previousParent = ''
+    for ($level = 0; $level -lt $script:Instances; $level++) {
+        $pair = $level + 1
+        $ubiRequested = 5005 + $level * 100
+        $orchRequested = 5000 + $level * 100 + $Script:OrchYearEnding
+        $ubi = Resolve-DbpaPort -Port $ubiRequested -Label "pair $pair unelevated UBI"
+        $orch = Resolve-DbpaPort -Port $orchRequested -Label "pair $pair Orchestrator"
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        Write-Section "Instance $pair of $($script:Instances): $parent (UBI $ubi, Orchestrator $orch)"
+        $nowArg = if ([string]::IsNullOrWhiteSpace($NowUtc)) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } else { $NowUtc }
+        $hierarchyRole = if (($level -eq 0) -and $topIsDominant) { 'dominant' } else { 'subsidiary' }
+        $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $Script:ProjectRoot '.bughub' }
+        $seniorityRank = $pair + $rankOffset
+        $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
+            '-ChildTenancy', '-AllowOutsideHome', '-Confirmed',
+            '-DbugRoot', (Join-Path $parent 'dbug'),
+            '-BugHubRoot', (Join-Path $parent '.bughub'),
+            '-PairIndex', "$pair", '-Seniority', "pair_$pair",
+            '-HierarchyRole', $hierarchyRole, '-SeniorityRank', "$seniorityRank",
+            '-DefersTo', $defersTo, '-DominantBugHub', $dominantBugHub,
+            '-UbiPort', "$ubi", '-OrchestratorPort', "$orch",
+            '-Environment', $Environment, '-UserName', $UserName,
+            '-ProtocolVersion', $ProtocolVersion, '-NowUtc', $nowArg)
+        if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
+        $env:BUGWORLD_SCAN_DONE = '1'
+        & $hostExe @childArgs
+        $env:BUGWORLD_SCAN_DONE = ''
+        if ($LASTEXITCODE -ne 0) {
+            Write-Fatal "Instance $pair could not be created (exit $LASTEXITCODE). Earlier instances are left as they are; remove the project with the delete draft before retrying."
+        }
+        $defersToOrNull = $null
+        if (-not [string]::IsNullOrWhiteSpace($defersTo)) { $defersToOrNull = $defersTo }
+        $binding = [ordered]@{
+            pair_index = $pair
+            unelevated_ubi_requested = $ubiRequested
+            unelevated_ubi_bound = $ubi
+            orchestrator_requested = $orchRequested
+            orchestrator_bound = $orch
+            dbpa_bumps = [ordered]@{
+                ubi = [int](($ubi - $ubiRequested) / 10000)
+                orchestrator = [int](($orch - $orchRequested) / 10000)
+            }
+            hierarchy = [ordered]@{
+                role = $hierarchyRole
+                seniority_rank = $seniorityRank
+                defers_to = $defersToOrNull
+                dominant_bughub = $dominantBugHub
+                seniority_declaration_status = 'claude_proposal_unconfirmed'
+            }
+        }
+        $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
+        [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $previousParent = $parent
+        $parent = Join-Path $Script:ProjectRoot "bugworld_project_$pair"
+    }
+    Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
+    Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
+    Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
+    $Script:ProjectParentDone = $true
 }
-if ($port2026Busy) {
-    Write-Fatal 'Something is already listening on port 2026 — probably the control service of the pair at the root of C:. Stop it first (run the delete script for that pair, or stop its control service), then run this installer again. Nothing has been changed.'
-}
+Resolve-ProjectQuestions
+Invoke-ProjectParent
+if ($Script:ProjectParentDone) { return }
+
+# ---------------------------------------------------------------------------
+# Timestamps (bash: ISO-8601 'o' format and yyMMdd-HHmmss-ffffff, UTC)
+# ---------------------------------------------------------------------------
+$TimestampIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
+$TimestampFile = (Get-Date).ToUniversalTime().ToString('yyMMdd-HHmmss-ffffff')
+$MachineName = $env:COMPUTERNAME
+
+# Install location was resolved by Resolve-Fork above (v2.2 fork).
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -674,7 +1381,9 @@ function Write-Journal {
   "dbug_root": "$DbugRootJson",
   "environment": "$Environment",
   "protocol_version": "$ProtocolVersion",
-  "client_user_name": "$UserName",
+  "client_user_name": "$UserNameJson",
+  "fork_mode": "$($Script:ForkMode)", "pair_index": $PairIndexJson, "orchestrator_port": $($Script:OrchestratorPort), "ubi_port": $($Script:UbiPort),
+  "quiet_tenancy": $(if ($QuietTenancy) { 'true' } else { 'false' }),
   "guid_ba": "$GuidBA",
   "guid_ca": "$GuidCA",
   "bughub_root": "$BugHubRootJson",
@@ -719,7 +1428,8 @@ if (-not (Test-Path -LiteralPath $BugHubRoot)) {
     # by accident) must not count as a "no" — the bash installer's
     # `read` strips surrounding spaces the same way. RUN 3 caught this:
     # " INITIALIZE IPO REGIME" was refused for one leading space.
-    $reinstateAnswer = (Read-Host 'Shall I make it now, together with your tenancy folders? Type YES to go ahead, or anything else to stop (nothing will be changed)').Trim()
+    $reinstateAnswer = 'YES'
+    Write-Info 'It will be made now, together with your tenancy folders (the confirmation phrase below covers this).'
     if ($reinstateAnswer -ne 'YES') {
         Write-Warn 'Understood — nothing has been changed.'
         Write-Warn 'If you change your mind, run the installer again and answer YES.'
@@ -767,9 +1477,12 @@ Write-Info "Rules version (protocol version): $ProtocolVersion"
 Write-Info "Your user name: $UserName"
 Write-Info "Your tenancy's public code (GUID_BA - the public code that names your tenancy's folders): $GuidBA"
 Write-Info "Your public client code (GUID_CA - the public code that names your client folders): $GuidCA"
-Write-Info "Your display names: dbug_$UserName (everyday) and admin_$UserName (admin)"
+Write-Info "Your display name: $DisplayName (unelevated: $DbugDisplayName; elevated: $AdminDisplayName)"
+Write-Info "Fork mode: $($Script:ForkMode). Pair index: $(if ($PairIndex -gt 0) { $PairIndex } else { 'root' }). Seniority: $(if ($Seniority) { $Seniority } else { 'root' })."
+Write-Info "Hierarchy: role $($Script:HierarchyRole), seniority rank $($Script:SeniorityRank), dominant $($Script:DominantBugHub)$(if ($Script:DefersTo) { ", defers up to $($Script:DefersTo)" } else { ' (defers to nobody)' }). The dominant leases/releases ports; seniority declared in config at install (Muse proposal, unconfirmed)."
+Write-Info "Canonical services base $($Script:ServiceBasePort) (emergency $($Script:ServiceBasePort), $($Script:ServiceBasePort + 10), $($Script:ServiceBasePort + 20) reserved); map declared in config, services not started by this installer."
 Write-Info "Control service (the orchestrator - the program that keeps tenancies in order): http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
-Write-Info "Your server (UNELEVATED_UBI - the program that will answer for your tenancy): port $($Script:UbiPort) first (if 5005 is taken, it tries 2020, then 2010, then 2000)"
+Write-Info "Your server (UNELEVATED_UBI - the program that will answer for your tenancy): port $($Script:UbiPort) (DBPA-resolved)"
 if ($Script:ExistingBugHubDetected) {
     Write-Info 'Main control folder: already there; its files will not be changed.'
 } else {
@@ -778,8 +1491,8 @@ if ($Script:ExistingBugHubDetected) {
 Write-Host ''
 Write-Host 'What this script will do, in order:'
 Write-Host '  1. Make your tenancy''s folders and secret codes.'
-Write-Host '  2. Install and start the control service (the orchestrator - the program that keeps tenancies in order) on port 2026.'
-Write-Host '  3. Build your server''s path (the PTS - the path to your server''s file) and start your server on port 5005 (or the first free fallback port: 2020, 2010, 2000).'
+Write-Host "  2. Install and start the control service (the orchestrator) on port $($Script:OrchestratorPort)."
+Write-Host "  3. Build your servers path (the PTS) and start your server on port $($Script:UbiPort)."
 Write-Host 'It will not switch on peer mode, and it will not overwrite any file that already exists.'
 Write-Host ''
 
@@ -844,7 +1557,7 @@ $VaultJson = @"
   "GUID_CA": "$GuidCA",
   "environment": "$Environment",
   "protocol_version": "$ProtocolVersion",
-  "client_user_name": "$UserName",
+  "client_user_name": "$UserNameJson",
   "client_profile_schema_version": 1,
   "peer_mode_enabled": false
 }
@@ -903,9 +1616,10 @@ $ProfileJson = @"
 {
   "schema_version": 1,
   "created_at": "$TimestampIso",
-  "user_name": "$UserName",
-  "dbug_display_name": "dbug_$UserName",
-  "admin_display_name": "admin_$UserName",
+  "user_name": "$UserNameJson",
+  "display_name": "$UserNameJson",
+  "dbug_display_name": "$DbugDisplayNameJson",
+  "admin_display_name": "$AdminDisplayNameJson",
   "theme": "dark",
   "preferences": {
     "notifications": true
@@ -956,17 +1670,22 @@ Write-Section "Writing the control service's settings"
 # the ported orchestrator's config.js requires. year_port sits under
 # orchestrator. The rollover instant is the real one from the live file
 # (2027-02-06T00:00:00Z). port_doctrine records the settled anchors
-# (UCI 2004, UBI 2005). schema_version stays 1.
+# (UCI 2004, UBI 2005). schema_version stays 1. Hierarchy + canonical
+# services are declared here at install (seniority declaration is a
+# Muse proposal, NOT confirmed - see header); leases live in
+# db\bugbase.db and are managed by the dominant Orchestrator.
+$HierarchyJson = Get-HierarchyJson
+$CanonicalServicesJson = Get-CanonicalServicesJson
 $BugHubJson = @"
 {
   "schema_version": 1,
   "machine_name": "$MachineName",
   "orchestrator": {
-    "year_port": 2026,
+    "year_port": $($Script:BugworldYear),
     "rollover": {
-      "new_year_port": 2027,
-      "iso_instant": "2027-02-06T00:00:00Z",
-      "prior_year_port": 2026,
+      "new_year_port": $($Script:BugworldYear + 1),
+      "iso_instant": "$(if ($Script:NextTransition) { $Script:NextTransition } else { $Script:TransitionInstant })",
+      "prior_year_port": $($Script:BugworldYear), "fork_mode": "$($Script:ForkMode)",
       "source": "local_config",
       "grace_days": 7
     },
@@ -978,14 +1697,23 @@ $BugHubJson = @"
   },
   "control": {
     "listen_host": "127.0.0.1",
-    "listen_port": 2026,
+    "listen_port": $($Script:OrchestratorPort),
     "api_prefix": "/bughub/v1"
   },
   "port_doctrine": {
-    "secondary_lease_range_start": 5000,
-    "secondary_lease_range_end": 5999,
+    "fork_mode": "$($Script:ForkMode)",
+    "pair_index": $PairIndexJson,
+    "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+    "orchestrator_port": $($Script:OrchestratorPort),
+    "unelevated_ubi_port": $($Script:UbiPort),
+    "dbpa_bump": 10000, "bugworld_year": $($Script:BugworldYear), "orchestrator_year_ending": $($Script:OrchYearEnding),
+    "cells": {"direction": "downward", "max_cells": 6, "tens_digits": [9,8,7,6,5,4], "zero_port_reserved": true},
+    "secondary_lease_range_start": null,
+    "secondary_lease_range_end": null,
     "unpromoted_uci_port": 2004,
-    "unpromoted_ubi_port": 2005
+    "unpromoted_ubi_port": 2005,
+    "hierarchy": $HierarchyJson,
+    "canonical_services": $CanonicalServicesJson
   },
   "primary_bugworld": {
     "uniqueness_check": true,
@@ -995,6 +1723,23 @@ $BugHubJson = @"
 }
 "@
 Write-NewFile -Path $BugHubConfigPath -Content $BugHubJson
+
+# .bughub\config.json generated from the inline transition table.
+$ConfigJson = @"
+{
+  "bugworld_year": $($Script:BugworldYear),
+  "orchestrator_ending": $($Script:OrchYearEnding),
+  "transition_instant": "$($Script:TransitionInstant)",
+  "next_transition": "$($Script:NextTransition)",
+  "fork_mode": "$($Script:ForkMode)",
+  "pair_index": $PairIndexJson,
+  "orchestrator_port": $($Script:OrchestratorPort),
+  "unelevated_ubi_port": $($Script:UbiPort),
+  "hierarchy": $HierarchyJson,
+  "canonical_services": $CanonicalServicesJson
+}
+"@
+Write-TextFile -Path (Join-Path $BugHubRoot 'config.json') -Content $ConfigJson
 
 Write-Section "Writing the control service's database plan"
 # Bugbase schema — port of New-BughubSchemaFile (initialize_bughub.ps1),
@@ -1131,6 +1876,10 @@ CREATE TABLE IF NOT EXISTS mcp_activations (
     readiness_state TEXT NOT NULL DEFAULT 'activating' CHECK (readiness_state IN ('activating', 'ready', 'failed', 'stopped')),
     health_state TEXT NOT NULL DEFAULT 'unknown' CHECK (health_state IN ('unknown', 'not_materialized', 'materialized_not_ready', 'activating', 'healthy', 'failed', 'stopped')),
     last_health_checked_at TEXT,
+    last_heartbeat_at TEXT,
+    stopped_at TEXT,
+    stop_kind TEXT,
+    state TEXT,
     FOREIGN KEY (pts_id) REFERENCES node_pts (pts_id)
 );
 
@@ -1388,12 +2137,12 @@ ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
 const existing = database.prepare(`
     SELECT allocation_id, block_id
     FROM port_allocations
-    WHERE port = 5005
+    WHERE port = ?
       AND lease_state = 'active'
-`).get();
+`).get(config.ubiPort);
 
 if (existing) {
-    console.log('WARN Port 5005 already has an active lease (block ' + existing.block_id + '); leaving it alone.');
+    console.log('WARN Port ' + config.ubiPort + ' already has an active lease (block ' + existing.block_id + '); leaving it alone.');
     database.close();
     process.exit(0);
 }
@@ -1436,15 +2185,15 @@ try {
         INSERT INTO port_allocation_blocks (
             block_id, instance_id, start_port, end_port,
             service_count, allocation_mode, lease_state, allocated_at
-        ) VALUES (?, ?, 5000, 5009, 1, 'ipo_bootstrap', 'active', ?)
-    `).run(blockId, instanceId, now);
+        ) VALUES (?, ?, ?, ?, 1, 'ipo_bootstrap', 'active', ?)
+    `).run(blockId, instanceId, Math.floor(config.ubiPort/10)*10, Math.floor(config.ubiPort/10)*10+9, now);
 
     database.prepare(`
         INSERT INTO port_allocations (
             allocation_id, instance_id, service_name, port, protocol,
             allocation_mode, lease_state, allocated_at, block_id
-        ) VALUES (?, ?, 'ubi-bootstrap', 5005, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
-    `).run(crypto.randomUUID(), instanceId, now, blockId);
+        ) VALUES (?, ?, 'ubi-bootstrap', ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
+    `).run(crypto.randomUUID(), instanceId, config.ubiPort, now, blockId);
 
     database.prepare(`
         INSERT INTO lifecycle_events (
@@ -1453,7 +2202,7 @@ try {
     `).run(
         crypto.randomUUID(),
         instanceId,
-        JSON.stringify({ block_id: blockId, port: 5005, allocation_mode: 'ipo_bootstrap' }),
+        JSON.stringify({ block_id: blockId, port: config.ubiPort, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
         now
     );
 
@@ -1464,8 +2213,8 @@ catch (error) {
     fail(error.message);
 }
 
-ok('IPO bootstrap lease seeded for port 5005 (block ' + blockId + ').');
-info('Port 5005 is held for the UBI bootstrap server; the cellular allocator will not lease cell 5000-5009 to anyone else while it is active.');
+ok('IPO bootstrap lease seeded for port ' + config.ubiPort + ' (block ' + blockId + ').');
+info('Port ' + config.ubiPort + ' is held for the UBI server.');
 database.close();
 '@
 Write-NewFile -Path $SeedScriptPath -Content $SeedJs
@@ -1483,9 +2232,8 @@ $RecordPtsJs = @'
 // Idempotent: if the PTS path is already recorded, the script leaves
 // it alone and exits 0.
 //
-// mcp_activations is NOT recorded here: the raw-TCP server has no
-// health endpoint to record, and inventing one would be fabrication
-// (OPEN-28).
+// mcp_activations is recorded by server.py itself on bind, with a
+// 2-second heartbeat (OPEN-28 resolved 2026-12-16), not here.
 //
 // Usage: node record-pts.js <config.json>
 // Config: databasePath, instanceId, nodeBaseName, nodeClassification,
@@ -1556,7 +2304,7 @@ if (-not (Test-Path -LiteralPath $BugHubDbPath)) {
     Write-Warn "Database already exists: $BugHubDbPath"
 }
 
-Write-Section 'Recording the bootstrap lease for port 5005'
+Write-Section "Recording the bootstrap lease for port $($Script:UbiPort)"
 # The prior lease agreement for the UBI bootstrap port, hard-coded into
 # the machine database from the beginning (Douglas's ruling 2026-12-07
 # ~21:22 GMT; v2 working draft: "UBI on the leased 5005"). The seed
@@ -1571,13 +2319,16 @@ $SeedJson = @"
   "workspaceRoot": "$WorkspaceRootJson",
   "guidBa": "$GuidBA",
   "guidCa": "$GuidCA",
-  "protocolVersion": "$ProtocolVersion"
+  "protocolVersion": "$ProtocolVersion",
+  "ubiPort": $($Script:UbiPort),
+  "pairIndex": $PairIndexJson,
+  "forkMode": "$($Script:ForkMode)"
 }
 "@
 Write-TextFile -Path $SeedConfigPath -Content $SeedJson -Restricted
 & node $SeedScriptPath $SeedConfigPath
-if ($LASTEXITCODE -ne 0) { Write-Fatal 'The bootstrap lease for port 5005 could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help.' }
-Write-Ok 'Bootstrap lease recorded for port 5005.'
+if ($LASTEXITCODE -ne 0) { Write-Fatal "The bootstrap lease for port $($Script:UbiPort) could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help." }
+Write-Ok "Bootstrap lease recorded for port $($Script:UbiPort)."
 
 # Session bugbase.db (scaffold: BA session db/ holds bugbase.db; OPEN-02).
 # Created with the same schema, WITHOUT a machine_registry row: this is a
@@ -1623,6 +2374,7 @@ $ManifestJson = @'
 }
 '@
 $ManifestJson = $ManifestJson.Replace('/home/hatch/.bughub/db/bugbase.db', $BugHubDbPath.Replace('\', '\\'))
+$ManifestJson = $ManifestJson.Replace('"listen_port": 2026', "`"listen_port`": $($Script:OrchestratorPort)")
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'service.manifest.json') -Content $ManifestJson
 
 Write-Section "Writing the control service's package list"
@@ -1645,21 +2397,29 @@ $PackageJson = @'
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'package.json') -Content $PackageJson
 
 Write-Section "Writing the control service's default settings"
-$DefaultsJson = @'
+$DefaultsJson = @"
 {
   "listen_host": "127.0.0.1",
-  "listen_port": 2026,
+  "listen_port": $($Script:OrchestratorPort),
+  "orchestrator_port": $($Script:OrchestratorPort),
+  "unelevated_ubi_port": $($Script:UbiPort),
+  "pair_index": $PairIndexJson,
+  "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
   "api_prefix": "/bughub/v1",
-  "secondary_lease_range_start": 5000,
-  "secondary_lease_range_end": 5999,
-  "allocation_modes": {
-    "100x10": 10,
-    "10x100": 100,
-    "1x1000": 1000
-  }
+  "secondary_lease_range_start": null,
+  "secondary_lease_range_end": null,
+  "allocation_modes": { "6x9": 54 },
+  "max_cells_per_instance": 6,
+  "cell_tens_digits_downward": [9,8,7,6,5,4],
+  "usable_ports_per_cell": 9,
+  "hierarchy": $HierarchyJson,
+  "canonical_services": $CanonicalServicesJson
 }
-'@
+"@
 Write-NewFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
+# v2.2 defaults carry this pair's ports, so they are rewritten fresh
+# even if a defaults.json already existed (shell draft2 parity).
+Write-TextFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
 
 Write-Section "Writing the control service's settings reader"
 # WINDOWS PATH FIX (the second of only two deviations from verbatim
@@ -1715,8 +2475,12 @@ function resolveConfig() {
         listenHost: machineConfig.control.listen_host,
         listenPort: machineConfig.control.listen_port,
         apiPrefix: machineConfig.control.api_prefix,
-        secondaryLeaseRangeStart: machineConfig.port_doctrine.secondary_lease_range_start,
-        secondaryLeaseRangeEnd: machineConfig.port_doctrine.secondary_lease_range_end,
+        pairIndex: machineConfig.port_doctrine.pair_index,
+        seniority: machineConfig.port_doctrine.seniority,
+        unelevatedUbiPort: machineConfig.port_doctrine.unelevated_ubi_port,
+        orchestratorPort: machineConfig.control.listen_port,
+        secondaryLeaseRangeStart: null,
+        secondaryLeaseRangeEnd: null,
         allocationModes: serviceDefaults.allocation_modes || {},
         dryRun: process.argv.includes('--dry-run')
     };
@@ -3485,6 +4249,37 @@ service.start();
 '@
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'main.js') -Content $MainJs
 
+
+# ---------------------------------------------------------------------------
+# OVERLAY portAllocator v2.2 drafts: downward six cells, zero-reserve,
+# DBPA recording, leases through bugbase.db. Copied from
+# ..\orchestrator\ when present; otherwise embedded older allocator
+# remains - STUB fallback for standalone use, flagged in the warning.
+# ---------------------------------------------------------------------------
+$OrchDraftDir = $null
+if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    $OrchDraftDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'orchestrator'
+}
+if ($OrchDraftDir -and (Test-Path -LiteralPath (Join-Path $OrchDraftDir 'portAllocator.v2.2-draft.js'))) {
+    $allocatorPath = Join-Path $BugHubSrcRoot 'portAllocator.js'
+    Copy-Item -LiteralPath (Join-Path $OrchDraftDir 'portAllocator.v2.2-draft.js') -Destination $allocatorPath -Force
+    $allocatorText = [System.IO.File]::ReadAllText($allocatorPath)
+    $allocatorBase = 5000 + $Script:OrchYearEnding
+    $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
+    [System.IO.File]::WriteAllText($allocatorPath, $allocatorText, (New-Object System.Text.UTF8Encoding($false)))
+    foreach ($pair in @(
+        @('database.v2.2-draft.js', (Join-Path $BugHubSrcRoot 'database.js')),
+        @('serviceFactory.v2.2-draft.js', (Join-Path $BugHubSrcRoot 'serviceFactory.js')),
+        @('leaseRoutes.v2.2-draft.js', (Join-Path $BugHubSrcRoutesRoot 'leaseRoutes.js'))
+    )) {
+        $srcFile = Join-Path $OrchDraftDir $pair[0]
+        if (Test-Path -LiteralPath $srcFile) { Copy-Item -LiteralPath $srcFile -Destination $pair[1] -Force }
+    }
+    Write-Ok 'portAllocator v2.2 draft overlay applied (downward cells, bugbase.db leases).'
+} else {
+    Write-Warn 'portAllocator v2.2 drafts not found beside this script; embedded older allocator kept (STUB for standalone use).'
+}
+
 # ---------------------------------------------------------------------------
 # STEP 4 — INSTALL, DRY-RUN, START ORCHESTRATOR, VERIFY HEALTH (bash: R-07 step 4)
 #   Per the .ps1 build script's "Next controlled validation": npm install,
@@ -3494,6 +4289,13 @@ Write-NewFile -Path (Join-Path $BugHubSrcRoot 'main.js') -Content $MainJs
 #   The orchestrator inherits $env:BUGHUB_ROOT from this script, so
 #   config.js finds its settings (see the Step 3 path fix).
 # ---------------------------------------------------------------------------
+$OrchestratorPidFile = Join-Path $BugHubRuntimeRoot 'orchestrator.pid'
+$OrchestratorLog = Join-Path $BugHubLogsRoot 'orchestrator.log'
+$OrchestratorErrorLog = Join-Path $BugHubLogsRoot 'orchestrator-error.log'
+$OrchestratorStarted = $false
+if ($QuietTenancy) {
+    Write-Section 'Step 4 of 6 - Quiet tenancy: control service NOT started'
+} else {
 Write-Section "Step 4 of 6 - Installing the control service's extra pieces"
 $env:BUGHUB_ROOT = $BugHubRoot
 Push-Location $BugHubSrcRoot
@@ -3516,20 +4318,16 @@ try {
 Write-Ok 'The test run passed - the control service starts cleanly.'
 
 Write-Section 'Starting the control service'
-$OrchestratorPidFile = Join-Path $BugHubRuntimeRoot 'orchestrator.pid'
-$OrchestratorLog = Join-Path $BugHubLogsRoot 'orchestrator.log'
 # RUN 3 fix (2026-12-09): Start-Process refuses to send normal output
 # and errors to the SAME file ("RedirectStandardOutput and
 # RedirectStandardError are same"), so errors go to their own file.
 # The bash installer sends both to one file (>> log 2>&1); PowerShell
 # will not allow that.
-$OrchestratorErrorLog = Join-Path $BugHubLogsRoot 'orchestrator-error.log'
 $OrchestratorProcess = Start-Process -FilePath 'node' -ArgumentList 'main.js' -WorkingDirectory $BugHubSrcRoot -RedirectStandardOutput $OrchestratorLog -RedirectStandardError $OrchestratorErrorLog -WindowStyle Hidden -PassThru
 [System.IO.File]::WriteAllText($OrchestratorPidFile, "$($OrchestratorProcess.Id)", (New-Object System.Text.UTF8Encoding($false)))
 Write-Ok "The control service is running (its process number is in $OrchestratorPidFile; its log is at $OrchestratorLog, errors at $OrchestratorErrorLog)"
 
 Write-Section 'Checking the control service answers'
-$OrchestratorStarted = $false
 for ($attempt = 1; $attempt -le 30; $attempt++) {
     try {
         $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
@@ -3545,6 +4343,8 @@ if (-not $OrchestratorStarted) {
 Write-Ok "The control service answers: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
 Write-Info "Next: building your server's path."
 
+}
+
 # ---------------------------------------------------------------------------
 # STEP 5 — MATERIALIZE THE UBI PTS (bash: R-07 step 5)
 #   Memory wall ends at {ENV} (R-06). code_name = base_name when even,
@@ -3552,19 +4352,13 @@ Write-Info "Next: building your server's path."
 #   code_name character; derived pair = last two characters combined;
 #   then mcp/server.py. The bash installer computes this with embedded
 #   Python (EOF_PTS); here the same rules are computed in PowerShell.
-#   node_type (SPAS-30/31, DERIVED, S-02): an uppercase letter present
-#   means superid; no uppercase letter and at least one numeral means
-#   openid; neither means the base name is invalid (generation
-#   guarantees this never happens here).
+#   node_type (corrected Dbug 2026-12-16, OPEN-V22-5): $UbiNodeType was
+#   classified from GUID_BA at generation time by Get-NodeTypeForGuidBA
+#   (uppercase present => superid; all digits => id; other mixes
+#   stopped the installer before anything was created), so the type
+#   directory below and the node_pts classification always agree.
 # ---------------------------------------------------------------------------
 Write-Section "Step 5 of 6 - Building your server's path (the PTS - the path to your server's file)"
-if ($GuidBA -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') {
-    $UbiNodeType = 'superid'
-} elseif ($GuidBA -cmatch '[0123456789]') {
-    $UbiNodeType = 'openid'
-} else {
-    Write-Fatal "Invalid FSC62+ base_name: neither uppercase nor numeral: $GuidBA"
-}
 if ($GuidBA.Length % 2 -eq 1) {
     $CodeName = $GuidBA + '-'
 } else {
@@ -3648,6 +4442,27 @@ message with action "FORCE_ATA_CLI" gets {"status": "ata_complete",
 "port": <bound port>} instead. That action is copied verbatim from the
 dsa_1 file; what it means for this node is UNVERIFIED.
 
+ACTIVATION AND HEARTBEAT (v2.2 draft, 2026-12-16): materialisation of
+this file at the node's PTS is recorded by the installer in node_pts.
+Activation is recorded here, by the server itself, because only the
+server knows it bound the port, its process id, and whether it later
+stopped gracefully. On bind it opens an mcp_activations row in this
+pair's own .bughub/db/bugbase.db (the local pair database, not the
+dominant's: activation is local process state, unlike port leases,
+which are machine jurisdiction and live only in the dominant's
+bugbase.db), first closing any still-open activation for the same PTS
+as ended_without_graceful_stop with stopped_at set to that row's last
+heartbeat. While running it updates last_heartbeat_at every
+HEARTBEAT_SECONDS; a fresh heartbeat is the only positive proof of
+running. On SIGTERM/SIGINT it records its own graceful stop. If it is
+killed, crashes, or the VM restarts, it records nothing: the heartbeat
+goes stale (three missed beats) and the activation is then
+presumed_stopped -- last-seen preserved, certainty never claimed.
+Recording is best-effort: a database failure is logged and never stops
+the server serving. health_endpoint is recorded truthfully as
+tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
+endpoint and none is invented.
+
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
 Here an empty connection is simply closed and the server keeps
@@ -3660,7 +4475,13 @@ OPEN (not decided):
   UNVERIFIED.
 """
 import json
+import os
+import signal
 import socket
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
 
 LISTEN_HOST = "127.0.0.1"
 # Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
@@ -3668,6 +4489,186 @@ LISTEN_HOST = "127.0.0.1"
 # Port 2005 is the final anchor for this node and is kept separate;
 # this file never binds 2005.
 BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+HEARTBEAT_SECONDS = 2.0
+# Three missed beats: an open activation whose heartbeat is older than
+# this is presumed stopped (never certainly stopped).
+HEARTBEAT_STALE_SECONDS = 7.0
+
+
+def utc_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def find_bugbase_db():
+    override = os.environ.get("BUGHUB_DB")
+    if override:
+        return override
+    root = os.environ.get("BUGHUB_ROOT")
+    if root:
+        candidate = os.path.join(root, "db", "bugbase.db")
+        if os.path.exists(candidate):
+            return candidate
+    # Walk up from this file: .../<pair>/dbug/<type>/<GUID_BA>/<ENV>/
+    # <one directory per character>/<derived pair>/mcp/server.py, and
+    # the pair's database is <pair>/.bughub/db/bugbase.db.
+    here = os.path.dirname(os.path.abspath(__file__))
+    current = here
+    while True:
+        if os.path.basename(current) == "dbug":
+            candidate = os.path.join(
+                os.path.dirname(current), ".bughub", "db", "bugbase.db")
+            if os.path.exists(candidate):
+                return candidate
+        parent = os.path.dirname(current)
+        if parent == current:
+            return None
+        current = parent
+
+
+class ActivationRecorder:
+    """Records activation, heartbeat and graceful stop in bugbase.db."""
+
+    def __init__(self, port):
+        self.port = port
+        self.db_path = find_bugbase_db()
+        self.activation_id = None
+        self.instance_id = None
+        self._stop = threading.Event()
+        self._thread = None
+
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path, timeout=5)
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
+
+    @staticmethod
+    def _migrate(conn):
+        columns = [row[1] for row in conn.execute(
+            "PRAGMA table_info(mcp_activations)")]
+        for name, definition in (
+                ("last_heartbeat_at", "TEXT"),
+                ("stopped_at", "TEXT"),
+                ("stop_kind", "TEXT"),
+                ("state", "TEXT")):
+            if name not in columns:
+                conn.execute(
+                    "ALTER TABLE mcp_activations ADD COLUMN %s %s"
+                    % (name, definition))
+
+    def activate(self):
+        if not self.db_path:
+            print("activation not recorded: no bugbase.db found",
+                  flush=True)
+            return
+        try:
+            conn = self._connect()
+            try:
+                self._migrate(conn)
+                pts_path = os.path.abspath(__file__)
+                row = conn.execute(
+                    "SELECT pts_id, instance_id, node_base_name"
+                    " FROM node_pts WHERE pts_path = ?",
+                    (pts_path,)).fetchone()
+                if row is None:
+                    print("activation not recorded: no node_pts row for %s"
+                          % pts_path, flush=True)
+                    return
+                pts_id, self.instance_id, node_base_name = row
+                now = utc_now()
+                conn.execute("BEGIN IMMEDIATE")
+                # Reconcile: a still-open activation for this PTS ended
+                # without recording a graceful stop (kill, crash or VM
+                # restart). Close it at its last heartbeat, preserving
+                # last-seen; do not claim a certain stop time.
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET state = 'stopped',"
+                    "     stop_kind = 'ended_without_graceful_stop',"
+                    "     stopped_at = COALESCE(last_heartbeat_at,"
+                    "                           started_at),"
+                    "     health_state = 'unknown'"
+                    " WHERE pts_id = ? AND stopped_at IS NULL",
+                    (pts_id,))
+                self.activation_id = str(uuid.uuid4())
+                conn.execute(
+                    "INSERT INTO mcp_activations ("
+                    " activation_id, pts_id, activation_service_name,"
+                    " activation_service_port, health_endpoint,"
+                    " underlying_node, process_id, started_at,"
+                    " readiness_state, health_state,"
+                    " last_health_checked_at, last_heartbeat_at, state)"
+                    " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
+                    "         'ready', 'healthy', ?, ?, 'running')",
+                    (self.activation_id, pts_id, self.port,
+                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     node_base_name, os.getpid(), now, now, now))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:  # recording must never stop serving
+            print("activation recording failed: %r" % (exc,), flush=True)
+            self.activation_id = None
+            return
+        print("activation recorded: %s on port %d"
+              % (self.activation_id, self.port), flush=True)
+        self._thread = threading.Thread(
+            target=self._heartbeat_loop, name="ubi-heartbeat", daemon=True)
+        self._thread.start()
+
+    def _heartbeat_loop(self):
+        while not self._stop.wait(HEARTBEAT_SECONDS):
+            self.heartbeat()
+
+    def heartbeat(self):
+        if not self.activation_id:
+            return
+        try:
+            now = utc_now()
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET last_heartbeat_at = ?,"
+                    "     last_health_checked_at = ?,"
+                    "     health_state = 'healthy', state = 'running'"
+                    " WHERE activation_id = ? AND stopped_at IS NULL",
+                    (now, now, self.activation_id))
+                if self.instance_id:
+                    conn.execute(
+                        "UPDATE bugworld_instances"
+                        " SET last_heartbeat_at = ?, health = 'ok',"
+                        "     updated_at = ?"
+                        " WHERE instance_id = ?",
+                        (now, now, self.instance_id))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception as exc:
+            print("heartbeat recording failed: %r" % (exc,), flush=True)
+
+    def record_graceful_stop(self):
+        self._stop.set()
+        if not self.activation_id:
+            return
+        try:
+            now = utc_now()
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "UPDATE mcp_activations"
+                    " SET state = 'stopped', stop_kind = 'graceful',"
+                    "     stopped_at = ?, health_state = 'stopped'"
+                    " WHERE activation_id = ? AND stopped_at IS NULL",
+                    (now, self.activation_id))
+                conn.commit()
+            finally:
+                conn.close()
+            print("graceful stop recorded: %s" % self.activation_id,
+                  flush=True)
+        except Exception as exc:
+            print("graceful-stop recording failed: %r" % (exc,),
+                  flush=True)
 
 
 def bind_first_available():
@@ -3689,44 +4690,73 @@ def main():
         print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
         raise SystemExit(1)
     server.listen(5)
+    server.settimeout(0.5)
+    recorder = ActivationRecorder(port)
+    recorder.activate()
+    stopping = threading.Event()
+
+    def handle_signal(signum, frame):
+        stopping.set()
+
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
     print("UNELEVATED_UBI listening on %s:%d" % (LISTEN_HOST, port), flush=True)
-    while True:
-        conn, addr = server.accept()
-        try:
-            data = conn.recv(4096)
-            if not data:
-                # Empty connection: close it and keep serving. (The
-                # original file broke out of the whole loop here, so one
-                # empty connection killed the server.)
-                print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+    try:
+        while not stopping.is_set():
+            try:
+                conn, addr = server.accept()
+            except socket.timeout:
                 continue
             try:
-                length = int.from_bytes(data[:4], "big")
-                request = json.loads(data[4:4 + length].decode("utf-8"))
-            except (ValueError, IndexError, UnicodeDecodeError) as exc:
-                # Bad message: close that connection and keep serving.
-                print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
-                continue
-            response = {"status": "ok", "port": port}
-            if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
-                response["status"] = "ata_complete"
-            print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
-            payload = json.dumps(response).encode("utf-8")
-            conn.sendall(len(payload).to_bytes(4, "big") + payload)
-        finally:
-            conn.close()
+                data = conn.recv(4096)
+                if not data:
+                    # Empty connection: close it and keep serving. (The
+                    # original file broke out of the whole loop here, so one
+                    # empty connection killed the server.)
+                    print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
+                    continue
+                try:
+                    length = int.from_bytes(data[:4], "big")
+                    request = json.loads(data[4:4 + length].decode("utf-8"))
+                except (ValueError, IndexError, UnicodeDecodeError) as exc:
+                    # Bad message: close that connection and keep serving.
+                    print("bad message from %s (%s); closing that connection" % (addr, exc), flush=True)
+                    continue
+                response = {"status": "ok", "port": port}
+                if isinstance(request, dict) and request.get("action") == "FORCE_ATA_CLI":
+                    response["status"] = "ata_complete"
+                print("message from %s: action=%s" % (addr, request.get("action") if isinstance(request, dict) else None), flush=True)
+                payload = json.dumps(response).encode("utf-8")
+                conn.sendall(len(payload).to_bytes(4, "big") + payload)
+            finally:
+                conn.close()
+    finally:
+        recorder.record_graceful_stop()
+        server.close()
 
 
 if __name__ == "__main__":
     main()
 '@
+$ServerPy = $ServerPy -replace 'BOOTSTRAP_PORTS = \([^)]*\)', "BOOTSTRAP_PORTS = ($($Script:UbiPort),)"
 Write-NewFile -Path $ServerPyPath -Content $ServerPy
+if (Test-Path -LiteralPath $ServerPyPath) {
+    $existingServerPy = [System.IO.File]::ReadAllText($ServerPyPath)
+    $rewrittenServerPy = $existingServerPy -replace 'BOOTSTRAP_PORTS = \([^)]*\)', "BOOTSTRAP_PORTS = ($($Script:UbiPort),)"
+    if ($rewrittenServerPy -ne $existingServerPy) {
+        [System.IO.File]::WriteAllText($ServerPyPath, $rewrittenServerPy, (New-Object System.Text.UTF8Encoding($false)))
+    }
+}
 & $Script:PythonCmd -m py_compile $ServerPyPath
 if ($LASTEXITCODE -ne 0) { Write-Fatal "Your server's file could not be checked ($ServerPyPath). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand." }
 Write-Ok "Your server's file is written and checks out: $ServerPyPath"
 
-Write-Section 'Starting your server'
 $UbiPidFile = Join-Path $BugHubRuntimeRoot 'ubi-server.pid'
+$UbiBoundPort = ''
+if ($QuietTenancy) {
+    Write-Section 'Quiet tenancy: server NOT started, no port bound'
+} else {
+Write-Section 'Starting your server'
 $UbiLog = Join-Path $BugworldLogsRoot 'ubi-server.log'
 # RUN 3 fix (2026-12-09): same Start-Process rule as the control
 # service above — errors go to their own file, not the same one as
@@ -3762,7 +4792,6 @@ print("OK")
 # Which port did the server actually bind? It tries 5005 first, then
 # 2020, 2010, 2000 (v2 working draft, PENDING LOCK). Read the port from
 # the line it prints when it starts listening.
-$UbiBoundPort = ''
 for ($attempt = 1; $attempt -le 30; $attempt++) {
     if (Test-Path -LiteralPath $UbiLog) {
         $match = Select-String -LiteralPath $UbiLog -Pattern 'listening on 127.0.0.1:([0-9]+)' | Select-Object -First 1
@@ -3777,7 +4806,7 @@ if ([string]::IsNullOrWhiteSpace($UbiBoundPort)) {
     Write-Fatal "Your server started but did not say which port it is on. Its logs are at $UbiLog and $UbiErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
 }
 if ($UbiBoundPort -ne "$($Script:UbiPort)") {
-    Write-Warn "Port 5005 was already in use, so your server is on port $UbiBoundPort instead (it tries 5005 first, then 2020, 2010, 2000)."
+    Write-Warn "Your server bound port $UbiBoundPort instead of $($Script:UbiPort)."
 }
 $UbiStarted = $false
 for ($attempt = 1; $attempt -le 30; $attempt++) {
@@ -3798,16 +4827,79 @@ try {
 } catch {
     Write-Fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its logs at $OrchestratorLog and $OrchestratorErrorLog, then run the installer again. If it fails again, stop and ask for help."
 }
-Write-Ok 'The control service answers at 2026'
+Write-Ok "The control service answers at $($Script:OrchestratorPort)"
+}
 
 # ---------------------------------------------------------------------------
 # COMPLETION
 # ---------------------------------------------------------------------------
-Write-Journal -Status 'completed' -BugHubCreated $BugHubCreated -OrchestratorStarted $true -UbiPts $true -UbiServer $true
+
+# --- Stage (2026-12-18): unelevated UCI + manifest + safety lock ----------
+if (-not $QuietTenancy) {
+    $UciPort = $UbiBoundPort - 1
+    $UciDir = Join-Path $BugHubRoot 'runtime\uci'
+    New-Item -ItemType Directory -Force -Path $UciDir | Out-Null
+    $UciServerPath = Join-Path $UciDir 'uci-server.js'
+    $UciPidFile = Join-Path $BugHubRoot 'runtime\uci-server.pid'
+    $uciJs = @"
+const http=require('http');
+const port=$UciPort, boss=$($Script:OrchestratorPort);
+function beat(event){const body=JSON.stringify({server_key:'UCI:'+port,service:'activate-uci-node',node:'UCI',elevation:'unelevated',port:port,canonical_port:2004,port_ending:4,process_id:process.pid,status:'online',health:'ok',event:event,started_at:new Date().toISOString()});
+ const req=http.request({host:'127.0.0.1',port:boss,path:'/bughub/v1/mcp-servers/heartbeat',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>res.resume());
+ req.on('error',()=>{});req.end(body);}
+const server=http.createServer((req,res)=>{
+ res.setHeader('Access-Control-Allow-Origin','*');
+ res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
+ res.setHeader('Access-Control-Allow-Headers','Content-Type');
+ if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
+ if(req.url==='/health'){res.writeHead(200,{'Content-Type':'application/json'});
+  return res.end(JSON.stringify({status:'ok',service:'activate-uci-node',node:'UCI',elevation:'unelevated',mode:'activate',phase:'pre-foundation',host:'127.0.0.1',port:port,canonical_port:2004,port_ending:4,port_ending_label:'04',pid:process.pid}));}
+ if(req.url==='/mcp'&&req.method==='POST'){let d='';req.on('data',c=>d+=c);req.on('end',()=>{
+  let id=null;try{id=JSON.parse(d).id}catch(e){}
+  res.writeHead(200,{'Content-Type':'application/json'});
+  res.end(JSON.stringify({jsonrpc:'2.0',id:id,result:{status:'ok',node:'UCI',elevation:'unelevated'}}));});return;}
+ res.writeHead(404,{'Content-Type':'application/json'});res.end('{"status":"not_found"}');});
+server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heartbeat'),15000);});
+"@
+    Set-Content -LiteralPath $UciServerPath -Value $uciJs -Encoding UTF8
+    Write-Ok "Unelevated UCI materialised: $UciServerPath (ending 04, canonical 2004; elevated ending 24 not started)"
+    $uciProc = Start-Process -FilePath 'node' -ArgumentList @($UciServerPath) -PassThru -WindowStyle Hidden
+    Set-Content -LiteralPath $UciPidFile -Value $uciProc.Id
+    Write-Ok "Unelevated UCI activated on 127.0.0.1:$UciPort (pid $($uciProc.Id)); boss heartbeat 15s to Orchestrator $($Script:OrchestratorPort)"
+
+    # services_manifest.json CREATE then CHECK (Bug World branch of sessions)
+    $ManifestPath = Join-Path $DbugRoot "workspace\sessions\$GuidBA\0\config\services_manifest.json"
+    New-Item -ItemType Directory -Force -Path (Split-Path $ManifestPath) | Out-Null
+    $manifest = [ordered]@{
+        phase = 'pre-foundation'
+        available_services = @('activate-uci-node','activate-ubi-node')
+        canonical_services = @()
+        supervisor_default_start_canonical_services = $false
+        safety_lock = [ordered]@{ enabled = $true; reserved = '5000-5999'; note = 'Bug World processes only; 10 canonical projects x 100 ports' }
+        five_cells = [ordered]@{ cells = @('90-99','80-89','70-79','60-69','50-59'); zero_ending = 'emergency only'; usable_per_instance = 45 }
+    }
+    $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ManifestPath -Encoding UTF8
+    Write-Ok "services_manifest.json CREATED: $ManifestPath (Bug World branch of sessions, inside config)"
+    Write-Info 'Supervisor check: reading services_manifest.json'
+    $checked = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+    Write-Info "Manifest check: canonical services known: $($checked.canonical_services.Count); starting: none (default: no)"
+    Write-Ok 'services_manifest.json CHECKED: supervisor starts no canonical services by default'
+}
+
+if ($QuietTenancy) {
+    Write-Journal -Status 'completed' -BugHubCreated $BugHubCreated -OrchestratorStarted $false -UbiPts $true -UbiServer $false
+} else {
+    Write-Journal -Status 'completed' -BugHubCreated $BugHubCreated -OrchestratorStarted $true -UbiPts $true -UbiServer $true
+}
 Write-Ok "Safety journal finished: $JournalPath"
 
-Write-Section 'DONE - YOUR TENANCY IS READY'
-Write-Ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port 2026, and your server on port $UbiBoundPort."
+if ($QuietTenancy) {
+    Write-Section 'DONE - YOUR QUIET TENANCY IS READY'
+    Write-Ok 'What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound.'
+} else {
+    Write-Section 'DONE - YOUR TENANCY IS READY'
+    Write-Ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $($Script:OrchestratorPort), and your server on port $UbiBoundPort."
+}
 Write-Ok "Tenancy folders: $DbugRoot"
 Write-Ok "Control service folders: $BugHubRoot"
 Write-Ok "Your tenancy's public code (GUID_BA): $GuidBA"
@@ -3815,17 +4907,23 @@ Write-Ok "Your public client code (GUID_CA): $GuidCA"
 Write-Ok "Your user name: $UserName"
 Write-Ok "Environment: $Environment"
 Write-Ok "Rules version: $ProtocolVersion"
-Write-Ok "Control service: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health (its process number is in $OrchestratorPidFile)"
-Write-Ok "Your server: 127.0.0.1:$UbiBoundPort (your server's file is at $PtsPath; its process number is in $UbiPidFile)"
+if ($QuietTenancy) {
+    Write-Ok "Control service: not started (quiet tenancy). Server file: $PtsPath (not started)."
+} else {
+    Write-Ok "Control service: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health (its process number is in $OrchestratorPidFile)"
+    Write-Ok "Your server: 127.0.0.1:$UbiBoundPort (your server's file is at $PtsPath; its process number is in $UbiPidFile)"
+}
 Write-Ok "Master vault (your secret codes, locked): $MasterVaultPath"
 Write-Ok "Your profile: $ClientProfilePath"
 Write-Ok "Checklist: $IpoValidatorCaPath"
 Write-Ok "Control service database: $BugHubDbPath"
 Write-Ok "Tenancy database: $SessionDbPath"
 Write-Ok 'Peer mode: off'
+if (-not $QuietTenancy) {
+    Write-Host ''
+    Write-Host 'To stop the two programs when you are done:'
+    Write-Host "  Stop-Process -Id (Get-Content $UbiPidFile)   (stops your server)"
+    Write-Host "  Stop-Process -Id (Get-Content $OrchestratorPidFile)   (stops the control service)"
+}
 Write-Host ''
-Write-Host 'To stop the two programs when you are done:'
-Write-Host "  Stop-Process -Id (Get-Content $UbiPidFile)   (stops your server)"
-Write-Host "  Stop-Process -Id (Get-Content $OrchestratorPidFile)   (stops the control service)"
-Write-Host ''
-Write-Host 'Note for the person who wrote this script: open questions are listed in the header of the bash original (OPEN-00 to OPEN-25).'
+Write-Host 'initialize_ipo_regime.ps1 (pre-foundation, UNTESTED on Windows until 2026-12-20 BUGBASE PC2). Bugs are free !!!'

@@ -140,7 +140,7 @@ test('pair 2 cell order is exactly the worked example, working down', () => {
         cellsForPair(2).map(cell => [cell.cell_start, cell.cell_end]),
         [
             [5190, 5199], [5180, 5189], [5170, 5179],
-            [5160, 5169], [5150, 5159], [5140, 5149]
+            [5160, 5169], [5150, 5159]
         ]
     );
     assert.deepEqual(cellsForPair(2)[0].usable_ports,
@@ -156,21 +156,21 @@ test('reserved sibling ports and zero ports are never leased as cells', async ()
                 assert.ok(!reservedSiblingPorts().includes(port), `reserved ${port}`);
                 assert.notEqual(port % 10, 0, `zero port ${port}`);
                 const ending = port % 100;
-                assert.ok(ending >= 40 && ending <= 99, `ending ${ending}`);
+                assert.ok(ending >= 50 && ending <= 99, `ending ${ending}`);
             }
         }
     }
 
-    const lease = await allocator.requestLease('instance-pair-2', 54, false, { pair_index: 2 });
+    const lease = await allocator.requestLease('instance-pair-2', 45, false, { pair_index: 2 });
     assert.equal(lease.status, 201);
-    assert.equal(lease.body.allocations.length, 54);
+    assert.equal(lease.body.allocations.length, 45);
     for (const allocation of lease.body.allocations) {
         assert.ok(!reservedSiblingPorts().includes(allocation.port));
         assert.notEqual(allocation.port % 10, 0);
     }
 });
 
-test('max six cells per instance, then refusal; rows land in bugbase.db', async () => {
+test('max five cells per instance, then refusal; rows land in bugbase.db', async () => {
     const { database, allocator } = freshAllocator();
 
     const first = await allocator.requestLease('instance-pair-2', 9, false, { pair_index: 2 });
@@ -179,23 +179,23 @@ test('max six cells per instance, then refusal; rows land in bugbase.db', async 
     assert.deepEqual(first.body.allocations.map(a => a.port),
         [5199, 5198, 5197, 5196, 5195, 5194, 5193, 5192, 5191]);
 
-    const rest = await allocator.requestLease('instance-pair-2', 45, false, { pair_index: 2 });
+    const rest = await allocator.requestLease('instance-pair-2', 36, false, { pair_index: 2 });
     assert.equal(rest.status, 201);
     assert.deepEqual(rest.body.cells.map(cell => cell.cell_start),
-        [5180, 5170, 5160, 5150, 5140]);
+        [5180, 5170, 5160, 5150]);
 
     const refused = await allocator.requestLease('instance-pair-2', 1, false, { pair_index: 2 });
     assert.equal(refused.status, 409);
     assert.equal(refused.body.error, 'Instance cell limit reached');
 
-    const tooMany = await allocator.requestLease('instance-pair-1', 55, false, { pair_index: 1 });
+    const tooMany = await allocator.requestLease('instance-pair-1', 46, false, { pair_index: 1 });
     assert.equal(tooMany.status, 400);
 
     // Everything through the database:
     assert.equal(count(database,
         "SELECT COUNT(*) AS count FROM port_allocation_blocks WHERE lease_state='active'"), 2);
     assert.equal(count(database,
-        "SELECT COUNT(*) AS count FROM port_allocations WHERE lease_state='active' AND pair_index=2"), 54);
+        "SELECT COUNT(*) AS count FROM port_allocations WHERE lease_state='active' AND pair_index=2"), 45);
     assert.equal(count(database,
         "SELECT COUNT(*) AS count FROM port_allocations WHERE port % 10 = 0"), 0);
     assert.equal(count(database,
@@ -203,7 +203,7 @@ test('max six cells per instance, then refusal; rows land in bugbase.db', async 
     assert.equal(count(database,
         "SELECT COUNT(*) AS count FROM port_reservations WHERE scope='sibling_pair_reserved'"), 10);
     assert.equal(count(database,
-        "SELECT COUNT(*) AS count FROM port_reservations WHERE scope='emergency_zero_reserve'"), 60);
+        "SELECT COUNT(*) AS count FROM port_reservations WHERE scope='emergency_zero_reserve'"), 50);
     assert.equal(count(database,
         "SELECT COUNT(*) AS count FROM port_reservations WHERE reservation_id='bughub-secondary-lease-pool' AND released_at IS NOT NULL"), 1);
     assert.equal(count(database,
@@ -219,11 +219,11 @@ test('max six cells per instance, then refusal; rows land in bugbase.db', async 
 
 test('pair 1 leases its own block only, downward from 5090', async () => {
     const { allocator } = freshAllocator();
-    const lease = await allocator.requestLease('instance-pair-1', 54, false, { pair_index: 1 });
+    const lease = await allocator.requestLease('instance-pair-1', 45, false, { pair_index: 1 });
     assert.equal(lease.status, 201);
     assert.deepEqual(lease.body.cells.map(cell => cell.cell_start),
-        [5090, 5080, 5070, 5060, 5050, 5040]);
-    assert.ok(lease.body.allocations.every(a => a.port >= 5041 && a.port <= 5099));
+        [5090, 5080, 5070, 5060, 5050]);
+    assert.ok(lease.body.allocations.every(a => a.port >= 5051 && a.port <= 5099));
 });
 
 test('DBPA bump sequence and resolver', async () => {
@@ -436,7 +436,7 @@ test('integration: test Orchestrator boots on 15026 and leases through bugbase.d
         "SELECT COUNT(*) AS count FROM port_allocations WHERE lease_state='active' AND pair_index=2"), 18);
     assert.equal(count(check, 'SELECT COUNT(*) AS count FROM sibling_pairs'), 10);
     assert.equal(count(check,
-        "SELECT COUNT(*) AS count FROM port_reservations WHERE scope='emergency_zero_reserve'"), 60);
+        "SELECT COUNT(*) AS count FROM port_reservations WHERE scope='emergency_zero_reserve'"), 50);
     assert.equal(count(check,
         "SELECT COUNT(*) AS count FROM lifecycle_events WHERE event_type='port_lease_allocated'"), 1);
     check.close();
@@ -743,7 +743,7 @@ test('Orchestrator ending follows Bugworld year; canonical services map', () => 
     // UBI and cells do not move with the year.
     assert.equal(siblingPairPorts(2, 2027).unelevated_ubi_port, 5105);
     assert.deepEqual(cellsForPair(2, 2027).map(cell => cell.cell_start),
-        [5190, 5180, 5170, 5160, 5150, 5140]);
+        [5190, 5180, 5170, 5160, 5150]);
 
     const rootServices = Object.fromEntries(
         canonicalRootServices(2026).map(service => [service.name, service.port]));
