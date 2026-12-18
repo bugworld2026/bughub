@@ -577,6 +577,7 @@ fi
 PARENT_DIR="$(dirname "$DBUG_ROOT")"
 ORCHESTRATOR_PID_FILE="$BUGHUB_ROOT/runtime/orchestrator.pid"
 UBI_PID_FILE="$BUGHUB_ROOT/runtime/ubi-server.pid"
+UCI_PID_FILE="$BUGHUB_ROOT/runtime/uci-server.pid"
 
 # Safety: validate the two NAMED folders, and nothing else.
 # This guards against a typo ever deleting the wrong folder — and it is
@@ -823,6 +824,7 @@ fi
 heartbeat_delete_record "$PARENT_DIR" before
 stop_by_pid_file "the control service" "$ORCHESTRATOR_PID_FILE"
 stop_by_pid_file "your server" "$UBI_PID_FILE"
+stop_by_pid_file "the unelevated UCI server" "$UCI_PID_FILE"
 sleep 1
 heartbeat_delete_record "$PARENT_DIR" after
 
@@ -833,6 +835,11 @@ import json, sys
 try:
     c = json.load(open(sys.argv[1]))
     ports = [c["control"]["listen_port"], c["port_doctrine"]["unelevated_ubi_port"]]
+    try:
+        b = json.load(open(sys.argv[1].replace("bughub.json", "port-binding.json")))
+        ports += [b["unelevated_uci_bound"], b["unelevated_ubi_bound"], b["orchestrator_bound"]]
+    except Exception:
+        pass
 except Exception:
     ports = [2026, 2005, 5005]
 print(" ".join(str(p) for p in dict.fromkeys(ports)))

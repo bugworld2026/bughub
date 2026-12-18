@@ -913,6 +913,8 @@ readonly FSC62PLUSPLUS="abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRST
 
 ORCHESTRATOR_PORT=2026
 UBI_PORT=2005
+UCI_PORT=2004
+REQUESTED_UCI_PORT=""
 REQUESTED_ORCHESTRATOR_PORT=""
 REQUESTED_UBI_PORT=""
 PROTOCOL_VERSION_DEFAULT="2026"
@@ -1076,6 +1078,7 @@ while [ $# -gt 0 ]; do
         --check-project)      CHECK_PROJECT_PATH="$2"; HIERARCHY_CHECK=true; shift 2 ;;
         --orchestrator-port)  ORCHESTRATOR_PORT="$2"; REQUESTED_ORCHESTRATOR_PORT="$2"; shift 2 ;;
         --ubi-port)           UBI_PORT="$2"; REQUESTED_UBI_PORT="$2"; shift 2 ;;
+        --uci-port)           UCI_PORT="$2"; REQUESTED_UCI_PORT="$2"; shift 2 ;;
         --child-tenancy)      CHILD_TENANCY=true; FORK_MODE="child"; CONFIRMED=true; shift ;;
         --second-pair-parent) SECOND_PAIR_PARENT="$2"; SECOND_PAIR_ANSWERED=true; shift 2 ;;
         --no-second-pair)     SECOND_PAIR_PARENT=""; SECOND_PAIR_ANSWERED=true; shift ;;
@@ -1562,11 +1565,13 @@ resolve_fork() {
         fi
         ORCHESTRATOR_PORT="$BUGWORLD_YEAR"
         UBI_PORT=2005
+        UCI_PORT=2004
         REQUESTED_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         REQUESTED_UBI_PORT="$UBI_PORT"
         SENIORITY="${SENIORITY:-root}"
         ORCHESTRATOR_PORT="$(dbpa_resolve "$ORCHESTRATOR_PORT" "Bughub Orchestrator")"
         UBI_PORT="$(dbpa_resolve "$UBI_PORT" "unelevated UBI")"
+        UCI_PORT="$(dbpa_resolve "$UCI_PORT" "unelevated UCI")"
         DOMINANT_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         log_info "Scenario one: root pair at $ROOT_PARENT, Orchestrator $ORCHESTRATOR_PORT, unelevated UBI $UBI_PORT."
         log_info "Hierarchy: this root .bughub is the most senior dominant (central hub); it leases/releases ports."
@@ -1828,7 +1833,7 @@ run_project_parent() {
     log_info "Scenario two: $INSTANCE_COUNT instance(s) under $PROJECT_ROOT"
     log_info "Flat layout: $PROJECT_NAME holds .bughub, dbug and bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) side by side (not nested)."
     log_info "Each bugworld_project_N folder holds its own .bughub/dbug pair."
-    log_info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); DBPA bump +10000 if occupied."
+    log_info "Ports: pair n unelevated UCI 5004+(n-1)*100 (ending 04), unelevated UBI 5005+(n-1)*100 (ending 05), Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); six running servers for two instances; DBPA bump +10000 if occupied. Elevated UCI ending 24 is NOT started (UCI is unelevated). Supervisor starts no canonical services by default."
     # Hierarchy: a senior pair above the chosen location (root .bughub
     # is the number one boss) stays dominant; otherwise this project's
     # top folder Orchestrator is the dominant central hub.
@@ -1865,16 +1870,17 @@ run_project_parent() {
     local _confirmation=""
     read -r _confirmation || true
     [ "$_confirmation" = "INITIALIZE IPO REGIME" ] || log_fatal "Those words did not match, so nothing has been changed."
-    local _level=0 _parent="$PROJECT_ROOT" _ubi _orch _log _status
+    local _level=0 _parent="$PROJECT_ROOT" _ubi _uci _orch _log _status
     local _prev_parent="$_parent" _prev_orch="" _top_orch="" _manifest_entries=""
     while [ "$_level" -lt "$INSTANCE_COUNT" ]; do
         local _pair=$((_level + 1))
-        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
-        local _ubi_req="$_ubi" _orch_req="$_orch"
+        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _uci=$((5004 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
+        local _ubi_req="$_ubi" _uci_req="$_uci" _orch_req="$_orch"
+        _uci="$(dbpa_resolve "$_uci" "pair $_pair unelevated UCI")"
         _ubi="$(dbpa_resolve "$_ubi" "pair $_pair unelevated UBI")"
         _orch="$(dbpa_resolve "$_orch" "pair $_pair Orchestrator")"
         mkdir -p "$_parent"
-        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UBI $_ubi, Orchestrator $_orch)"
+        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UCI $_uci, UBI $_ubi, Orchestrator $_orch)"
         _log="$(mktemp)"
         set +e
         local _role _rank _parent_root _parent_port
@@ -1899,7 +1905,7 @@ run_project_parent() {
             --parent-orchestrator-port "$_parent_port" \
             --project-root "$PROJECT_ROOT" --top-folder-name "$PROJECT_NAME" \
             --total-instances "$INSTANCE_COUNT" --port-offset "$PORT_OFFSET" \
-            --ubi-port "$_ubi" --orchestrator-port "$_orch" \
+            --ubi-port "$_ubi" --uci-port "$_uci" --orchestrator-port "$_orch" \
             --env "$ENV_VALUE" --user-name "$USER_NAME" \
             --protocol-version "$PROTOCOL_VERSION" --now-utc "${NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" > "$_log" 2>&1
         _status=$?
@@ -1909,16 +1915,17 @@ run_project_parent() {
             log_fatal "Instance $_pair could not be created (exit $_status). Earlier instances are left as they are; remove the project with the delete draft before retrying."
         fi
         # Record requested vs bound ports (DBPA evidence) in the pair config.
-        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" <<'EOF_BINDING'
+        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" "$_uci_req" "$_uci" <<'EOF_BINDING'
 import json, sys
-path, pair, ubi_req, ubi, orch_req, orch = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
+path, pair, ubi_req, ubi, orch_req, orch, uci_req, uci = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
 json.dump({"pair_index": pair, "unelevated_ubi_requested": ubi_req, "unelevated_ubi_bound": ubi,
+           "unelevated_uci_requested": uci_req, "unelevated_uci_bound": uci,
            "orchestrator_requested": orch_req, "orchestrator_bound": orch,
-           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "orchestrator": (orch-orch_req)//10000}},
+           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "uci": (uci-uci_req)//10000, "orchestrator": (orch-orch_req)//10000}},
           open(path, "w"), indent=2)
 EOF_BINDING
         _manifest_entries="$_manifest_entries
-$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root"
+$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root|$_uci"
         _prev_parent="$_parent"; _prev_orch="$_orch"; [ "$_level" -eq 0 ] && _top_orch="$_orch"
         _level=$((_level + 1))
         _parent="$PROJECT_ROOT/bugworld_project_$_level"
@@ -1934,11 +1941,11 @@ pairs = []
 for line in sys.stdin:
     line = line.strip()
     if not line: continue
-    pair, role, rank, parent, ubi, orch, parent_root = line.split("|")
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
     pairs.append({"pair_index": int(pair), "role": role,
                   "seniority_rank": int(rank), "pair_parent": parent,
                   "bughub_root": parent + "/.bughub",
-                  "unelevated_ubi_port": int(ubi),
+                  "unelevated_ubi_port": int(ubi), "unelevated_uci_port": int(uci),
                   "orchestrator_port": int(orch),
                   "parent_bughub_root": parent_root or None})
 json.dump({"design_status": "proposed_not_confirmed",
@@ -5677,6 +5684,139 @@ fi
 log_ok "The control service answers at $ORCHESTRATOR_PORT"
 fi
 
+
+# ---------------------------------------------------------------------------
+# UNELEVATED UCI MCP SERVER — materialise + activate (Douglas ruling
+# 2026-12-18: documentation is correct, script must match it).
+# Self-contained: at pre-foundation the new user only runs this installer
+# and does not yet have the dbug folder, so the UCI logic is embedded here
+# (consistent with dbug/workspace/services/activate-uci-node, its
+# foundation-stage home). Modes: materialise creates the server code;
+# activate starts it unelevated on ending 04 (5004/5104, canonical 2004).
+# activate-elevated (ending 24, 5024/5124, different location) is NOT used:
+# UCI is unelevated at the moment. Supervisor starts no canonical services
+# by default. Also writes services_manifest.json (Bug World branch of
+# sessions, inside config), registers UCI and records UBI+UCI status in
+# the client sessions/.../db/bugbase.db, and records the safety lock
+# reserving all 5000-series allocations for Bug World processes.
+# ---------------------------------------------------------------------------
+UCI_SERVER_PATH="$BUGHUB_RUNTIME_ROOT/activate-uci-node.js"
+UCI_PID_FILE="$BUGHUB_RUNTIME_ROOT/uci-server.pid"
+UCI_LOG="$CLIENT_LOGS_ROOT/uci-server.log"
+SERVICES_MANIFEST_PATH="$BUGWORLD_CONFIG_ROOT/services_manifest.json"
+CLIENT_DB_PATH="$CLIENT_DB_ROOT/bugbase.db"
+log_section "Materialising unelevated UCI MCP server (mode: materialise)"
+write_new_file "$UCI_SERVER_PATH" 0 <<'EOF_UCISERVER'
+'use strict';
+// Embedded unelevated UCI MCP server (pre-foundation, self-contained).
+// Foundation-stage home: dbug/workspace/services/activate-uci-node.
+// Modes: materialise (this file's creation) / activate (unelevated,
+// ending 04) / activate-elevated (ending 24, different location; not now).
+const http = require('node:http');
+const port = Number(process.env.BUGWORLD_UCI_PORT || 5004);
+const host = process.env.BUGWORLD_NODE_HOST || '127.0.0.1';
+const startedAt = new Date().toISOString();
+const identity = () => ({ status: 'ok', service: 'activate-uci-node', node: 'UCI',
+  elevation: 'unelevated', mode: 'activate', phase: 'pre-foundation', host, port,
+  canonical_port: 2004, port_ending: 4, pid: process.pid, started_at: startedAt,
+  uptime_seconds: Math.round(process.uptime()) });
+const server = http.createServer((req, res) => {
+  const send = (code, obj) => { const b = JSON.stringify(obj);
+    res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(b) }); res.end(b); };
+  const url = new URL(req.url || '/', `http://${host}:${port}`);
+  if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) return send(200, identity());
+  if (req.method === 'POST' && url.pathname === '/mcp') {
+    let data = ''; req.on('data', (c) => { data += c; });
+    req.on('end', () => { let m = {}; try { m = JSON.parse(data || '{}'); } catch {}
+      if (m.method === 'initialize') return send(200, { jsonrpc: '2.0', id: m.id ?? null,
+        result: { protocolVersion: 'pre-foundation-stub', serverInfo: { name: 'activate-uci-node', version: '0.1.0' }, capabilities: {}, bugworld: identity() } });
+      if (m.method === 'ping') return send(200, { jsonrpc: '2.0', id: m.id ?? null, result: identity() });
+      return send(200, { jsonrpc: '2.0', id: m.id ?? null, error: { code: -32601, message: 'Method not found (pre-foundation stub)' } }); });
+    return;
+  }
+  send(404, { status: 'not_found', service: 'activate-uci-node', path: url.pathname });
+});
+server.listen(port, host, () => console.log(JSON.stringify({ event: 'listening', ...identity() })));
+server.on('error', (e) => { console.error(JSON.stringify({ event: 'error', service: 'activate-uci-node', port, message: e.message })); process.exitCode = 1; });
+const stop = (s) => { console.log(JSON.stringify({ event: 'stopping', service: 'activate-uci-node', signal: s }));
+  server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
+process.on('SIGTERM', () => stop('SIGTERM'));
+process.on('SIGINT', () => stop('SIGINT'));
+EOF_UCISERVER
+node --check "$UCI_SERVER_PATH" || log_fatal "The UCI server file could not be checked. This is a fault in the installer itself."
+log_ok "UCI server materialised: $UCI_SERVER_PATH (mode: materialise, unelevated, ending 04)"
+UCI_STARTED=false
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_section "Quiet tenancy: UCI server NOT started, no port bound"
+else
+    log_section "Activating unelevated UCI MCP server on port $UCI_PORT (mode: activate)"
+    BUGWORLD_UCI_PORT="$UCI_PORT" nohup node "$UCI_SERVER_PATH" > "$UCI_LOG" 2>&1 &
+    printf '%s' "$!" > "$UCI_PID_FILE"
+    for _attempt in $(seq 1 30); do
+        if curl -fsS "http://127.0.0.1:$UCI_PORT/health" >/dev/null 2>&1; then UCI_STARTED=true; break; fi
+        sleep 1
+    done
+    [ "$UCI_STARTED" = "true" ] || log_fatal "The unelevated UCI server did not answer on port $UCI_PORT within 30 seconds. Its log is at $UCI_LOG."
+    log_ok "Unelevated UCI server answers on port $UCI_PORT (pid file $UCI_PID_FILE)"
+fi
+# services_manifest.json + client bugbase.db records + safety lock.
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" "$UCI_PORT" "$UBI_PORT" "$ORCHESTRATOR_PORT" "$UCI_STARTED" "$QUIET_TENANCY" "$GUID_BA" "$GUID_CA" <<'EOF_RECORDS'
+import json, os, sqlite3, sys, datetime
+manifest_path, client_db, uci_port, ubi_port, orch_port, uci_started, quiet, guid_ba, guid_ca = sys.argv[1:10]
+uci_port, ubi_port, orch_port = int(uci_port), int(ubi_port), int(orch_port)
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+running = (quiet != "true")
+manifest = {
+  "schema_version": 1, "phase": "pre-foundation", "recorded_at": now,
+  "supervisor_default_start_canonical_services": False,
+  "safety_lock": {"enabled": True, "reserved_series": "5000-series",
+                  "reserved_for": "Bug World processes only"},
+  "available_services": [
+    {"service": "activate-uci-node", "node": "UCI", "elevation": "unelevated",
+     "canonical_port": 2004, "port_ending": 4, "port": uci_port,
+     "entry": "workspace/services/activate-uci-node/index.js",
+     "staging": "foundation-stage home; installer embeds logic at pre-foundation",
+     "modes": ["materialise", "activate", "activate-elevated"],
+     "supervisor_default_start": False},
+    {"service": "activate-ubi-node", "node": "UBI", "elevation": "unelevated",
+     "canonical_port": 2005, "port_ending": 5, "port": ubi_port,
+     "entry": "workspace/services/activate-ubi-node/index.js",
+     "staging": "foundation-stage home; installer embeds logic at pre-foundation",
+     "modes": ["materialise", "activate", "activate-elevated"],
+     "supervisor_default_start": False},
+  ],
+  "canonical_services": [],
+  "note": "Pre-foundation: machine does not yet know canonical services; pretty much empty except the two wrappers.",
+}
+os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+with open(manifest_path, "w") as f: json.dump(manifest, f, indent=2)
+os.makedirs(os.path.dirname(client_db), exist_ok=True)
+db = sqlite3.connect(client_db)
+db.executescript("""
+CREATE TABLE IF NOT EXISTS node_status (
+  node TEXT PRIMARY KEY, service TEXT, elevation TEXT, port INTEGER,
+  canonical_port INTEGER, port_ending INTEGER, status TEXT,
+  guid_ba TEXT, guid_ca TEXT, recorded_at TEXT);
+CREATE TABLE IF NOT EXISTS safety_lock (
+  id INTEGER PRIMARY KEY CHECK (id = 1), enabled INTEGER,
+  reserved_series TEXT, reserved_for TEXT, recorded_at TEXT);
+CREATE TABLE IF NOT EXISTS services_manifest_record (
+  id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, recorded_at TEXT);
+""")
+status = "running" if running else "not_started_quiet_tenancy"
+for node, service, port, canon, ending in [
+    ("UCI", "activate-uci-node", uci_port, 2004, 4),
+    ("UBI", "activate-ubi-node", ubi_port, 2005, 5)]:
+    db.execute("INSERT OR REPLACE INTO node_status VALUES (?,?,?,?,?,?,?,?,?,?)",
+               (node, service, "unelevated", port, canon, ending, status, guid_ba, guid_ca, now))
+db.execute("INSERT OR REPLACE INTO safety_lock VALUES (1,1,'5000-series','Bug World processes only',?)", (now,))
+db.execute("INSERT OR REPLACE INTO services_manifest_record VALUES (1,?,?)", (manifest_path, now))
+db.commit(); db.close()
+print("records written")
+EOF_RECORDS
+log_ok "services_manifest.json: $SERVICES_MANIFEST_PATH"
+log_ok "Client bugbase.db (UCI registered, UBI+UCI status, safety lock): $CLIENT_DB_PATH"
+
 # ---------------------------------------------------------------------------
 # COMPLETION
 # ---------------------------------------------------------------------------
@@ -5692,7 +5832,7 @@ if [ "$QUIET_TENANCY" = "true" ]; then
     log_ok "What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound."
 else
     log_section "DONE - YOUR TENANCY IS READY"
-    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, and your server on port $UBI_BOUND_PORT."
+    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, unelevated UBI on port $UBI_BOUND_PORT and unelevated UCI on port $UCI_PORT."
 fi
 log_ok "Tenancy folders: $DBUG_ROOT"
 log_ok "Control service folders: $BUGHUB_ROOT"
@@ -5716,6 +5856,7 @@ log_ok "Peer mode: off"
 if [ "$QUIET_TENANCY" != "true" ]; then
 printf '\n%s\n' "To stop the two programs when you are done:"
 printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/ubi-server.pid)   (stops your server)"
+printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/uci-server.pid)   (stops the unelevated UCI server)"
 printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/orchestrator.pid)   (stops the control service)"
 fi
 printf '\n%s\n' "DRAFT v2.2 second draft (pre-foundation, not locked, local only): fork design and open points are in the header."
