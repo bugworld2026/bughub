@@ -114,3 +114,6 @@ dashboard pages are opened in the user's default browser
 (`xdg-open`/`open` on Linux/macOS, `Start-Process` in the PS1 mirror).
 `--no-open` / `-NoOpen` (or `BUGWORLD_NO_OPEN=1`) skips opening;
 headless/no-display and browser failures never fail the install.
+
+
+Runtime index page (Douglas, 2026-12-18): the installer builds `index.html` at runtime in the top folder (scenario one: root/standalone folder) listing every active dashboard page with role, ports, live 3-server status and a link to each `dbug/workspace/dashboard.html` — one dashboard in scenario one, 2 up to 10 in scenario two. The index and each dashboard open in the default browser after install (`--no-open`/`-NoOpen` skips; headless-safe).

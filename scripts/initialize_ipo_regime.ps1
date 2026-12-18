@@ -1102,6 +1102,54 @@ function Open-DashboardPages {
     }
 }
 
+
+# Runtime index page (Douglas, 2026-12-18): third page built by the
+# installer at runtime listing every active dashboard (scenario one:
+# one; scenario two: 2 up to 10). Mirrors write_index_page in the shell.
+function Write-IndexPage {
+    param([string]$IndexPath, [array]$Instances)
+    $cards = ''
+    foreach ($i in $Instances) {
+        $cards += "<section class=`"card`" data-orch=`"$($i.orchestrator_port)`" data-ubi=`"$($i.ubi_port)`" data-uci=`"$($i.uci_port)`"><h2>$($i.name) <span class=`"role`">$($i.role.ToUpper())</span></h2><p>Orchestrator $($i.orchestrator_port) &middot; UBI $($i.ubi_port) &middot; UCI $($i.uci_port)</p><p class=`"status`">Checking servers&hellip;</p><p><a href=`"$($i.dashboard_href)`">Open dashboard</a></p></section>`n"
+    }
+    $json = $Instances | ConvertTo-Json -Depth 4
+    if ($Instances.Count -eq 1) { $json = "[$json]" }
+    $page = @"
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Index</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+.role{font-size:.7rem;background:#1f6feb;border-radius:999px;padding:.15rem .6rem;vertical-align:middle}
+a{color:#58a6ff;font-weight:600}.online{color:#3fb950}.offline{color:#f85149}
+footer{color:#8b949e;margin-top:2rem}
+</style></head><body>
+<h1>BUGWORLD Index</h1>
+<p>$($Instances.Count) active dashboard page(s). Each dashboard shows only its own project's three servers.</p>
+$cards
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script>
+const INSTANCES = $json;
+async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
+async function refresh(){
+  for(const card of document.querySelectorAll(".card")){
+    const checks=[[card.dataset.orch,"/bughub/v1/health"],[card.dataset.ubi,"/health"],[card.dataset.uci,"/health"]];
+    let up=0; for(const [port,path] of checks){ if(await probe(port,path)) up++; }
+    const el=card.querySelector(".status");
+    el.textContent=up+" of 3 servers online";
+    el.className="status "+(up===3?"online":"offline");
+  }
+}
+refresh(); setInterval(refresh,5000);
+</script></body></html>
+"@
+    [System.IO.File]::WriteAllText($IndexPath, $page, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Ok "Index page built at runtime: $IndexPath ($($Instances.Count) dashboard(s) listed)"
+}
+
 function Invoke-ProjectParent {
     if ($Script:ForkMode -ne 'non-root') { return }
     # Hierarchy: look UP from the (possibly renamed) top folder. A root
@@ -1147,6 +1195,7 @@ function Invoke-ProjectParent {
     $previousParent = ''
     $allRunningServers = @()
     $manifestParents = @()
+    $indexInstances = @()
     for ($level = 0; $level -lt $script:Instances; $level++) {
         $pair = $level + 1
         $ubiRequested = 5005 + $level * 100
@@ -1199,6 +1248,7 @@ function Invoke-ProjectParent {
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
         [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
         $projectLabel = if ($pair -eq 1) { $script:ProjectName } else { "bugworld_project_$($pair - 1)" }
+        $indexInstances += [ordered]@{ name=$projectLabel; role=$hierarchyRole; pair_index=$pair; orchestrator_port=$orch; ubi_port=$ubi; uci_port=($ubi - 1); dashboard_href=$(if ($pair -eq 1) { 'dbug/workspace/dashboard.html' } else { "bugworld_project_$($pair - 1)/dbug/workspace/dashboard.html" }) }
         $manifestParents += $parent
         foreach ($srv in @(
             @('bughub-orchestrator','ORCHESTRATOR',$orch,$null,'/bughub/v1/health'),
@@ -1235,9 +1285,13 @@ function Invoke-ProjectParent {
         }
     }
     Write-Ok 'services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default'
-    Open-DashboardPages -Pages @(
-        (Join-Path $Script:ProjectRoot 'dbug\workspace\dashboard.html'),
-        (Join-Path $Script:ProjectRoot 'bugworld_project_1\dbug\workspace\dashboard.html'))
+    $indexPath = Join-Path $Script:ProjectRoot 'index.html'
+    Write-IndexPage -IndexPath $indexPath -Instances $indexInstances
+    $pagesToOpen = @($indexPath, (Join-Path $Script:ProjectRoot 'dbug\workspace\dashboard.html'))
+    for ($n = 1; $n -lt $script:Instances; $n++) {
+        $pagesToOpen += Join-Path $Script:ProjectRoot "bugworld_project_$n\dbug\workspace\dashboard.html"
+    }
+    Open-DashboardPages -Pages $pagesToOpen
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
     Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
     Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
@@ -5278,7 +5332,12 @@ if ($QuietTenancy) {
     Write-Ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $($Script:OrchestratorPort), and your server on port $UbiBoundPort."
 }
 Write-Ok "Dashboard: $DashboardPath"
-if (-not $ChildTenancy -and -not $QuietTenancy) { Open-DashboardPages -Pages @($DashboardPath) }
+if (-not $ChildTenancy -and -not $QuietTenancy) {
+    $indexDir = Split-Path -Parent $DbugRoot
+    $indexPath = Join-Path $indexDir 'index.html'
+    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$UbiBoundPort; uci_port=($UbiBoundPort - 1); dashboard_href='dbug/workspace/dashboard.html' })
+    Open-DashboardPages -Pages @($indexPath, $DashboardPath)
+}
 Write-Ok "Tenancy folders: $DbugRoot"
 Write-Ok "Control service folders: $BugHubRoot"
 Write-Ok "Your tenancy's public code (GUID_BA): $GuidBA"

@@ -1043,9 +1043,10 @@ bounded, system dirs excluded). --machine-scan reports it only;
 Dashboard (Douglas, 2026-12-18): every instance gets
 dbug/workspace/dashboard.html (embedded in this installer, so a new
 user needs no dbug folder first). After a scenario-two install the
-first two dashboards (bugworld_project_0 and bugworld_project_1) are
-opened in the default browser, each showing only its own project's
-three servers; a standalone/root install opens its one dashboard. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
+a runtime index page (index.html in the top folder) is built listing
+every active dashboard (2 up to 10 in scenario two; one in scenario
+one), and the index plus each dashboard are opened in the default
+browser, each dashboard showing only its own project's three servers. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
 headless/no-display and browser failures never fail the install.
 Hierarchy: root .bughub is the dominant central hub; otherwise the
 top project folder's Orchestrator is dominant and flat sibling pairs are
@@ -1865,6 +1866,81 @@ open_dashboard_pages() {
     return 0
 }
 
+
+# Runtime index page (Douglas, 2026-12-18): a third page built by the
+# installer at runtime, from which the user may visit every active
+# dashboard page. Scenario one: one dashboard listed. Scenario two:
+# 2 up to 10 dashboards (project_0..9 as installed/active). Entries
+# arrive on stdin in the manifest pipe format:
+# pair|role|rank|parent|ubi|orch|parent_root|uci
+write_index_page() {
+    local _index_path="$1" _top_name="$2"
+    python3 -c '
+import html, json, sys
+index_path, top_name = sys.argv[1], sys.argv[2]
+instances = []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
+    pair = int(pair)
+    name = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
+    href = "dbug/workspace/dashboard.html" if pair == 1 else f"bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+    instances.append({"name": name, "role": role, "pair_index": pair,
+        "orchestrator_port": int(orch), "ubi_port": int(ubi),
+        "uci_port": int(uci), "dashboard_href": href})
+cards = []
+for i in instances:
+    cards.append(
+        "<section class=\"card\" data-orch=\"%d\" data-ubi=\"%d\" data-uci=\"%d\">"
+        "<h2>%s <span class=\"role\">%s</span></h2>"
+        "<p>Orchestrator %d &middot; UBI %d &middot; UCI %d</p>"
+        "<p class=\"status\">Checking servers&hellip;</p>"
+        "<p><a href=\"%s\">Open dashboard</a></p></section>" % (
+            i["orchestrator_port"], i["ubi_port"], i["uci_port"],
+            html.escape(i["name"]), html.escape(i["role"].upper()),
+            i["orchestrator_port"], i["ubi_port"], i["uci_port"],
+            html.escape(i["dashboard_href"])))
+page = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Index</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+.role{font-size:.7rem;background:#1f6feb;border-radius:999px;padding:.15rem .6rem;vertical-align:middle}
+a{color:#58a6ff;font-weight:600}.online{color:#3fb950}.offline{color:#f85149}
+footer{color:#8b949e;margin-top:2rem}
+</style></head><body>
+<h1>BUGWORLD Index</h1>
+<p>__COUNT__ active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
+__CARDS__
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script>
+const INSTANCES = __JSON__;
+async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
+async function refresh(){
+  for(const card of document.querySelectorAll(".card")){
+    const checks=[[card.dataset.orch,"/bughub/v1/health"],[card.dataset.ubi,"/health"],[card.dataset.uci,"/health"]];
+    let up=0; for(const [port,path] of checks){ if(await probe(port,path)) up++; }
+    const el=card.querySelector(".status");
+    el.textContent=up+" of 3 servers online";
+    el.className="status "+(up===3?"online":"offline");
+  }
+}
+refresh(); setInterval(refresh,5000);
+</script></body></html>
+"""
+page = page.replace("__COUNT__", str(len(instances)))
+page = page.replace("__CARDS__", "\n".join(cards))
+page = page.replace("__JSON__", json.dumps(instances))
+open(index_path, "w").write(page)
+print(f"OK index page built at runtime: {index_path} ({len(instances)} dashboard(s) listed)")
+' "$_index_path" "$_top_name"
+    log_ok "Index page: $_index_path"
+}
+
 run_project_parent() {
     [ "$FORK_MODE" = "non-root" ] || return 0
     log_section "WHAT WILL HAPPEN - PLEASE READ THIS FIRST"
@@ -2050,10 +2126,16 @@ for e in servers:
 ' "$PROJECT_ROOT" "$PROJECT_NAME"
     log_ok "services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default"
     hierarchy_report "$PROJECT_ROOT" "$_top_role"
-    # Open the first two dashboards (project_0 + project_1) in the
-    # default browser (Douglas, 2026-12-18); guarded, never fatal.
-    open_dashboard_pages "$PROJECT_ROOT/dbug/workspace/dashboard.html" \
-        "$PROJECT_ROOT/bugworld_project_1/dbug/workspace/dashboard.html"
+    # Runtime index page (Douglas, 2026-12-18): built now, listing
+    # every active dashboard (2 up to 10 in scenario two), then open
+    # the index first plus each dashboard in the default browser;
+    # guarded, never fatal.
+    printf '%s\n' "$_manifest_entries" | write_index_page "$PROJECT_ROOT/index.html" "$PROJECT_NAME"
+    local _pages=("$PROJECT_ROOT/index.html" "$PROJECT_ROOT/dbug/workspace/dashboard.html") _n
+    for ((_n = 1; _n < INSTANCE_COUNT; _n++)); do
+        _pages+=("$PROJECT_ROOT/bugworld_project_$_n/dbug/workspace/dashboard.html")
+    done
+    open_dashboard_pages "${_pages[@]}"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
     log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
     log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
@@ -6959,7 +7041,11 @@ else
 fi
 log_ok "Dashboard: $WORKSPACE_ROOT/dashboard.html"
 if [ "$CHILD_TENANCY" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
-    open_dashboard_pages "$WORKSPACE_ROOT/dashboard.html"
+    # Scenario one / standalone: runtime index listing the one dashboard.
+    _index_dir="$(dirname "$DBUG_ROOT")"
+    printf '%s\n' "1|$HIERARCHY_ROLE|${SENIORITY_RANK:-0}|$_index_dir|${UBI_BOUND_PORT:-$UBI_PORT}|$ORCHESTRATOR_PORT||$UCI_PORT" \
+        | write_index_page "$_index_dir/index.html" "$TOP_FOLDER_NAME"
+    open_dashboard_pages "$_index_dir/index.html" "$WORKSPACE_ROOT/dashboard.html"
 fi
 log_ok "Tenancy folders: $DBUG_ROOT"
 log_ok "Control service folders: $BUGHUB_ROOT"
