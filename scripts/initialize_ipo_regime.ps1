@@ -1287,11 +1287,8 @@ function Invoke-ProjectParent {
     Write-Ok 'services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default'
     $indexPath = Join-Path $Script:ProjectRoot 'index.html'
     Write-IndexPage -IndexPath $indexPath -Instances $indexInstances
-    $pagesToOpen = @($indexPath, (Join-Path $Script:ProjectRoot 'dbug\workspace\dashboard.html'))
-    for ($n = 1; $n -lt $script:Instances; $n++) {
-        $pagesToOpen += Join-Path $Script:ProjectRoot "bugworld_project_$n\dbug\workspace\dashboard.html"
-    }
-    Open-DashboardPages -Pages $pagesToOpen
+    # Only the index page opens (Douglas correction 2026-12-18).
+    Open-DashboardPages -Pages @($indexPath)
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
     Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
     Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
@@ -5336,7 +5333,7 @@ if (-not $ChildTenancy -and -not $QuietTenancy) {
     $indexDir = Split-Path -Parent $DbugRoot
     $indexPath = Join-Path $indexDir 'index.html'
     Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$UbiBoundPort; uci_port=($UbiBoundPort - 1); dashboard_href='dbug/workspace/dashboard.html' })
-    Open-DashboardPages -Pages @($indexPath, $DashboardPath)
+    Open-DashboardPages -Pages @($indexPath)
 }
 Write-Ok "Tenancy folders: $DbugRoot"
 Write-Ok "Control service folders: $BugHubRoot"

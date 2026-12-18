@@ -1045,8 +1045,9 @@ dbug/workspace/dashboard.html (embedded in this installer, so a new
 user needs no dbug folder first). After a scenario-two install the
 a runtime index page (index.html in the top folder) is built listing
 every active dashboard (2 up to 10 in scenario two; one in scenario
-one), and the index plus each dashboard are opened in the default
-browser, each dashboard showing only its own project's three servers. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
+one), and only the index page is opened in the default browser, each
+dashboard (reached via its links) showing only its own project's
+three servers. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
 headless/no-display and browser failures never fail the install.
 Hierarchy: root .bughub is the dominant central hub; otherwise the
 top project folder's Orchestrator is dominant and flat sibling pairs are
@@ -2128,14 +2129,11 @@ for e in servers:
     hierarchy_report "$PROJECT_ROOT" "$_top_role"
     # Runtime index page (Douglas, 2026-12-18): built now, listing
     # every active dashboard (2 up to 10 in scenario two), then open
-    # the index first plus each dashboard in the default browser;
-    # guarded, never fatal.
+    # ONLY the index page in the default browser (Douglas correction
+    # 2026-12-18); dashboards are reached via its links. Guarded,
+    # never fatal.
     printf '%s\n' "$_manifest_entries" | write_index_page "$PROJECT_ROOT/index.html" "$PROJECT_NAME"
-    local _pages=("$PROJECT_ROOT/index.html" "$PROJECT_ROOT/dbug/workspace/dashboard.html") _n
-    for ((_n = 1; _n < INSTANCE_COUNT; _n++)); do
-        _pages+=("$PROJECT_ROOT/bugworld_project_$_n/dbug/workspace/dashboard.html")
-    done
-    open_dashboard_pages "${_pages[@]}"
+    open_dashboard_pages "$PROJECT_ROOT/index.html"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
     log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
     log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
@@ -7045,7 +7043,7 @@ if [ "$CHILD_TENANCY" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
     _index_dir="$(dirname "$DBUG_ROOT")"
     printf '%s\n' "1|$HIERARCHY_ROLE|${SENIORITY_RANK:-0}|$_index_dir|${UBI_BOUND_PORT:-$UBI_PORT}|$ORCHESTRATOR_PORT||$UCI_PORT" \
         | write_index_page "$_index_dir/index.html" "$TOP_FOLDER_NAME"
-    open_dashboard_pages "$_index_dir/index.html" "$WORKSPACE_ROOT/dashboard.html"
+    open_dashboard_pages "$_index_dir/index.html"
 fi
 log_ok "Tenancy folders: $DBUG_ROOT"
 log_ok "Control service folders: $BUGHUB_ROOT"
