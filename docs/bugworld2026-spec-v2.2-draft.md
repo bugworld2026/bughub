@@ -12,7 +12,9 @@ Redraft sequence 2026-12-16 evening (Dbug): scenario two minimum
 `bugworld_project_1`; **whole-machine scan before install and before
 delete** for the top of the hierarchy / port-leasing authority
 (§2.1, §4, §7.1). Merge to main only after validation after
-2026-12-20; work stays on branch `initialize-ipo-regime-v2-2-draft`.
+2026-12-20; work stays on branch `initialize-ipo-regime-v2-2-draft`,
+with the 2026-12-18 six-server work on sandbox branch
+`muse-productions-sandbox-2026-12-18` (see §13).
 
 Companion local drafts:
 `scripts/initialize_ipo_regime.v2.2-draft2.sh`,
@@ -20,7 +22,7 @@ Companion local drafts:
 `scripts/initialize_ipo_regime.v2.2-draft2.ps1`,
 `scripts/delete_ipo_regime.v2.2-draft2.ps1` (PowerShell pair:
 **UNTESTED on Windows**, no pwsh parse check, until 2026-12-20,
-BUGBASE-PC1/PC2), portAllocator v2.2 drafts.
+BUGBASE PC1/PC2/PC3, PC2 Windows 11 main), portAllocator v2.2 drafts.
 
 ## 1. Stages and the two transitions
 
@@ -144,9 +146,15 @@ On Muse's VM `/home/hatch` is **not** the root: a directory beside
 
 Sibling pair at the root: **Bughub Orchestrator on the year port**
 (2026 in Bugworld 2026, 2027 in Bugworld 2027), **unelevated UBI
-(Unique Bugworld Identity) straight to canonical 2005**. 5005 is no
-longer used for the default standard root installation. The user may
-also install `bugworld_project_0` at the root if they wish.
+(Unique Bugworld Identity) straight to canonical 2005** and
+**unelevated UCI straight to canonical 2004** (ending 04; elevated
+UCI ending 24, canonical 2024, is not started in pre-foundation —
+2026-12-18). 5005/5004 are no longer used for the default standard
+root installation. The dominant `.bughub` Orchestrator at the root
+is unambiguous — the dominant-identification problem is scenario
+two only. The user may also install `bugworld_project_0` at the
+root if they wish. Scenario one is the Windows path (root install);
+scenario two is proven on Linux (2026-12-18).
 
 ## 4. Scenario two: flat bugworld_project_0..9 (corrected 2026-12-17)
 
@@ -178,7 +186,8 @@ also install `bugworld_project_0` at the root if they wish.
   not to be confused with **`.bughub`**, the directory inside this
   install structure.
 - A sibling pair is two directories side by side in one location —
-  `.bughub` (Orchestrator service) and `dbug` (unelevated UBI). Only
+  `.bughub` (Orchestrator service) and `dbug` (unelevated UBI and
+  unelevated UCI nodes). Only
   one sibling pair per location without conflict. Each pair is a
   **separate tenancy** with its own GUIDs and services.
 
@@ -191,6 +200,9 @@ get Bugworld instances started in scenario two. Emergency ports 2000,
 
 Pair *n* (1–10) binds:
 
+- unelevated UCI: `5004 + (n-1)*100` — ending **04, unchanged** every
+  year (5004, 5104, …, 5904), materialised and activated at install
+  (2026-12-18; elevated UCI ending 24, 5024/5124, not started);
 - unelevated UBI: `5005 + (n-1)*100` — ending **05, unchanged** every
   year (5005, 5105, …, 5905);
 - Bughub Orchestrator: `5000 + (n-1)*100 + YY`, where **YY is the
@@ -198,7 +210,12 @@ Pair *n* (1–10) binds:
   2027 → 5027/5127; 2028 → 5028/5128; and so on, tied to the yearly
   Lunar New Year transitions (§1.1).
 
-Maximum ten sibling pairs in the 5000 series.
+Maximum ten sibling pairs in the 5000 series. Two instances
+therefore run **six servers** (per instance Orchestrator,
+unelevated UBI, unelevated UCI), and the installer records the
+**safety lock reserving all 5000-series allocations for Bug World
+processes** in the client `sessions/.../db/bugbase.db`, with UCI
+registration and UBI/UCI status (2026-12-18).
 
 ## 6. DBPA strategy
 
@@ -303,7 +320,7 @@ lowercase with dashes between words.
 | 2001 | tiangan-core | outside `dbug/workspace/services` |
 | 2002 | agent-dashboard | |
 | 2003 | alias-monitor | |
-| 2004 | UCI | unelevated UCI at First Foundation stabilisation |
+| 2004 | UCI | unelevated UCI; materialised + activated at pre-foundation install in scenario two (5004/5104) |
 | 2005 | UBI | unelevated UBI, canonical (§3) |
 | 2006 | script-writer | |
 | 2007 | peer-api | |
@@ -326,18 +343,31 @@ lowercase with dashes between words.
 Allocations exist for the other ports 2000–2026; details to come
 (OPEN). There will be **two sets of nine services**; the first set
 already includes UCI and UBI, which are wrappers reached through
-each node's PTS (§10) and wrap otherwise empty MCP `server.py`
-files, so the **substantive count is 16**. Most services will live
-in `dbug/workspace/services`; theia-blueprint and tiangan-core live
-outside that directory. tiangan-core manages the Cassette Mechanism
-(to be explained later, OPEN) and needs more work. At the transition
-to First Foundation, content from the current Bugworld year's dbug
-repo (including `workspace/sessions` and `workspace/services`) will
-be downloaded to the user's machine; the services are not shared yet
-because they are not developed. **No real Bugworld services are yet
-at a publishable point.** The v2.2 installers declare this map in
-each pair's config (canonical port + mirrored port + emergency
-ports); they do not start these services.
+each node's PTS (§10), so the **substantive count is 16**. Most
+services will live in `dbug/workspace/services`; theia-blueprint
+and tiangan-core live outside that directory. tiangan-core manages
+the Cassette Mechanism (to be explained later, OPEN) and needs more
+work. At the transition to First Foundation, content from the
+current Bugworld year's dbug repo (including `workspace/sessions`
+and `workspace/services`) will be downloaded to the user's machine.
+**Update 2026-12-18:** `dbug/workspace/services` now holds the
+pure-JavaScript wrappers `activate-uci-node` and
+`activate-ubi-node` (shared logic in `_shared`; modes
+`materialise` / `activate` / `activate-elevated`) — the
+foundation-stage home of the UCI/UBI logic. At pre-foundation
+install the user only runs the executable and does not yet have the
+dbug folder, so the installer is self-contained and embeds the
+logic. The installer **creates then checks
+`services_manifest.json`** in the Bug World branch of sessions,
+inside `config`: pretty much empty except the two wrappers,
+`canonical_services` empty, amendable as services become ready at
+first/second foundation, and the supervisor check **starts no
+canonical services by default** (default: no), recording the
+outcome in the client bugbase.db. Later scripts will check the
+same manifest before amending the initialization (see §9). The
+v2.2 installers declare this map in each pair's config (canonical
+port + mirrored port + emergency ports); they do not start these
+canonical services.
 
 **Connector step:** developing the Bugworld services — **if they are
 not present, develop them** — is an explicit step toward a bona fide
@@ -381,6 +411,18 @@ Each tenancy creates GUID_A, GUID_B, GUID_C, each in two parts:
 - GUID_BA public (the Bugworld node), GUID_BB secret.
 - GUID_CA public (the client node), GUID_CB secret.
 - GUID_AB status unstated — treated as secret (OPEN).
+
+The **dominant Orchestrator holds the GUID_A value**
+(GUID_AA + GUID_AB) to identify the user's intention; all other
+GUID values are subject to change (2026-12-18). Renamed
+`bugworld_project_0` projects may sit side by side flat in the same
+location, which is why the dominant must be known in scenario two.
+Future scripts, each checking `services_manifest.json` for which
+services are or are not online, will amend this initialization:
+remove the client node settings completely to allow alternative
+GUID_CA/GUID_CB; add GUID_DA/GUID_FA; add GUID_DB; and remove the
+BugWorld GUID while keeping GUID_A, all other GUID values deleted
+and replaced with new values.
 
 Secret parts are never printed, logged or recorded outside the master
 vault. GUIDs are 128-bit entropy expressed in base 63 over **FSC62+**
@@ -496,12 +538,17 @@ silent until services are restarted.
 
 Requirements:
 
-1. **Supervision.** Orchestrator and unelevated UBI services run under
-   a supervisor (systemd on Linux; the Windows equivalent is OPEN),
-   never as bare background processes. They restart automatically
-   after process death and after machine/VM restart, in hierarchy
-   order: dominant Orchestrator first, then subsidiary Orchestrators,
-   then each pair's UBI server. Canonical unit definitions live with
+1. **Supervision.** Orchestrator, unelevated UBI and unelevated UCI
+   services run under a supervisor (systemd on Linux; the Windows
+   equivalent is OPEN), never as bare background processes. They
+   restart automatically after process death and after machine/VM
+   restart, in hierarchy order: dominant Orchestrator first, then
+   subsidiary Orchestrators, then each pair's UBI and UCI servers.
+   The supervisor starts **no canonical services by default**
+   (2026-12-18; in pre-foundation the machine does not yet know the
+   canonical services — `services_manifest.json`, §7.2, is created
+   then checked). Teaching `supervise_ipo_regime` the UCI units is
+   a follow-up (OPEN). Canonical unit definitions live with
    the install on persistent storage; where the supervisor's own
    registration does not persist (VM replacement), a bounded,
    idempotent recovery step re-registers and starts whatever is down,
@@ -523,11 +570,15 @@ Requirements:
    must be visible (supervisor state, logs, health absent for a
    bounded time triggering recovery), not silent indefinitely.
 
-### 11.1 Unelevated UBI activation and heartbeat recording
+### 11.1 Unelevated UBI (and UCI) activation and heartbeat recording
 
 Added 2026-12-16 (Dbug: the unelevated UBI node's `mcp/server.py`
 materialisation and activation must be recorded in `bugbase.db`, and
-a stop must be detectable by heartbeat). The state machine:
+a stop must be detectable by heartbeat). **Update 2026-12-18:** the
+unelevated UCI node is likewise materialised and activated at
+install (5004/5104), registered with UBI/UCI status in the client
+`sessions/.../db/bugbase.db`; the delete script stops UCI. The
+state machine:
 
 - **Materialised** — `mcp/server.py` written at the node's PTS;
   recorded by the installer in `node_pts` (already the case).
@@ -656,7 +707,13 @@ Orchestrators still run the installer-embedded code; the
     VM-replacement recovery test; whether the dominant mirrors
     subsidiary activations (§11.1); heartbeat/stale intervals
     (draft: 2s/7s) before hard-lock.
-11. Whole-machine scan (§2.1): bound values (30s/200k/depth 12) and
+11. Elevated UBI ending 25 (5025, canonical 2025) is assumed by
+    symmetry in the wrapper config and is **unconfirmed** — only
+    elevated UCI ending 24 was ruled (2026-12-18). Supervise script
+    UCI units (restart supervision of UCI) follow-up. PS1 mirroring
+    of the 2026-12-18 six-server/manifest changes, for Windows
+    validation 2026-12-20.
+12. Whole-machine scan (§2.1): bound values (30s/200k/depth 12) and
     exclusion list before hard-lock; multiple-outer ambiguity
     resolution; demotion/succession when a root pair is installed
     over, or the top is deleted leaving, other installs; legacy
@@ -695,3 +752,24 @@ microseconds preserved. **UNTESTED on Windows until 2026-12-20
 check this round** (embedded scan/heartbeat Python syntax-checked
 only). Neither PS1 was executed in this strand. Exact Sunday steps:
 `BUILD-WINDOWS.md`.
+
+**Update 2026-12-18 (sandbox branches
+`muse-productions-sandbox-2026-12-18` in both repos; main and the
+v2.2 draft branch untouched).** Wrappers
+`dbug/workspace/services/activate-uci-node` +
+`activate-ubi-node` + `_shared` (pure JavaScript, modes
+materialise/activate/activate-elevated) pushed; dashboard
+`workspace/dashboard.html` shows the six scenario-two servers
+grouped dominant/subsidiary. The bughub initialize script is
+self-contained and creates six running servers (5026/5126,
+5005/5105, UCI materialised+activated 5004/5104), creates then
+checks `services_manifest.json` (canonical services empty,
+supervisor default starts none), records client bugbase.db
+UBI/UCI status and the 5000-series safety lock; delete stops UCI.
+Sandbox install/delete tested exit 0, six ports up then free.
+Next: PS1 drafting/mirroring, then Sunday 2026-12-20 Windows
+scenario one on BUGBASE PC1, BUGBASE PC2 (Windows 11, main) and
+BUGBASE PC3, ahead of the 2026-12-22 hard-lock. Note: the
+five-cell port ruling recorded in relay reports is **not** in this
+repo and is not documented here as implemented; §7 still describes
+six cells.
