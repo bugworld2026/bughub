@@ -20,3 +20,17 @@ Press Enter to install the pair in the usual place (`$HOME/dbug` + `$HOME/.bughu
 Deletes exactly the pair the installer made, nothing else, so you can start clean and rerun.
 
 Bugs are free !!!
+
+## Update 2026-12-18 — v2.2 draft2 scenario two
+
+`initialize_ipo_regime.v2.2-draft2.sh` is self-contained (the new
+user runs the executable and does not yet have the dbug folder) and
+creates six running servers for two instances: Orchestrator
+5026/5126, unelevated UBI 5005/5105, unelevated UCI materialised
+and activated 5004/5104. It creates then checks
+`services_manifest.json` in the Bug World branch of sessions,
+inside `config` (canonical services empty; supervisor starts none
+by default), records UBI/UCI status and the 5000-series safety lock
+in the client bugbase.db, and the delete script stops UCI too.
+Tested install/delete exit 0 on 2026-12-18. PS1 mirroring is
+pending Windows testing on Sunday 2026-12-20.

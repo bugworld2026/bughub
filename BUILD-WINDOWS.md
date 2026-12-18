@@ -22,13 +22,15 @@ Outputs under `src-tauri\target\release\bundle\`: an MSI and an NSIS setup execu
 - `tauri.conf.json` must keep `"withGlobalTauri": true`, or all buttons are dead.
 - Build on the build machine; test installers only on a clean test machine. Never run installer/delete on a machine holding the live pair.
 
-## Sunday 2026-12-20 steps (BUGBASE-PC1/PC2) — redraft validation
+## Sunday 2026-12-20 steps (BUGBASE PC1 / PC2 / PC3) — redraft validation
+
+Machines (all uppercase): BUGBASE PC1, BUGBASE PC2, BUGBASE PC3; the main machine is Windows 11 on BUGBASE PC2 (2026-12-18). Scenario one (root install, dominant `.bughub` Orchestrator at the root, unambiguous) is the Windows path; scenario two is proven on Linux. The PS1 scripts still need mirroring of the 2026-12-18 Linux changes before validation: unelevated UCI materialised and activated (5004/5104), six running servers, `services_manifest.json` create-then-check in the Bug World branch of sessions/config, supervisor starting no canonical services by default, client bugbase.db UBI/UCI status and 5000-series safety lock, delete stopping UCI.
 
 Windows cross-compile from the Linux VM was not feasible on
 2026-12-16 (only the `x86_64-unknown-linux-gnu` Rust target is
 installed; no MSVC/mingw, no WebView2), and there is no `pwsh` on
 the VM, so the PS1 pair and the Windows wrapper are **untested**.
-On BUGBASE-PC1/PC2, in order, on a clean test location only —
+On BUGBASE PC1/PC2/PC3, in order, on a clean test location only —
 never against a live pair:
 
 1. Parse-check both PS1 drafts:
@@ -45,8 +47,11 @@ never against a live pair:
 4. Renamed-outer install, 2 instances, throwaway location:
    `-NonRoot -Location <throwaway> -ProjectName "Renamed Skin" -Instances 2`
    — expect scan first, outer + exactly `bugworld_project_1`,
-   pairs on 5005/5026 and 5105/5126 (or DBPA-bumped, recorded),
-   health answers, heartbeat rows advancing in each pair's
+   six servers up — pairs on 5004/5005/5026 and 5104/5105/5126
+   (unelevated UCI/UBI/Orchestrator; or DBPA-bumped, recorded),
+   `services_manifest.json` created then checked (canonical
+   services empty, none started by default), health answers,
+   heartbeat rows advancing in each pair's
    `.bughub\db\bugbase.db` (`mcp_activations`).
 5. Scan again (`-MachineScan`): expect
    `SCAN_TOP_KIND=scenario_two_outer` naming the renamed outer

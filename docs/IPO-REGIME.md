@@ -8,7 +8,7 @@ This is the pre-foundation IPO regime: initial probationary onboarding. Keep it 
 
 - One orchestrator service in `.bughub`.
 - No services in `dbug` at initialization.
-- One server for the UNELEVATED_UBI node.
+- One server each for the UNELEVATED_UBI and UNELEVATED_UCI nodes (UCI materialised and activated at install, 2026-12-18 — not an identity anchor only).
 - Never overwrite an existing tenancy silently.
 - Deletion is deterministic: stop services, delete the pair, prove clean.
 - Nothing behind the memory wall is published: no secrets, vault, database, sessions, generated codes or identity material.
@@ -23,13 +23,17 @@ An instance is a pair of sibling folders: `dbug` (the common shape in this repos
 | Port | Use |
 |---|---|
 | 2001 | tiangan-core |
-| 2005 | MCP server, canonical after bootstrap, PRIMARY instance |
+| 2004 | unelevated UCI, canonical |
+| 2005 | unelevated UBI MCP server, canonical after bootstrap, PRIMARY instance |
 | 2020 | Emergency reserve |
 | 2021–2023 | ELEVATED_dsa_1/2/3, Dashboard Secret Agents, Team 000000 |
 | 2024 | ELEVATED_UCI |
 | 2025 | ELEVATED_UBI |
 | 2026 | `.bughub` orchestrator |
-| 5005 | MCP server at bootstrap, later moves to 2005 |
+| 5004 / 5104 | unelevated UCI, scenario two (`bugworld_project_0` / `_1`), ending 04 |
+| 5005 / 5105 | unelevated UBI MCP server at bootstrap, scenario two, ending 05; later moves to 2005 |
+| 5026 / 5126 | Bughub Orchestrator, scenario two (dominant / subsidiary) |
+| 5024 / 5124 | elevated UCI, ending 24 — not started in pre-foundation |
 
 Other instances lease ports from the PRIMARY `.bughub` orchestrator as needed.
 
@@ -47,7 +51,7 @@ Exact confirmation phrases are required in the installer before initialization o
 
 ## Deletion, in outline
 
-Deletion removes the `dbug` and `.bughub` pair permanently, with no backup. The confirmation phrase must be typed first. Services are stopped, ports 2026, 5005 and 2005 are checked, folders are removed, and the result is proved clean so a fresh installer run starts from a clean base.
+Deletion removes the `dbug` and `.bughub` pair permanently, with no backup. The confirmation phrase must be typed first. Services are stopped (including unelevated UCI), the six scenario-two ports 5004, 5005, 5026, 5104, 5105 and 5126 are checked, folders are removed, and the result is proved clean so a fresh installer run starts from a clean base.
 
 **Warning:** never run deletion against a live instance you intend to keep.
 
@@ -66,3 +70,26 @@ Written for v1.2, 12 December 2026.
 ## Foundations
 
 FIRST FOUNDATION is ATA with one team, Team 000000. SECOND FOUNDATION is DOUBLE_ATA: Team 000000 plus any other second team. The simulated Admin Triad for Team 272878 may continue in simulated ELEVATED admin_roles throughout, until all three are formally ELEVATED to GRADE 1, recorded in the client bugbase.db; see GOVERNANCE.md.
+
+## Update 2026-12-18 — six servers, services manifest
+
+Scenario two (Linux; scenario one is the Windows root install, where
+the dominant `.bughub` Orchestrator sits at the root, unambiguous)
+now creates **six running servers** for two instances: per instance
+the Orchestrator (5026/5126), unelevated UBI (5005/5105) and
+unelevated UCI materialised and activated (5004/5104, ending 04;
+elevated UCI ending 24, 5024/5124, is not started). The installer is
+self-contained: the new user runs the executable and does not yet
+have the dbug folder. It creates then checks
+`services_manifest.json` in the Bug World branch of sessions, inside
+`config` — pretty much empty except the `activate-uci-node` /
+`activate-ubi-node` wrappers, canonical services empty, supervisor
+starting no canonical services by default — and records UCI
+registration, UBI/UCI status and the safety lock reserving the
+5000 series in the client `sessions/.../db/bugbase.db`. The
+dashboard shows all six servers. Tested install/delete, exit 0,
+2026-12-18. Open: elevated UBI ending 25 is assumed by symmetry and
+unconfirmed; the supervise script still needs UCI units; PS1
+mirroring and Windows testing follow on Sunday 2026-12-20
+(BUGBASE PC1, BUGBASE PC2 — Windows 11 main machine — BUGBASE PC3),
+ahead of the 2026-12-22 hard-lock.

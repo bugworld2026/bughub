@@ -24,3 +24,11 @@ The binary is produced under `src-tauri/target/release/`. Bundles depend on your
 - Embedded scripts are in `src-tauri/scripts/`; their hashes are checked by the wrapper before running.
 - Run initialization only on a clean test machine or a fresh location. Never against a live pair.
 - Please report: distribution and version, Rust version, build result, first health-check log lines. Bugs are free !!!
+
+## Update 2026-12-18
+
+Scenario two on Linux is proven: the self-contained initialize
+script creates six running servers (Orchestrator 5026/5126,
+unelevated UBI 5005/5105, unelevated UCI 5004/5104), creates then
+checks `services_manifest.json`, and delete stops all six.
+Windows scenario one and PS1 mirroring follow on 2026-12-20.

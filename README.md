@@ -21,7 +21,7 @@ The delete script removes the `dbug` and `.bughub` folders permanently, with no 
 
 ## Ports
 
-`.bughub` orchestrator 2026; MCP server 5005 at bootstrap, later 2005 canonical for the PRIMARY instance; tiangan-core 2001.
+Scenario one (root): `.bughub` orchestrator 2026, unelevated UBI 2005 canonical, unelevated UCI 2004 canonical; tiangan-core 2001. Scenario two (2026-12-18): six running servers for two instances — Orchestrator 5026/5126, unelevated UBI 5005/5105, unelevated UCI materialised and activated 5004/5104 (ending 04; elevated UCI ending 24, 5024/5124, not started). The initialize script creates then checks `services_manifest.json` (Bug World branch of sessions, inside `config`; canonical services empty, supervisor starts none by default) and records UBI/UCI status plus the 5000-series safety lock in the client bugbase.db.
 
 ## Licence
 

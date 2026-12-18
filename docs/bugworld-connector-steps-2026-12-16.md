@@ -26,3 +26,12 @@ Same services can run in up to ten Bugworld projects, same service on different 
 
 ## Open decisions
 GUID_AB status; UCI expansion; ID alphabet counting; base_name/code_name; seniority/deferral; pair-index discovery; auth scheme/hosting for HTTPS; first-test scope/pass criteria.
+
+> **Update 2026-12-18:** the services folder is no longer empty.
+> `dbug/workspace/services` now holds `activate-uci-node` and
+> `activate-ubi-node` (pure JavaScript, modes materialise /
+> activate / activate-elevated), the foundation-stage home of the
+> UCI/UBI logic; the pre-foundation installer remains
+> self-contained. Unelevated UCI is materialised and activated at
+> install (5004/5104); the dashboard shows all six scenario-two
+> servers. The 2026-12-16 text above is kept as the dated record.
