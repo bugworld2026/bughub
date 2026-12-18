@@ -769,9 +769,7 @@ only). Neither PS1 was executed in this strand. Exact Sunday steps:
 v2.2 draft branch untouched).** Wrappers
 `dbug/workspace/services/activate-uci-node` +
 `activate-ubi-node` + `_shared` (pure JavaScript, modes
-materialise/activate/activate-elevated) pushed; dashboard
-`workspace/dashboard.html` shows the six scenario-two servers
-grouped dominant/subsidiary. The bughub initialize script is
+materialise/activate/activate-elevated) pushed; each project's `dbug/workspace/dashboard.html` shows only its own three servers, 3 of 3 The bughub initialize script is
 self-contained and creates six running servers (5026/5126,
 5005/5105, UCI materialised+activated 5004/5104), creates then
 checks `services_manifest.json` (canonical services empty,
@@ -780,9 +778,14 @@ with timestamp/activated-running status, six-only autostart),
 records client bugbase.db
 UBI/UCI status and the 5000-series safety lock; delete stops UCI.
 Sandbox install/delete tested exit 0, six ports up then free.
-Next: PS1 drafting/mirroring, then Sunday 2026-12-20 Windows
-scenario one on BUGBASE PC1, BUGBASE PC2 (Windows 11, main) and
-BUGBASE PC3, ahead of the 2026-12-22 hard-lock. Note: the
-five-cell port ruling recorded in relay reports is **not** in this
-repo and is not documented here as implemented; §7 still describes
-five cells.
+Update 2026-12-18 evening: five-cell allocation is implemented
+(portAllocator [9,8,7,6,5], zero-ending emergency only, 45 usable,
+tests 23 pass), per-project dashboards show only their own three
+servers (3 of 3), the installer builds a runtime index.html and
+opens only that page in the default browser (scenario one: single
+naked sibling pair at root; scenario two: 2-10 dashboards,
+project_0-9), and the PS1 scripts mirror the shell final state.
+Next: Sunday 2026-12-20 Windows testing on BUGBASE PC1 (Windows 10,
+modest RAM; PC2 Windows 11 main, PC3 very little RAM), then review
+of pull requests #2 (DO NOT MERGE until then), ahead of the
+2026-12-22 hard-lock.
