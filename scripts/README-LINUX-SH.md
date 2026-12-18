@@ -30,7 +30,7 @@ creates six running servers for two instances: Orchestrator
 and activated 5004/5104. It creates then checks
 `services_manifest.json` in the Bug World branch of sessions,
 inside `config` (canonical services empty; supervisor starts none
-by default), records UBI/UCI status and the 5000-series safety lock
+by default; six running servers recorded with timestamp/status), records UBI/UCI status and the 5000-series safety lock
 in the client bugbase.db, and the delete script stops UCI too.
 Tested install/delete exit 0 on 2026-12-18. PS1 mirroring is
 pending Windows testing on Sunday 2026-12-20.

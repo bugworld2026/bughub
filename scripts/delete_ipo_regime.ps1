@@ -790,6 +790,26 @@ if ($env:ARCHIVE -eq '1') {
 # server is started with its full path, so its command line must name
 # the CHOSEN tenancy folder.
 Write-HeartbeatDeleteRecord -PairParent (Split-Path -Parent $BugHubRoot) -Phase 'before'
+# Six-only manifest reflection (Douglas 2026-12-18, mirroring shell):
+# only the six servers run by default, recorded in
+# services_manifest.json running_servers; canonical empty, supervisor
+# starts none, no Theia/other autostart. Report + mark stopped.
+$manifestNow = (Get-Date).ToUniversalTime().ToString('o')
+Get-ChildItem -Path (Join-Path $DbugRoot 'workspace\sessions') -Recurse -Filter 'services_manifest.json' -ErrorAction SilentlyContinue | ForEach-Object {
+    try {
+        $m = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+        Write-Host "services_manifest.json: $($m.running_servers.Count) running server(s) recorded; canonical services: $($m.canonical_services.Count) (supervisor default: none; six-only, no Theia autostart)"
+        foreach ($e in $m.running_servers) {
+            Write-Host "  $($e.project) $($e.node):$($e.port) $($e.status) at $($e.timestamp)"
+            $e | Add-Member -NotePropertyName status -NotePropertyValue 'stopped' -Force
+            $e | Add-Member -NotePropertyName stopped_at -NotePropertyValue $manifestNow -Force
+            $e | Add-Member -NotePropertyName checked_at -NotePropertyValue $manifestNow -Force
+        }
+        $m | Add-Member -NotePropertyName running_servers_stopped_at -NotePropertyValue $manifestNow -Force
+        $m | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $_.FullName -Encoding UTF8
+        Write-Host "services_manifest.json running_servers marked stopped at ${manifestNow}: $($_.FullName)"
+    } catch { Write-Warn "services_manifest.json unreadable ($($_.FullName)): $_" }
+}
 Stop-ServiceByPidFile -Label 'the control service' -PidFile $OrchestratorPidFile -MustContain @('main.js', $BugHubRoot)
 Stop-ServiceByPidFile -Label 'your server' -PidFile $UbiPidFile -MustContain @($DbugRoot, 'server.py')
 Stop-ServiceByPidFile -Label 'the unelevated UCI server' -PidFile $UciPidFile -MustContain @('uci-server.js', $BugHubRoot)

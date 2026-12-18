@@ -4,7 +4,15 @@
 # Puts an existing Bugworld install under systemd supervision so its
 # services come back after a process death or a machine/VM restart,
 # in hierarchy order: dominant Orchestrator first, then subsidiary
-# Orchestrators, then each pair's unelevated UBI server.
+# Orchestrators, then each pair's unelevated UCI and UBI servers.
+#
+# Douglas ruling 2026-12-18: ONLY the six servers run by default
+# (Orchestrator + unelevated UCI + unelevated UBI per instance,
+# pinging their bosses); no other services. This supervisor must NOT
+# autostart anything else on VM restart -- explicitly not the Theia
+# blueprint, and no canonical/other services (default: no). Later
+# scripts check services_manifest.json for available services and
+# whether the user wants them running before starting anything more.
 #
 # Usage: supervise_ipo_regime.v2.2-draft.sh <top-pair-dir> [--ensure]
 #   <top-pair-dir>  folder holding the top sibling pair (.bughub + dbug),
@@ -34,15 +42,11 @@ NODE_BIN="$(command -v node)"
 PY_BIN="$(command -v python3)"
 
 # Collect pair dirs top-first (hierarchy order).
+# Flat layout: top pair plus bugworld_project_1..9 siblings inside it.
 PAIRS=("$TOP")
-cur="$TOP"
-while :; do
-  nxt=""
-  for d in "$cur"/bugworld_project_*; do
-    [ -d "$d/.bughub" ] && [ -d "$d/dbug" ] && nxt="$d"
-  done
-  [ -n "$nxt" ] || break
-  PAIRS+=("$nxt"); cur="$nxt"
+for n in 1 2 3 4 5 6 7 8 9; do
+  d="$TOP/bugworld_project_$n"
+  [ -d "$d/.bughub" ] && [ -d "$d/dbug" ] && PAIRS+=("$d")
 done
 
 unit_for() { echo "bughub-pair$1-$2.service"; }
@@ -93,9 +97,14 @@ write_units() {
   local i=0 pair prev_orch=""
   for pair in "${PAIRS[@]}"; do
     i=$((i+1))
-    local server_py
+    local server_py uci_js uci_port ubi_port orch_port
     server_py="$(find "$pair/dbug" -name server.py -path '*/mcp/server.py' | head -1)"
     [ -n "$server_py" ] || { echo "no mcp/server.py under $pair/dbug" >&2; exit 1; }
+    uci_js="$pair/.bughub/runtime/activate-uci-node.js"
+    [ -f "$uci_js" ] || { echo "no materialised UCI server at $uci_js" >&2; exit 1; }
+    read -r uci_port ubi_port orch_port <<EOF_PORTS
+$("$PY_BIN" -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["unelevated_uci_bound"], d["unelevated_ubi_bound"], d["orchestrator_bound"])' "$pair/.bughub/config/port-binding.json")
+EOF_PORTS
     local after="network.target" wants=""
     if [ -n "$prev_orch" ]; then after="$after $prev_orch"; wants="Wants=$prev_orch"; fi
     cat > "$UNIT_DIR/$(unit_for "$i" orchestrator)" <<EOF
@@ -131,7 +140,33 @@ StartLimitBurst=10
 [Service]
 Type=simple
 WorkingDirectory=$(dirname "$server_py")
+Environment=BUGWORLD_ORCHESTRATOR_PORT=$orch_port
+Environment=BUGWORLD_HEARTBEAT_SECONDS=15
 ExecStart=$PY_BIN $server_py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+KillMode=control-group
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
+EOF
+    cat > "$UNIT_DIR/$(unit_for "$i" uci)" <<EOF
+[Unit]
+Description=Unelevated UCI server pair $i ($pair)
+After=$(unit_for "$i" orchestrator)
+Wants=$(unit_for "$i" orchestrator)
+StartLimitIntervalSec=120
+StartLimitBurst=10
+
+[Service]
+Type=simple
+WorkingDirectory=$pair/.bughub/runtime
+Environment=BUGWORLD_UCI_PORT=$uci_port
+Environment=BUGWORLD_ORCHESTRATOR_PORT=$orch_port
+Environment=BUGWORLD_HEARTBEAT_SECONDS=15
+ExecStart=$NODE_BIN $uci_js
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=10
@@ -155,9 +190,10 @@ stop_unmanaged() {
   supervised="$(systemctl show -p MainPID 'bughub-pair*' 2>/dev/null | cut -d= -f2 | tr '\n' ' ')"
   for pair in "${PAIRS[@]}"; do
     for pid in $(pgrep -f 'node main.js' 2>/dev/null) \
-               $(pgrep -f "$pair/dbug/.*/mcp/server.py" 2>/dev/null); do
+               $(pgrep -f "$pair/dbug/.*/mcp/server.py" 2>/dev/null) \
+               $(pgrep -f "$pair/.bughub/runtime/activate-uci-node.js" 2>/dev/null); do
       cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
-      if [ "$cwd" = "$pair/.bughub/src" ] || pgrep -f "$pair/dbug/.*/mcp/server.py" | grep -qx "$pid"; then
+      if [ "$cwd" = "$pair/.bughub/src" ] || pgrep -f "$pair/dbug/.*/mcp/server.py" | grep -qx "$pid" || pgrep -f "$pair/.bughub/runtime/activate-uci-node.js" | grep -qx "$pid"; then
         case " $supervised " in *" $pid "*) ;; *) kill "$pid" 2>/dev/null || true;; esac
       fi
     done
@@ -174,12 +210,13 @@ link_and_start() {
   local i=0
   for pair in "${PAIRS[@]}"; do
     i=$((i+1))
-    systemctl enable --quiet "$(unit_for "$i" orchestrator)" "$(unit_for "$i" ubi)"
+    systemctl enable --quiet "$(unit_for "$i" orchestrator)" "$(unit_for "$i" uci)" "$(unit_for "$i" ubi)"
   done
   i=0
   for pair in "${PAIRS[@]}"; do
     i=$((i+1))
     systemctl start "$(unit_for "$i" orchestrator)"
+    systemctl start "$(unit_for "$i" uci)"
     systemctl start "$(unit_for "$i" ubi)"
   done
 }
@@ -188,5 +225,5 @@ write_units
 mark_stale
 stop_unmanaged
 link_and_start
-echo "supervised: ${#PAIRS[@]} pair(s) under systemd, units in $UNIT_DIR"
+echo "supervised: ${#PAIRS[@]} pair(s), six servers only (Orchestrator+UCI+UBI per pair; no Theia/canonical autostart), units in $UNIT_DIR"
 systemctl --no-pager --plain list-units 'bughub-pair*' | head -20

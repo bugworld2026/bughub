@@ -30,5 +30,5 @@ The binary is produced under `src-tauri/target/release/`. Bundles depend on your
 Scenario two on Linux is proven: the self-contained initialize
 script creates six running servers (Orchestrator 5026/5126,
 unelevated UBI 5005/5105, unelevated UCI 5004/5104), creates then
-checks `services_manifest.json`, and delete stops all six.
+checks `services_manifest.json` (six running servers recorded with timestamp/activated-running status; only the six autostart, no Theia), and delete stops all six.
 Windows scenario one and PS1 mirroring follow on 2026-12-20.

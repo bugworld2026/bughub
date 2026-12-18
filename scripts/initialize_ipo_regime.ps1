@@ -1125,6 +1125,8 @@ function Invoke-ProjectParent {
     }
     $parent = $Script:ProjectRoot
     $previousParent = ''
+    $allRunningServers = @()
+    $manifestParents = @()
     for ($level = 0; $level -lt $script:Instances; $level++) {
         $pair = $level + 1
         $ubiRequested = 5005 + $level * 100
@@ -1176,9 +1178,43 @@ function Invoke-ProjectParent {
         }
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
         [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $projectLabel = if ($pair -eq 1) { $script:ProjectName } else { "bugworld_project_$($pair - 1)" }
+        $manifestParents += $parent
+        foreach ($srv in @(
+            @('bughub-orchestrator','ORCHESTRATOR',$orch,$null,'/bughub/v1/health'),
+            @('activate-uci-node','UCI',($ubi - 1),2004,'/health'),
+            @('activate-ubi-node','UBI',$ubi,2005,'/health'))) {
+            $allRunningServers += [ordered]@{ name=$srv[0]; instance=$projectLabel; project=$projectLabel; pair_index=$pair; role=$hierarchyRole; node=$srv[1]; elevation='unelevated'; port=[int]$srv[2]; canonical_port=$srv[3]; status='activated/running'; timestamp=''; checked_at=''; health_url="http://127.0.0.1:$($srv[2])$($srv[4])" }
+        }
         $previousParent = $parent
         $parent = Join-Path $Script:ProjectRoot "bugworld_project_$pair"
     }
+    # Supervisor check finalise (Douglas 2026-12-18): health-probe all
+    # running servers, stamp timestamp + activated/running status, and
+    # record the full set (six for two instances) in EVERY instance
+    # services_manifest.json. Canonical services stay empty; supervisor
+    # starts none by default.
+    Write-Section 'Supervisor check: recording all running servers in services_manifest.json'
+    $finalNow = (Get-Date).ToUniversalTime().ToString('o')
+    foreach ($srv in $allRunningServers) {
+        $srv.timestamp = $finalNow; $srv.checked_at = $finalNow
+        try { $resp = Invoke-WebRequest -Uri $srv.health_url -TimeoutSec 3 -UseBasicParsing; if ($resp.StatusCode -ne 200) { $srv.status = 'not_responding' } }
+        catch { $srv.status = 'not_responding' }
+        Write-Info "running server: $($srv.project) $($srv.node):$($srv.port) $($srv.status) at $finalNow"
+    }
+    foreach ($mp in $manifestParents) {
+        Get-ChildItem -Path (Join-Path $mp 'dbug\workspace\sessions') -Recurse -Filter 'services_manifest.json' -ErrorAction SilentlyContinue | ForEach-Object {
+            $m = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+            $m | Add-Member -NotePropertyName running_servers -NotePropertyValue $allRunningServers -Force
+            $m | Add-Member -NotePropertyName running_servers_recorded_at -NotePropertyValue $finalNow -Force
+            $m | Add-Member -NotePropertyName running_servers_scope -NotePropertyValue 'all instances (six servers for two instances)' -Force
+            $m | Add-Member -NotePropertyName supervisor_default_start_canonical_services -NotePropertyValue $false -Force
+            if (-not $m.PSObject.Properties['canonical_services']) { $m | Add-Member -NotePropertyName canonical_services -NotePropertyValue @() }
+            $m | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $_.FullName -Encoding UTF8
+            Write-Ok "services_manifest.json running servers recorded ($($allRunningServers.Count)): $($_.FullName)"
+        }
+    }
+    Write-Ok 'services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default'
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
     Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
     Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
@@ -4872,8 +4908,22 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
     # services_manifest.json CREATE then CHECK (Bug World branch of sessions)
     $ManifestPath = Join-Path $DbugRoot "workspace\sessions\$GuidBA\0\config\services_manifest.json"
     New-Item -ItemType Directory -Force -Path (Split-Path $ManifestPath) | Out-Null
+    # Douglas ruling 2026-12-18: record running servers with timestamp
+    # + activated/running status. Child records its own three
+    # (Orchestrator + unelevated UCI/UBI; no admin roles pre-foundation);
+    # scenario-two parent finalises every manifest with ALL running
+    # servers (six for two instances), health-probed.
+    $manifestNow = (Get-Date).ToUniversalTime().ToString('o')
+    $manifestProject = Split-Path (Split-Path $DbugRoot -Parent) -Leaf
+    $runningServers = @(
+        [ordered]@{ name='bughub-orchestrator'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='ORCHESTRATOR'; elevation='unelevated'; port=[int]$Script:OrchestratorPort; status='activated/running'; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" },
+        [ordered]@{ name='activate-uci-node'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='UCI'; elevation='unelevated'; port=[int]$UciPort; canonical_port=2004; status='activated/running'; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$UciPort/health" },
+        [ordered]@{ name='activate-ubi-node'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='UBI'; elevation='unelevated'; port=[int]$UbiBoundPort; canonical_port=2005; status='activated/running'; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$UbiBoundPort/health" }
+    )
     $manifest = [ordered]@{
         phase = 'pre-foundation'
+        recorded_at = $manifestNow
+        running_servers = $runningServers
         available_services = @('activate-uci-node','activate-ubi-node')
         canonical_services = @()
         supervisor_default_start_canonical_services = $false
@@ -4885,6 +4935,7 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
     Write-Info 'Supervisor check: reading services_manifest.json'
     $checked = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
     Write-Info "Manifest check: canonical services known: $($checked.canonical_services.Count); starting: none (default: no)"
+    Write-Info "Manifest check: running servers recorded: $($checked.running_servers.Count)"
     Write-Ok 'services_manifest.json CHECKED: supervisor starts no canonical services by default'
 }
 

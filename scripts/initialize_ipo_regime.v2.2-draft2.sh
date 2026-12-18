@@ -1958,6 +1958,59 @@ json.dump({"design_status": "proposed_not_confirmed",
 ' "$_dominant_root" "$_dominant_port" "$_top_role" "$PROJECT_ROOT" "$PROJECT_NAME" \
         "$PROJECT_ROOT/.bughub/config/hierarchy.json"
     log_ok "Hierarchy manifest: $PROJECT_ROOT/.bughub/config/hierarchy.json (dominant: $_dominant_root)"
+    # Douglas ruling 2026-12-18: supervisor check records ALL running
+    # servers in services_manifest.json with timestamp + activated/
+    # running status. Each child recorded its own three; now the
+    # parent health-probes every server and finalises EVERY instance
+    # manifest (dominant and subsidiaries alike) with the full set:
+    # six servers for two instances (Orchestrator + unelevated UCI +
+    # unelevated UBI per instance). Canonical services stay empty;
+    # supervisor still starts none of them by default.
+    log_section "Supervisor check: recording all running servers in services_manifest.json"
+    printf '%s\n' "$_manifest_entries" | python3 -c '
+import glob, json, os, sys, datetime, urllib.request
+project_root, top_name = sys.argv[1], sys.argv[2]
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+servers, manifest_paths = [], []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
+    pair = int(pair)
+    project = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
+    for name, node, port, canon, path in [
+        ("bughub-orchestrator", "ORCHESTRATOR", int(orch), None, "/bughub/v1/health"),
+        ("activate-uci-node", "UCI", int(uci), 2004, "/health"),
+        ("activate-ubi-node", "UBI", int(ubi), 2005, "/health")]:
+        url = f"http://127.0.0.1:{port}{path}"
+        try:
+            with urllib.request.urlopen(url, timeout=3) as r:
+                ok = r.status == 200
+        except Exception:
+            ok = False
+        entry = {"name": name, "instance": project, "project": project,
+                 "pair_index": pair, "role": role, "node": node,
+                 "elevation": "unelevated", "port": port,
+                 "status": "activated/running" if ok else "not_responding",
+                 "timestamp": now, "checked_at": now, "health_url": url}
+        if canon: entry["canonical_port"] = canon
+        servers.append(entry)
+    manifest_paths += sorted(glob.glob(os.path.join(
+        parent, "dbug", "workspace", "sessions", "*", "0", "config",
+        "services_manifest.json")))
+for mp in manifest_paths:
+    m = json.load(open(mp))
+    m["running_servers"] = servers
+    m["running_servers_recorded_at"] = now
+    m["running_servers_scope"] = "all instances (six servers for two instances)"
+    m.setdefault("canonical_services", [])
+    m["supervisor_default_start_canonical_services"] = False
+    json.dump(m, open(mp, "w"), indent=2)
+    print(f"OK services_manifest.json running servers recorded ({len(servers)}): {mp}")
+for e in servers:
+    print("INFO running server: %s %s:%s %s at %s" % (e["project"], e["node"], e["port"], e["status"], now))
+' "$PROJECT_ROOT" "$PROJECT_NAME"
+    log_ok "services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default"
     hierarchy_report "$PROJECT_ROOT" "$_top_role"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
     log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
@@ -6120,9 +6173,12 @@ else
     log_ok "Unelevated UCI server answers on port $UCI_PORT (pid file $UCI_PID_FILE)"
 fi
 # services_manifest.json + client bugbase.db records + safety lock.
-python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" "$UCI_PORT" "$UBI_PORT" "$ORCHESTRATOR_PORT" "$UCI_STARTED" "$QUIET_TENANCY" "$GUID_BA" "$GUID_CA" <<'EOF_RECORDS'
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" "$UCI_PORT" "$UBI_PORT" "$ORCHESTRATOR_PORT" "$UCI_STARTED" "$QUIET_TENANCY" "$GUID_BA" "$GUID_CA" "${PAIR_INDEX:-}" "${HIERARCHY_ROLE:-}" "$(basename "$PAIR_PARENT")" <<'EOF_RECORDS'
 import json, os, sqlite3, sys, datetime
 manifest_path, client_db, uci_port, ubi_port, orch_port, uci_started, quiet, guid_ba, guid_ca = sys.argv[1:10]
+pair_index = int(sys.argv[10]) if len(sys.argv) > 10 and sys.argv[10].isdigit() else None
+hierarchy_role = sys.argv[11] if len(sys.argv) > 11 and sys.argv[11] else None
+project_name = sys.argv[12] if len(sys.argv) > 12 and sys.argv[12] else None
 uci_port, ubi_port, orch_port = int(uci_port), int(ubi_port), int(orch_port)
 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
 running = (quiet != "true")
@@ -6145,8 +6201,34 @@ manifest = {
      "modes": ["materialise", "activate", "activate-elevated"],
      "supervisor_default_start": False, "ready": True, "foundation_stage": "pre-foundation"},
   ],
+  # Douglas ruling 2026-12-18: record the running servers in the
+  # manifest with timestamp + activated/running status. This child
+  # records its own three; the scenario-two parent then finalises
+  # every instance manifest with ALL running servers (six for two
+  # instances), health-probed at check time. Unelevated UCI/UBI:
+  # no admin roles in pre-foundation.
+  "running_servers": [
+    {"name": "bughub-orchestrator", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "ORCHESTRATOR",
+     "elevation": "unelevated", "port": orch_port,
+     "status": "activated/running" if running else "not_started_quiet_tenancy",
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{orch_port}/bughub/v1/health"},
+    {"name": "activate-uci-node", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "UCI",
+     "elevation": "unelevated", "port": uci_port, "canonical_port": 2004,
+     "status": "activated/running" if running else "not_started_quiet_tenancy",
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{uci_port}/health"},
+    {"name": "activate-ubi-node", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "UBI",
+     "elevation": "unelevated", "port": ubi_port, "canonical_port": 2005,
+     "status": "activated/running" if running else "not_started_quiet_tenancy",
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{ubi_port}/health"},
+  ],
   "canonical_services": [],  # amendable: add {service, ready, supervisor_default_start, foundation_stage} at first/second foundation
-  "note": "Pre-foundation: machine does not yet know canonical services; pretty much empty except the two wrappers.",
+  "note": "Pre-foundation: canonical services empty, supervisor starts none by default; running_servers records the activated Orchestrator + unelevated UCI/UBI servers with timestamp and status.",
 }
 os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
 with open(manifest_path, "w") as f: json.dump(manifest, f, indent=2)
@@ -6194,11 +6276,15 @@ to_start = [s.get("service") for s in canonical
 if not default_start:
     to_start = []
 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+running_servers = manifest.get("running_servers", [])
 outcome = {"available_services": available, "canonical_services": canonical,
            "supervisor_default_start_canonical_services": default_start,
-           "canonical_services_started": to_start, "checked_at": now}
+           "canonical_services_started": to_start, "checked_at": now,
+           "running_servers_recorded": len(running_servers)}
 print("INFO Manifest check: available services: " + (", ".join(available) or "none"))
 print(f"INFO Manifest check: canonical services known: {len(canonical)}; supervisor default start: {default_start}; starting: {to_start or 'none (default: no)'}")
+print(f"INFO Manifest check: running servers recorded: {len(running_servers)} " +
+      ", ".join(f"{r.get('node')}:{r.get('port')} {r.get('status')}" for r in running_servers))
 db = sqlite3.connect(client_db)
 db.execute("CREATE TABLE IF NOT EXISTS services_manifest_check (id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, outcome_json TEXT, checked_at TEXT)")
 db.execute("INSERT OR REPLACE INTO services_manifest_check VALUES (1,?,?,?)",

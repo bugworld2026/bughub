@@ -82,9 +82,16 @@ elevated UCI ending 24, 5024/5124, is not started). The installer is
 self-contained: the new user runs the executable and does not yet
 have the dbug folder. It creates then checks
 `services_manifest.json` in the Bug World branch of sessions, inside
-`config` — pretty much empty except the `activate-uci-node` /
-`activate-ubi-node` wrappers, canonical services empty, supervisor
-starting no canonical services by default — and records UCI
+`config` — canonical services empty, supervisor starting no
+canonical services by default. Per Douglas 2026-12-18 the
+supervisor check then records **all six running servers** in the
+manifest (`running_servers`: name, instance/project, role, node,
+elevation unelevated, port, `activated/running` status, ISO
+timestamp, health URL; every instance manifest lists all six).
+Only the six run by default (pinging their bosses); later scripts
+check the manifest for available services and whether the user
+wants them running. Nothing else autostarts on VM restart —
+explicitly not the Theia blueprint. It also records UCI
 registration, UBI/UCI status and the safety lock reserving the
 5000 series in the client `sessions/.../db/bugbase.db`. The
 dashboard shows all six servers. Tested install/delete, exit 0,
@@ -92,7 +99,8 @@ dashboard shows all six servers. Tested install/delete, exit 0,
 elevated UCI ending 24 (2024 scenario one, 5024/5124 scenario two),
 elevated UBI ending 25 (2025, 5025/5125). Elevated means admin role;
 no admin roles are created in pre-foundation — they are needed for
-first foundation. Open: the supervise script still needs UCI units; PS1
-mirroring and Windows testing follow on Sunday 2026-12-20
+first foundation. The supervise script now has UCI units (six servers only, no
+Theia/canonical autostart), closing that open item. PS1
+mirroring is drafted; Windows testing follows on Sunday 2026-12-20
 (BUGBASE PC1, BUGBASE PC2 — Windows 11 main machine — BUGBASE PC3),
 ahead of the 2026-12-22 hard-lock.

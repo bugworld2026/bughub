@@ -359,12 +359,20 @@ install the user only runs the executable and does not yet have the
 dbug folder, so the installer is self-contained and embeds the
 logic. The installer **creates then checks
 `services_manifest.json`** in the Bug World branch of sessions,
-inside `config`: pretty much empty except the two wrappers,
-`canonical_services` empty, amendable as services become ready at
-first/second foundation, and the supervisor check **starts no
-canonical services by default** (default: no), recording the
-outcome in the client bugbase.db. Later scripts will check the
-same manifest before amending the initialization (see §9). The
+inside `config`: `canonical_services` empty, amendable as services
+become ready at first/second foundation, and the supervisor check
+**starts no canonical services by default** (default: no),
+recording the outcome in the client bugbase.db. Douglas ruling
+2026-12-18: the check also records **all six running servers** in
+`running_servers` (name, instance/project, role, node, elevation
+unelevated, port, `activated/running` status, ISO timestamp,
+health URL); each child records its own three, the parent then
+health-probes and finalises every instance manifest with the full
+set (six for two instances). Only the six run by default, pinging
+their bosses; no other service autostarts on VM restart —
+explicitly not the Theia blueprint. Later scripts check the
+manifest for available services and whether the user wants them
+running before starting anything more (see §9). The
 v2.2 installers declare this map in each pair's config (canonical
 port + mirrored port + emergency ports); they do not start these
 canonical services.
@@ -767,7 +775,9 @@ grouped dominant/subsidiary. The bughub initialize script is
 self-contained and creates six running servers (5026/5126,
 5005/5105, UCI materialised+activated 5004/5104), creates then
 checks `services_manifest.json` (canonical services empty,
-supervisor default starts none), records client bugbase.db
+supervisor default starts none; all six running servers recorded
+with timestamp/activated-running status, six-only autostart),
+records client bugbase.db
 UBI/UCI status and the 5000-series safety lock; delete stops UCI.
 Sandbox install/delete tested exit 0, six ports up then free.
 Next: PS1 drafting/mirroring, then Sunday 2026-12-20 Windows

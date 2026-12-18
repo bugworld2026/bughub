@@ -36,6 +36,17 @@
 # external dominant or update its manifest when a subsidiary project
 # is deleted, nor to release leases held in a dominant's bugbase.db
 # for pairs outside the deleted tree — this script warns instead.
+#
+# SIX-ONLY (Douglas ruling 2026-12-18): only the six servers run by
+# default (Orchestrator + unelevated UCI + unelevated UBI per
+# instance, pinging their bosses), recorded in services_manifest.json
+# running_servers with timestamp/activated-running status; canonical
+# services empty, supervisor starts none, nothing else autostarts on
+# VM restart (explicitly not Theia). This delete script reflects
+# that: it reports the manifest running_servers, stops exactly those
+# servers, marks them stopped in the manifest before folder removal,
+# and disables any supervise units for this pair so nothing
+# autostarts after deletion.
 # ==============================================================================
 # ==============================================================================
 # delete_ipo_regime.v2.2-draft.sh — DRAFT v2.2, PRE-FOUNDATION
@@ -822,6 +833,35 @@ fi
 # Heartbeat: report activation state first, then after stopping
 # record graceful stop or mark presumed_stopped (section 11.1).
 heartbeat_delete_record "$PARENT_DIR" before
+# Six-only manifest reflection: report + mark stopped (see header).
+python3 - "$DBUG_ROOT" <<'EOF_MANIFESTDELETE'
+import glob, json, os, sys, datetime
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+for mp in sorted(glob.glob(os.path.join(sys.argv[1], "workspace", "sessions", "*", "0", "config", "services_manifest.json"))):
+    try:
+        m = json.load(open(mp))
+    except Exception as exc:
+        print(f"services_manifest.json unreadable ({mp}): {exc}"); continue
+    servers = m.get("running_servers", [])
+    print(f"services_manifest.json: {len(servers)} running server(s) recorded; canonical services: {len(m.get('canonical_services', []))} (supervisor default: none; six-only, no Theia autostart)")
+    for e in servers:
+        print(f"  {e.get('project')} {e.get('node')}:{e.get('port')} {e.get('status')} at {e.get('timestamp')}")
+        e["status"] = "stopped"; e["stopped_at"] = now; e["checked_at"] = now
+    m["running_servers_stopped_at"] = now
+    json.dump(m, open(mp, "w"), indent=2)
+    print(f"services_manifest.json running_servers marked stopped at {now}: {mp}")
+EOF_MANIFESTDELETE
+# Disable supervise units for this pair (six only) so VM restart
+# autostarts nothing for a deleted pair. Best-effort, no sudo assumed.
+if command -v systemctl >/dev/null 2>&1; then
+    for _unit in "$PARENT_DIR"/.bughub/systemd/bughub-pair*.service; do
+        [ -f "$_unit" ] || continue
+        if grep -q "$PARENT_DIR" "$_unit" 2>/dev/null; then
+            systemctl disable --now "$(basename "$_unit")" >/dev/null 2>&1 || true
+            echo "Supervise unit disabled (six-only autostart removed): $(basename "$_unit")"
+        fi
+    done
+fi
 stop_by_pid_file "the control service" "$ORCHESTRATOR_PID_FILE"
 stop_by_pid_file "your server" "$UBI_PID_FILE"
 stop_by_pid_file "the unelevated UCI server" "$UCI_PID_FILE"

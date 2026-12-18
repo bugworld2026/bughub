@@ -50,7 +50,7 @@ never against a live pair:
    six servers up — pairs on 5004/5005/5026 and 5104/5105/5126
    (unelevated UCI/UBI/Orchestrator; or DBPA-bumped, recorded),
    `services_manifest.json` created then checked (canonical
-   services empty, none started by default), health answers,
+   services empty, none started by default; six running servers recorded in manifest with timestamp/status), health answers,
    heartbeat rows advancing in each pair's
    `.bughub\db\bugbase.db` (`mcp_activations`).
 5. Scan again (`-MachineScan`): expect
