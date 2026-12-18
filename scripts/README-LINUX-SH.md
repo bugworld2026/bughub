@@ -34,3 +34,13 @@ by default; six running servers recorded with timestamp/status), records UBI/UCI
 in the client bugbase.db, and the delete script stops UCI too.
 Tested install/delete exit 0 on 2026-12-18. PS1 mirroring is
 pending Windows testing on Sunday 2026-12-20.
+
+Dashboard (Douglas, 2026-12-18): the installer embeds
+`dbug/workspace/dashboard.html` and materialises it into **every**
+instance (`bugworld_project_0/dbug/workspace/dashboard.html` and
+`bugworld_project_1/dbug/workspace/dashboard.html`; root pair likewise),
+so a new user needs no dbug folder first. After install the first two
+dashboard pages are opened in the user's default browser
+(`xdg-open`/`open` on Linux/macOS, `Start-Process` in the PS1 mirror).
+`--no-open` / `-NoOpen` (or `BUGWORLD_NO_OPEN=1`) skips opening;
+headless/no-display and browser failures never fail the install.
