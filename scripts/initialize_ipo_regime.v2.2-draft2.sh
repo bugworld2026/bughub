@@ -4398,9 +4398,60 @@ function registerInstanceRoutes(router, database, config, logger, portAllocator)
             started_at TEXT,
             first_seen_at TEXT,
             last_seen_at TEXT,
+            last_status_change TEXT,
             heartbeat_count INTEGER NOT NULL DEFAULT 0
         )
     `).run();
+    // Storage design (2026-12-18): do NOT append every heartbeat.
+    // One row per MCP service, overwritten each beat (last_seen,
+    // status, heartbeat_count, first_seen, last_status_change).
+    // Beat every 15s; stale after 45s, offline after 60s (3-4
+    // missed). Only transitions are logged as events, never every
+    // beat: no unbounded growth.
+    database.prepare(`
+        CREATE TABLE IF NOT EXISTS mcp_server_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            server_key TEXT NOT NULL,
+            from_status TEXT,
+            to_status TEXT NOT NULL,
+            at TEXT NOT NULL
+        )
+    `).run();
+    const effectiveStatus = (lastSeenAt, nowMs) => {
+        const ageSeconds = (nowMs - Date.parse(lastSeenAt)) / 1000;
+        if (ageSeconds <= 45) return 'online';
+        if (ageSeconds <= 60) return 'stale';
+        return 'offline';
+    };
+    const recordTransition = (serverKey, fromStatus, toStatus, now) => {
+        database.prepare(
+            'INSERT INTO mcp_server_events (server_key, from_status, to_status, at) VALUES (?, ?, ?, ?)'
+        ).run(serverKey, fromStatus, toStatus, now);
+        logger.info('MCP server status transition', {
+            server_key: serverKey, from_status: fromStatus, to_status: toStatus
+        });
+    };
+    const staleChecker = setInterval(() => {
+        try {
+            const nowMs = Date.now();
+            const now = new Date(nowMs).toISOString();
+            const rows = database.prepare(
+                'SELECT server_key, status, last_seen_at FROM mcp_server_heartbeats'
+            ).all();
+            for (const row of rows) {
+                const eff = effectiveStatus(row.last_seen_at, nowMs);
+                if (eff !== row.status) {
+                    database.prepare(
+                        'UPDATE mcp_server_heartbeats SET status = ?, last_status_change = ? WHERE server_key = ?'
+                    ).run(eff, now, row.server_key);
+                    recordTransition(row.server_key, row.status, eff, now);
+                }
+            }
+        } catch (error) {
+            logger.error('MCP heartbeat stale check failed', { error: error.message });
+        }
+    }, 15000);
+    if (staleChecker.unref) staleChecker.unref();
 
     router.post(`${config.apiPrefix}/mcp-servers/heartbeat`, (body) => {
         const now = new Date().toISOString();
@@ -4410,13 +4461,16 @@ function registerInstanceRoutes(router, database, config, logger, portAllocator)
             return { status: 400, body: { error: 'node and port are required' } };
         }
         const serverKey = body.server_key || `${node}:${port}`;
+        const previous = database.prepare(
+            'SELECT status FROM mcp_server_heartbeats WHERE server_key = ?'
+        ).get(serverKey);
         database.prepare(`
             INSERT INTO mcp_server_heartbeats (
                 server_key, service, node, elevation, port, canonical_port,
                 port_ending, instance_id, guid_ba, guid_ca, process_id,
                 status, health, event, started_at, first_seen_at,
-                last_seen_at, heartbeat_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                last_seen_at, last_status_change, heartbeat_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             ON CONFLICT(server_key) DO UPDATE SET
                 service = excluded.service, node = excluded.node,
                 elevation = excluded.elevation, port = excluded.port,
@@ -4424,10 +4478,14 @@ function registerInstanceRoutes(router, database, config, logger, portAllocator)
                 port_ending = excluded.port_ending,
                 instance_id = excluded.instance_id,
                 guid_ba = excluded.guid_ba, guid_ca = excluded.guid_ca,
-                process_id = excluded.process_id, status = excluded.status,
+                process_id = excluded.process_id, status = 'online',
                 health = excluded.health, event = excluded.event,
                 started_at = excluded.started_at,
                 last_seen_at = excluded.last_seen_at,
+                last_status_change = CASE
+                    WHEN mcp_server_heartbeats.status <> 'online'
+                    THEN excluded.last_status_change
+                    ELSE mcp_server_heartbeats.last_status_change END,
                 heartbeat_count = mcp_server_heartbeats.heartbeat_count + 1
         `).run(serverKey, body.service || null, node,
             body.elevation || 'unelevated', port,
@@ -4435,8 +4493,13 @@ function registerInstanceRoutes(router, database, config, logger, portAllocator)
             Number(body.port_ending) || null,
             body.instance_id || null, body.guid_ba || null,
             body.guid_ca || null, Number(body.pid) || null,
-            body.status || 'ok', body.health || 'ok',
-            body.event || 'heartbeat', body.started_at || null, now, now);
+            'online', body.health || 'ok',
+            body.event || 'heartbeat', body.started_at || null, now, now, now);
+        if (!previous) {
+            recordTransition(serverKey, null, 'online', now);
+        } else if (previous.status !== 'online') {
+            recordTransition(serverKey, previous.status, 'online', now);
+        }
         if (body.instance_id) {
             database.prepare(`
                 UPDATE bugworld_instances
@@ -4456,11 +4519,16 @@ function registerInstanceRoutes(router, database, config, logger, portAllocator)
     });
 
     router.get(`${config.apiPrefix}/mcp-servers`, () => {
+        const nowMs = Date.now();
         const rows = database.prepare(
             'SELECT * FROM mcp_server_heartbeats ORDER BY port'
-        ).all();
+        ).all().map((row) => ({ ...row,
+            effective_status: effectiveStatus(row.last_seen_at, nowMs),
+            last_seen_age_seconds: Math.round(
+                (nowMs - Date.parse(row.last_seen_at)) / 1000) }));
         return { status: 200, body: { status: 'ok', count: rows.length,
-            mcp_servers: rows } };
+            heartbeat_interval_seconds: 15, stale_after_seconds: 45,
+            offline_after_seconds: 60, mcp_servers: rows } };
     });
 
     router.post(`${config.apiPrefix}/instances/register`, (body) => {
@@ -5404,7 +5472,7 @@ canonical 2005, ending 05), POST /mcp answers JSON-RPC initialize/ping,
 OPTIONS/CORS headers are sent so the dashboard can poll from a browser.
 BOSS HEARTBEAT (Douglas ruling 2026-12-18): at startup this server
 pings its boss in the Bughub Orchestrator to register its existence,
-then heartbeats every BUGWORLD_HEARTBEAT_SECONDS (default 10) to
+then heartbeats every BUGWORLD_HEARTBEAT_SECONDS (default 15) to
 POST /bughub/v1/mcp-servers/heartbeat; the Orchestrator records
 last-seen/status in bugbase.db. Boss address from
 BUGWORLD_ORCHESTRATOR_URL or BUGWORLD_ORCHESTRATOR_PORT.
@@ -5700,11 +5768,11 @@ def ping_boss(event):
 
 def boss_heartbeat_loop(stop_event):
     try:
-        interval = float(os.environ.get("BUGWORLD_HEARTBEAT_SECONDS", "10"))
+        interval = float(os.environ.get("BUGWORLD_HEARTBEAT_SECONDS", "15"))
     except ValueError:
         interval = 10.0
     if interval <= 0:
-        interval = 10.0
+        interval = 15.0
     ping_boss("register")
     while not stop_event.wait(interval):
         ping_boss("heartbeat")
@@ -5886,7 +5954,7 @@ else
 log_section "Starting your server"
 UBI_PID_FILE="$BUGHUB_RUNTIME_ROOT/ubi-server.pid"
 UBI_LOG="$BUGWORLD_LOGS_ROOT/ubi-server.log"
-BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-10}" nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
+BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
 printf '%s' "$!" > "$UBI_PID_FILE"
 log_ok "Your server is running (its process number is in $UBI_PID_FILE; its log is at $UBI_LOG)"
 
@@ -5991,7 +6059,7 @@ const identity = () => ({ status: 'ok', service: 'activate-uci-node', node: 'UCI
   guid_ba: process.env.GUID_BA || null, guid_ca: process.env.GUID_CA || null });
 // Boss registration ping + heartbeat (Douglas ruling 2026-12-18): ping
 // the boss Orchestrator at startup so it is aware this server exists,
-// then heartbeat every BUGWORLD_HEARTBEAT_SECONDS (default 10).
+// then heartbeat every BUGWORLD_HEARTBEAT_SECONDS (default 15).
 const bossBase = process.env.BUGWORLD_ORCHESTRATOR_URL
   || (process.env.BUGWORLD_ORCHESTRATOR_PORT
       ? `http://127.0.0.1:${process.env.BUGWORLD_ORCHESTRATOR_PORT}` : null);
@@ -6027,8 +6095,8 @@ const server = http.createServer((req, res) => {
 });
 server.listen(port, host, () => { console.log(JSON.stringify({ event: 'listening', ...identity() }));
   pingBoss('register');
-  const hb = Number(process.env.BUGWORLD_HEARTBEAT_SECONDS || 10);
-  setInterval(() => pingBoss('heartbeat'), (hb > 0 ? hb : 10) * 1000).unref(); });
+  const hb = Number(process.env.BUGWORLD_HEARTBEAT_SECONDS || 15);
+  setInterval(() => pingBoss('heartbeat'), (hb > 0 ? hb : 15) * 1000).unref(); });
 server.on('error', (e) => { console.error(JSON.stringify({ event: 'error', service: 'activate-uci-node', port, message: e.message })); process.exitCode = 1; });
 const stop = (s) => { console.log(JSON.stringify({ event: 'stopping', service: 'activate-uci-node', signal: s }));
   server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
@@ -6042,7 +6110,7 @@ if [ "$QUIET_TENANCY" = "true" ]; then
     log_section "Quiet tenancy: UCI server NOT started, no port bound"
 else
     log_section "Activating unelevated UCI MCP server on port $UCI_PORT (mode: activate)"
-    BUGWORLD_UCI_PORT="$UCI_PORT" BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-10}" nohup node "$UCI_SERVER_PATH" > "$UCI_LOG" 2>&1 &
+    BUGWORLD_UCI_PORT="$UCI_PORT" BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" nohup node "$UCI_SERVER_PATH" > "$UCI_LOG" 2>&1 &
     printf '%s' "$!" > "$UCI_PID_FILE"
     for _attempt in $(seq 1 30); do
         if curl -fsS "http://127.0.0.1:$UCI_PORT/health" >/dev/null 2>&1; then UCI_STARTED=true; break; fi
