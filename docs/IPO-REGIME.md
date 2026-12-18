@@ -71,7 +71,7 @@ Written for v1.2, 12 December 2026.
 
 FIRST FOUNDATION is ATA with one team, Team 000000. SECOND FOUNDATION is DOUBLE_ATA: Team 000000 plus any other second team. The simulated Admin Triad for Team 272878 may continue in simulated ELEVATED admin_roles throughout, until all three are formally ELEVATED to GRADE 1, recorded in the client bugbase.db; see GOVERNANCE.md.
 
-## Update 2026-12-18 — six servers, services manifest
+## Update 2026-12-18 — six servers (each project's dashboard shows only its own three, 3 of 3, with sibling link), services manifest
 
 Scenario two (Linux; scenario one is the Windows root install, where
 the dominant `.bughub` Orchestrator sits at the root, unambiguous)
@@ -94,12 +94,12 @@ wants them running. Nothing else autostarts on VM restart —
 explicitly not the Theia blueprint. It also records UCI
 registration, UBI/UCI status and the safety lock reserving the
 5000 series in the client `sessions/.../db/bugbase.db`. The
-dashboard shows all six servers. Tested install/delete, exit 0,
+dashboard shows all six servers (each project's dashboard shows only its own three, 3 of 3, with sibling link). Tested install/delete, exit 0,
 2026-12-18. Elevated ports ruled canonical by Douglas 2026-12-18:
 elevated UCI ending 24 (2024 scenario one, 5024/5124 scenario two),
 elevated UBI ending 25 (2025, 5025/5125). Elevated means admin role;
 no admin roles are created in pre-foundation — they are needed for
-first foundation. The supervise script now has UCI units (six servers only, no
+first foundation. The supervise script now has UCI units (six servers (each project's dashboard shows only its own three, 3 of 3, with sibling link) only, no
 Theia/canonical autostart), closing that open item. PS1
 mirroring is drafted; Windows testing follows on Sunday 2026-12-20
 (BUGBASE PC1, BUGBASE PC2 — Windows 11 main machine — BUGBASE PC3),
