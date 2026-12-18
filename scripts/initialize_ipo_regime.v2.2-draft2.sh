@@ -5777,15 +5777,15 @@ manifest = {
      "entry": "workspace/services/activate-uci-node/index.js",
      "staging": "foundation-stage home; installer embeds logic at pre-foundation",
      "modes": ["materialise", "activate", "activate-elevated"],
-     "supervisor_default_start": False},
+     "supervisor_default_start": False, "ready": True, "foundation_stage": "pre-foundation"},
     {"service": "activate-ubi-node", "node": "UBI", "elevation": "unelevated",
      "canonical_port": 2005, "port_ending": 5, "port": ubi_port,
      "entry": "workspace/services/activate-ubi-node/index.js",
      "staging": "foundation-stage home; installer embeds logic at pre-foundation",
      "modes": ["materialise", "activate", "activate-elevated"],
-     "supervisor_default_start": False},
+     "supervisor_default_start": False, "ready": True, "foundation_stage": "pre-foundation"},
   ],
-  "canonical_services": [],
+  "canonical_services": [],  # amendable: add {service, ready, supervisor_default_start, foundation_stage} at first/second foundation
   "note": "Pre-foundation: machine does not yet know canonical services; pretty much empty except the two wrappers.",
 }
 os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
@@ -5814,7 +5814,39 @@ db.execute("INSERT OR REPLACE INTO services_manifest_record VALUES (1,?,?)", (ma
 db.commit(); db.close()
 print("records written")
 EOF_RECORDS
-log_ok "services_manifest.json: $SERVICES_MANIFEST_PATH"
+log_ok "services_manifest.json CREATED: $SERVICES_MANIFEST_PATH (Bug World branch of sessions, inside config)"
+# Supervisor/service check: CREATE (above) then CHECK (here), in that
+# order, explicit and logged. Consult the manifest for available
+# services; default is to start NONE of the canonical services; record
+# the outcome in the client bugbase.db. Schema is amendable: later
+# foundation stages add services with ready / supervisor_default_start
+# flags without breaking this pre-foundation check.
+log_section "Supervisor check: reading services_manifest.json"
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" <<'EOF_MANIFESTCHECK'
+import json, sqlite3, sys, datetime
+manifest_path, client_db = sys.argv[1], sys.argv[2]
+manifest = json.load(open(manifest_path))
+available = [s.get("service") for s in manifest.get("available_services", [])]
+canonical = manifest.get("canonical_services", [])
+default_start = manifest.get("supervisor_default_start_canonical_services", False)
+to_start = [s.get("service") for s in canonical
+            if s.get("ready") and s.get("supervisor_default_start")]
+if not default_start:
+    to_start = []
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+outcome = {"available_services": available, "canonical_services": canonical,
+           "supervisor_default_start_canonical_services": default_start,
+           "canonical_services_started": to_start, "checked_at": now}
+print("INFO Manifest check: available services: " + (", ".join(available) or "none"))
+print(f"INFO Manifest check: canonical services known: {len(canonical)}; supervisor default start: {default_start}; starting: {to_start or 'none (default: no)'}")
+db = sqlite3.connect(client_db)
+db.execute("CREATE TABLE IF NOT EXISTS services_manifest_check (id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, outcome_json TEXT, checked_at TEXT)")
+db.execute("INSERT OR REPLACE INTO services_manifest_check VALUES (1,?,?,?)",
+           (manifest_path, json.dumps(outcome), now))
+db.commit(); db.close()
+print("OK Manifest check outcome recorded in client bugbase.db")
+EOF_MANIFESTCHECK
+log_ok "services_manifest.json CHECKED: supervisor starts no canonical services by default"
 log_ok "Client bugbase.db (UCI registered, UBI+UCI status, safety lock): $CLIENT_DB_PATH"
 
 # ---------------------------------------------------------------------------
