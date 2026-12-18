@@ -7,7 +7,9 @@
 # bugworld_project_0 (renamable) + flat bugworld_project_1..9, minimum two
 # instances. Six servers for two instances: Orchestrator year-ending port
 # (5026 in 2026 ... 5049 in 2049), unelevated UCI ending 04 materialised +
-# activated, unelevated UBI ending 05; elevated UCI ending 24 NOT started.
+# activated, unelevated UBI ending 05; elevated UCI ending 24 (2024/5024/5124)
+# and elevated UBI ending 25 (2025/5025/5125) canonical, NOT started:
+# elevated = admin role, none in pre-foundation, needed for first foundation.
 # services_manifest.json CREATE then CHECK (sessions Bug World branch/config),
 # canonical services empty, supervisor starts none by default. Safety lock
 # reserves 5000-5999 (10 canonical projects x 100 ports). Five cells:

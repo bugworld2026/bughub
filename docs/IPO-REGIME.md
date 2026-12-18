@@ -88,8 +88,11 @@ starting no canonical services by default — and records UCI
 registration, UBI/UCI status and the safety lock reserving the
 5000 series in the client `sessions/.../db/bugbase.db`. The
 dashboard shows all six servers. Tested install/delete, exit 0,
-2026-12-18. Open: elevated UBI ending 25 is assumed by symmetry and
-unconfirmed; the supervise script still needs UCI units; PS1
+2026-12-18. Elevated ports ruled canonical by Douglas 2026-12-18:
+elevated UCI ending 24 (2024 scenario one, 5024/5124 scenario two),
+elevated UBI ending 25 (2025, 5025/5125). Elevated means admin role;
+no admin roles are created in pre-foundation — they are needed for
+first foundation. Open: the supervise script still needs UCI units; PS1
 mirroring and Windows testing follow on Sunday 2026-12-20
 (BUGBASE PC1, BUGBASE PC2 — Windows 11 main machine — BUGBASE PC3),
 ahead of the 2026-12-22 hard-lock.

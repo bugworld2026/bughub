@@ -709,9 +709,10 @@ Orchestrators still run the installer-embedded code; the
     VM-replacement recovery test; whether the dominant mirrors
     subsidiary activations (§11.1); heartbeat/stale intervals
     (draft: 2s/7s) before hard-lock.
-11. Elevated UBI ending 25 (5025, canonical 2025) is assumed by
-    symmetry in the wrapper config and is **unconfirmed** — only
-    elevated UCI ending 24 was ruled (2026-12-18). Supervise script
+11. Elevated ports ruled canonical by Douglas 2026-12-18: elevated
+    UCI ending 24 (2024, 5024/5124), elevated UBI ending 25 (2025,
+    5025/5125). Elevated = admin role; no admin roles in
+    pre-foundation, needed for first foundation. Supervise script
     UCI units (restart supervision of UCI) follow-up. PS1 mirroring
     of the 2026-12-18 six-server/manifest changes, for Windows
     validation 2026-12-20.
