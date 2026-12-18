@@ -4373,6 +4373,96 @@ function findExistingInstance(database, instanceId, rootPath) {
 
 
 function registerInstanceRoutes(router, database, config, logger, portAllocator) {
+    // MCP server -> boss Orchestrator registration ping + heartbeat
+    // (Douglas ruling 2026-12-18): each of the four MCP servers
+    // (UBI+UCI in both Bug Worlds) pings its respective boss in the
+    // Bughub Orchestrator at startup and heartbeats regularly, so the
+    // Orchestrator is aware it exists. Last-seen/status recorded here
+    // in bugbase.db (mcp_server_heartbeats).
+    database.prepare(`
+        CREATE TABLE IF NOT EXISTS mcp_server_heartbeats (
+            server_key TEXT PRIMARY KEY,
+            service TEXT,
+            node TEXT,
+            elevation TEXT,
+            port INTEGER,
+            canonical_port INTEGER,
+            port_ending INTEGER,
+            instance_id TEXT,
+            guid_ba TEXT,
+            guid_ca TEXT,
+            process_id INTEGER,
+            status TEXT,
+            health TEXT,
+            event TEXT,
+            started_at TEXT,
+            first_seen_at TEXT,
+            last_seen_at TEXT,
+            heartbeat_count INTEGER NOT NULL DEFAULT 0
+        )
+    `).run();
+
+    router.post(`${config.apiPrefix}/mcp-servers/heartbeat`, (body) => {
+        const now = new Date().toISOString();
+        const node = body.node || null;
+        const port = Number(body.port) || null;
+        if (!node || !port) {
+            return { status: 400, body: { error: 'node and port are required' } };
+        }
+        const serverKey = body.server_key || `${node}:${port}`;
+        database.prepare(`
+            INSERT INTO mcp_server_heartbeats (
+                server_key, service, node, elevation, port, canonical_port,
+                port_ending, instance_id, guid_ba, guid_ca, process_id,
+                status, health, event, started_at, first_seen_at,
+                last_seen_at, heartbeat_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            ON CONFLICT(server_key) DO UPDATE SET
+                service = excluded.service, node = excluded.node,
+                elevation = excluded.elevation, port = excluded.port,
+                canonical_port = excluded.canonical_port,
+                port_ending = excluded.port_ending,
+                instance_id = excluded.instance_id,
+                guid_ba = excluded.guid_ba, guid_ca = excluded.guid_ca,
+                process_id = excluded.process_id, status = excluded.status,
+                health = excluded.health, event = excluded.event,
+                started_at = excluded.started_at,
+                last_seen_at = excluded.last_seen_at,
+                heartbeat_count = mcp_server_heartbeats.heartbeat_count + 1
+        `).run(serverKey, body.service || null, node,
+            body.elevation || 'unelevated', port,
+            Number(body.canonical_port) || null,
+            Number(body.port_ending) || null,
+            body.instance_id || null, body.guid_ba || null,
+            body.guid_ca || null, Number(body.pid) || null,
+            body.status || 'ok', body.health || 'ok',
+            body.event || 'heartbeat', body.started_at || null, now, now);
+        if (body.instance_id) {
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET last_heartbeat_at = ?, health = 'ok', updated_at = ?
+                WHERE instance_id = ?
+            `).run(now, now, body.instance_id);
+        }
+        logger.info('MCP server heartbeat received', {
+            server_key: serverKey, node, port, event: body.event || 'heartbeat'
+        });
+        const row = database.prepare(
+            'SELECT * FROM mcp_server_heartbeats WHERE server_key = ?'
+        ).get(serverKey);
+        return { status: 200, body: { status: 'ok', boss: 'bughub-orchestrator',
+            server_key: serverKey, last_seen_at: row.last_seen_at,
+            heartbeat_count: row.heartbeat_count } };
+    });
+
+    router.get(`${config.apiPrefix}/mcp-servers`, () => {
+        const rows = database.prepare(
+            'SELECT * FROM mcp_server_heartbeats ORDER BY port'
+        ).all();
+        return { status: 200, body: { status: 'ok', count: rows.length,
+            mcp_servers: rows } };
+    });
+
     router.post(`${config.apiPrefix}/instances/register`, (body) => {
         const instanceId = body.instance_id === undefined ? null : body.instance_id;
         const instanceName = body.instance_name;
@@ -4940,6 +5030,15 @@ function createService() {
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
         const pathName = url.pathname;
+        // CORS (2026-12-18): dashboard polls health from the browser.
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        if (request.method === 'OPTIONS') {
+            response.writeHead(204);
+            response.end();
+            return;
+        }
 
 
         for (const route of router.routes) {
@@ -5272,8 +5371,13 @@ log_info "Next: writing and starting your server."
 # ---------------------------------------------------------------------------
 # STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (R-07 step 6)
 #   server.py is the real protocol server (OPEN-01, settled 2026-12-07
-#   from the dsa_1 file): raw TCP, one JSON message per connection with
-#   a 4-byte big-endian length prefix, replies framed the same way. It
+#   from the dsa_1 file): legacy raw TCP, one JSON message per connection
+#   with a 4-byte big-endian length prefix, replies framed the same way,
+#   PLUS (Douglas ruling 2026-12-18, both MCP templates developed to
+#   current needs) HTTP on the same port: GET /health JSON identity,
+#   POST /mcp JSON-RPC initialize/ping, CORS + OPTIONS, and a
+#   registration ping + regular heartbeat to its boss Orchestrator
+#   (POST /bughub/v1/mcp-servers/heartbeat). It
 #   binds 127.0.0.1:5005 first, falling back to 2020, then 2010, then
 #   2000 (v2 working draft, PENDING LOCK, 2026-12-08); 2005 is the final
 #   anchor, kept separate. It answers {"status": "ok", "port": <bound
@@ -5291,11 +5395,19 @@ Adapted from the real server.py at
 C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
 (the dsa_1 node server, uploaded by Douglas 2026-12-07).
 
-PROTOCOL (in plain words): this is NOT standard MCP JSON-RPC. It is a
-plain TCP server. Each message is a JSON object with a 4-byte big-endian
-length in front of it, and each reply is sent back the same way (a
-4-byte length, then JSON). One connection carries one message; the
-server answers and closes the connection.
+PROTOCOL (in plain words): dual protocol on one port (2026-12-18).
+Legacy: plain TCP, each message a JSON object with a 4-byte big-endian
+length in front of it, each reply framed the same way, one message per
+connection (the original dsa_1 protocol, unchanged). HTTP: GET /health
+returns this node's JSON identity (status ok, node UBI, unelevated,
+canonical 2005, ending 05), POST /mcp answers JSON-RPC initialize/ping,
+OPTIONS/CORS headers are sent so the dashboard can poll from a browser.
+BOSS HEARTBEAT (Douglas ruling 2026-12-18): at startup this server
+pings its boss in the Bughub Orchestrator to register its existence,
+then heartbeats every BUGWORLD_HEARTBEAT_SECONDS (default 10) to
+POST /bughub/v1/mcp-servers/heartbeat; the Orchestrator records
+last-seen/status in bugbase.db. Boss address from
+BUGWORLD_ORCHESTRATOR_URL or BUGWORLD_ORCHESTRATOR_PORT.
 
 PORTS: this server listens on 127.0.0.1. It tries port 5005 first; if
 5005 is already in use, it falls back in order 2020, then 2010, then
@@ -5328,8 +5440,7 @@ goes stale (three missed beats) and the activation is then
 presumed_stopped -- last-seen preserved, certainty never claimed.
 Recording is best-effort: a database failure is logged and never stops
 the server serving. health_endpoint is recorded truthfully as
-tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
-endpoint and none is invented.
+http://127.0.0.1:<port>/health (HTTP health added 2026-12-18).
 
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
@@ -5348,8 +5459,13 @@ import signal
 import socket
 import sqlite3
 import threading
+import time
+import urllib.request
 import uuid
 from datetime import datetime, timezone
+
+STARTED_AT = None  # set in main()
+BOUND_PORT = None   # set in main()
 
 LISTEN_HOST = "127.0.0.1"
 # Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
@@ -5469,7 +5585,7 @@ class ActivationRecorder:
                     " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
                     "         'ready', 'healthy', ?, ?, 'running')",
                     (self.activation_id, pts_id, self.port,
-                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     "http://%s:%d/health" % (LISTEN_HOST, self.port),
                      node_base_name, os.getpid(), now, now, now))
                 conn.commit()
             finally:
@@ -5539,6 +5655,133 @@ class ActivationRecorder:
                   flush=True)
 
 
+def identity():
+    return {
+        "status": "ok", "service": "activate-ubi-node", "node": "UBI",
+        "elevation": "unelevated", "mode": "activate",
+        "phase": "pre-foundation", "host": LISTEN_HOST, "port": BOUND_PORT,
+        "canonical_port": 2005, "port_ending": 5, "port_ending_label": "05",
+        "pid": os.getpid(), "started_at": STARTED_AT,
+        "instance_id": os.environ.get("BUGWORLD_INSTANCE_ID"),
+        "guid_ba": os.environ.get("GUID_BA"),
+        "guid_ca": os.environ.get("GUID_CA"),
+    }
+
+
+def boss_url():
+    url = os.environ.get("BUGWORLD_ORCHESTRATOR_URL")
+    if url:
+        return url.rstrip("/")
+    port = os.environ.get("BUGWORLD_ORCHESTRATOR_PORT")
+    if port:
+        return "http://127.0.0.1:%s" % port
+    return None
+
+
+def ping_boss(event):
+    """Registration ping / heartbeat to the boss Orchestrator."""
+    base = boss_url()
+    if not base:
+        return
+    payload = dict(identity())
+    payload.update({"event": event, "health": "ok",
+                    "server_key": "UBI:%s" % BOUND_PORT})
+    try:
+        req = urllib.request.Request(
+            base + "/bughub/v1/mcp-servers/heartbeat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            resp.read()
+        print("boss %s ok -> %s" % (event, base), flush=True)
+    except Exception as exc:  # heartbeat must never stop serving
+        print("boss %s failed: %r" % (event, exc), flush=True)
+
+
+def boss_heartbeat_loop(stop_event):
+    try:
+        interval = float(os.environ.get("BUGWORLD_HEARTBEAT_SECONDS", "10"))
+    except ValueError:
+        interval = 10.0
+    if interval <= 0:
+        interval = 10.0
+    ping_boss("register")
+    while not stop_event.wait(interval):
+        ping_boss("heartbeat")
+
+
+CORS_HEADERS = (
+    "Access-Control-Allow-Origin: *\r\n"
+    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+    "Access-Control-Allow-Headers: Content-Type\r\n"
+)
+
+
+def send_http(conn, code, obj):
+    body = json.dumps(obj).encode("utf-8")
+    head = ("HTTP/1.1 %d OK\r\nContent-Type: application/json\r\n"
+            "Content-Length: %d\r\n%sConnection: close\r\n\r\n"
+            % (code, len(body), CORS_HEADERS)).encode("utf-8")
+    conn.sendall(head + body)
+
+
+def handle_http(conn, first):
+    data = first
+    while b"\r\n\r\n" not in data and len(data) < 65536:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    lines = head.decode("utf-8", "replace").split("\r\n")
+    parts = lines[0].split(" ") if lines else []
+    method = parts[0] if parts else ""
+    path = (parts[1] if len(parts) > 1 else "/").split("?")[0]
+    length = 0
+    for line in lines[1:]:
+        if line.lower().startswith("content-length:"):
+            try:
+                length = int(line.split(":", 1)[1].strip())
+            except ValueError:
+                length = 0
+    while len(body) < length:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        body += chunk
+    if method == "OPTIONS":
+        conn.sendall(("HTTP/1.1 204 No Content\r\n%s"
+                      "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                      % CORS_HEADERS).encode("utf-8"))
+        return
+    if method in ("GET", "HEAD") and path in ("/health", "/"):
+        send_http(conn, 200, identity())
+        return
+    if method == "POST" and path == "/mcp":
+        try:
+            msg = json.loads(body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            msg = {}
+        mid = msg.get("id") if isinstance(msg, dict) else None
+        m = msg.get("method") if isinstance(msg, dict) else None
+        if m == "initialize":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "result": {
+                "protocolVersion": "pre-foundation-stub",
+                "serverInfo": {"name": "activate-ubi-node",
+                               "version": "0.1.0"},
+                "capabilities": {}, "bugworld": identity()}})
+        elif m == "ping":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid,
+                                  "result": identity()})
+        else:
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "error": {
+                "code": -32601,
+                "message": "Method not found (pre-foundation stub)"}})
+        return
+    send_http(conn, 404, {"status": "not_found",
+                          "service": "activate-ubi-node", "path": path})
+
+
 def bind_first_available():
     for port in BOOTSTRAP_PORTS:
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -5553,15 +5796,21 @@ def bind_first_available():
 
 
 def main():
+    global STARTED_AT, BOUND_PORT
+    STARTED_AT = utc_now()
     server, port = bind_first_available()
     if server is None:
         print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
         raise SystemExit(1)
     server.listen(5)
     server.settimeout(0.5)
+    BOUND_PORT = port
     recorder = ActivationRecorder(port)
     recorder.activate()
     stopping = threading.Event()
+    # Boss registration ping + heartbeat (2026-12-18).
+    threading.Thread(target=boss_heartbeat_loop, args=(stopping,),
+                     name="ubi-boss-heartbeat", daemon=True).start()
 
     def handle_signal(signum, frame):
         stopping.set()
@@ -5583,8 +5832,21 @@ def main():
                     # empty connection killed the server.)
                     print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
                     continue
+                if data[:4] in (b"GET ", b"POST", b"OPTI", b"HEAD"):
+                    handle_http(conn, data)
+                    continue
                 try:
+                    while len(data) < 4:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     length = int.from_bytes(data[:4], "big")
+                    while len(data) < 4 + length:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     request = json.loads(data[4:4 + length].decode("utf-8"))
                 except (ValueError, IndexError, UnicodeDecodeError) as exc:
                     # Bad message: close that connection and keep serving.
@@ -5624,7 +5886,7 @@ else
 log_section "Starting your server"
 UBI_PID_FILE="$BUGHUB_RUNTIME_ROOT/ubi-server.pid"
 UBI_LOG="$BUGWORLD_LOGS_ROOT/ubi-server.log"
-nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
+BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-10}" nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
 printf '%s' "$!" > "$UBI_PID_FILE"
 log_ok "Your server is running (its process number is in $UBI_PID_FILE; its log is at $UBI_LOG)"
 
@@ -5678,6 +5940,11 @@ if [ "$UBI_STARTED" != "true" ]; then
     log_fatal "Your server started but did not answer within 30 seconds. Its log is at $UBI_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
 fi
 log_ok "Your server answers on port $UBI_BOUND_PORT"
+if curl -fsS "http://127.0.0.1:$UBI_BOUND_PORT/health" >/dev/null 2>&1; then
+    log_ok "Unelevated UBI HTTP health answers: http://127.0.0.1:$UBI_BOUND_PORT/health"
+else
+    log_warn "Unelevated UBI HTTP /health did not answer on port $UBI_BOUND_PORT (legacy framed protocol answered)."
+fi
 if ! curl -fsS "http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health" >/dev/null 2>&1; then
     log_fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its log at $ORCHESTRATOR_LOG, then run the installer again. If it fails again, stop and ask for help."
 fi
@@ -5718,12 +5985,34 @@ const host = process.env.BUGWORLD_NODE_HOST || '127.0.0.1';
 const startedAt = new Date().toISOString();
 const identity = () => ({ status: 'ok', service: 'activate-uci-node', node: 'UCI',
   elevation: 'unelevated', mode: 'activate', phase: 'pre-foundation', host, port,
-  canonical_port: 2004, port_ending: 4, pid: process.pid, started_at: startedAt,
-  uptime_seconds: Math.round(process.uptime()) });
+  canonical_port: 2004, port_ending: 4, port_ending_label: '04', pid: process.pid,
+  started_at: startedAt, uptime_seconds: Math.round(process.uptime()),
+  instance_id: process.env.BUGWORLD_INSTANCE_ID || null,
+  guid_ba: process.env.GUID_BA || null, guid_ca: process.env.GUID_CA || null });
+// Boss registration ping + heartbeat (Douglas ruling 2026-12-18): ping
+// the boss Orchestrator at startup so it is aware this server exists,
+// then heartbeat every BUGWORLD_HEARTBEAT_SECONDS (default 10).
+const bossBase = process.env.BUGWORLD_ORCHESTRATOR_URL
+  || (process.env.BUGWORLD_ORCHESTRATOR_PORT
+      ? `http://127.0.0.1:${process.env.BUGWORLD_ORCHESTRATOR_PORT}` : null);
+const pingBoss = async (event) => {
+  if (!bossBase) return;
+  try {
+    await fetch(`${bossBase}/bughub/v1/mcp-servers/heartbeat`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...identity(), event, health: 'ok',
+        server_key: `UCI:${port}` }) });
+    console.log(JSON.stringify({ event: `boss-${event}`, service: 'activate-uci-node', boss: bossBase }));
+  } catch (e) { console.error(JSON.stringify({ event: `boss-${event}-failed`, message: e.message })); }
+};
 const server = http.createServer((req, res) => {
+  const cors = { 'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'Content-Type' };
   const send = (code, obj) => { const b = JSON.stringify(obj);
-    res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(b) }); res.end(b); };
+    res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(b), ...cors }); res.end(b); };
   const url = new URL(req.url || '/', `http://${host}:${port}`);
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
   if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) return send(200, identity());
   if (req.method === 'POST' && url.pathname === '/mcp') {
     let data = ''; req.on('data', (c) => { data += c; });
@@ -5736,7 +6025,10 @@ const server = http.createServer((req, res) => {
   }
   send(404, { status: 'not_found', service: 'activate-uci-node', path: url.pathname });
 });
-server.listen(port, host, () => console.log(JSON.stringify({ event: 'listening', ...identity() })));
+server.listen(port, host, () => { console.log(JSON.stringify({ event: 'listening', ...identity() }));
+  pingBoss('register');
+  const hb = Number(process.env.BUGWORLD_HEARTBEAT_SECONDS || 10);
+  setInterval(() => pingBoss('heartbeat'), (hb > 0 ? hb : 10) * 1000).unref(); });
 server.on('error', (e) => { console.error(JSON.stringify({ event: 'error', service: 'activate-uci-node', port, message: e.message })); process.exitCode = 1; });
 const stop = (s) => { console.log(JSON.stringify({ event: 'stopping', service: 'activate-uci-node', signal: s }));
   server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
@@ -5750,7 +6042,7 @@ if [ "$QUIET_TENANCY" = "true" ]; then
     log_section "Quiet tenancy: UCI server NOT started, no port bound"
 else
     log_section "Activating unelevated UCI MCP server on port $UCI_PORT (mode: activate)"
-    BUGWORLD_UCI_PORT="$UCI_PORT" nohup node "$UCI_SERVER_PATH" > "$UCI_LOG" 2>&1 &
+    BUGWORLD_UCI_PORT="$UCI_PORT" BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-10}" nohup node "$UCI_SERVER_PATH" > "$UCI_LOG" 2>&1 &
     printf '%s' "$!" > "$UCI_PID_FILE"
     for _attempt in $(seq 1 30); do
         if curl -fsS "http://127.0.0.1:$UCI_PORT/health" >/dev/null 2>&1; then UCI_STARTED=true; break; fi
