@@ -525,6 +525,79 @@ Elevation: joining a node collective gives elevated status, GRADE 1,
 in an agent team. A node can have many admin paths to server (full
 explanation with the correct documentation, OPEN).
 
+### 10.1 Admin-role grading (Dbug, 2026-12-19)
+
+The grading system applies **only to nodes with admin-role status**,
+acquired by joining a node collective. It has **no bearing on the IPO
+regime itself**: install scenario, ports, leasing and the six
+pre-foundation servers are unchanged by a node's grade. A node of any
+of the five types (`agent`, `alias`, `id`, `openid`, `superid`) may
+hold a grade. Node collectives are `team`, `group`, `forum` and
+`space`, and any further collective type developed in the future; the
+team, with its three senior members, is the present focus.
+
+Naming is consistent across grades: the whole number gives the
+**membership** (Grade 3 = guest, Grade 2 = activated guest,
+Grade 1 = senior member), and the decimal elaboration gives the
+**server state** recorded in the BUGWORLD bugbase (`.1` = APTS,
+`.2` = APTS and PTS), with Grade 1.3 the one deliberate exception
+(simulation, below). APTS is the admin path to server; PTS is the
+path to server (§10). "Recorded" always means recorded in the
+BUGWORLD bugbase; "materialised" means present in the filesystem;
+"activated / running" means the MCP server is up and answerable.
+
+**Grade 3 — guest member.** Acquired when a node joins as a guest,
+taking a guest seat in a node collective. The node must be registered
+in the BUGWORLD bugbase, and nothing more is required.
+
+- **Grade 3.1 — guest, APTS materialised.** The guest also has an
+  APTS value materialised in the filesystem, and that fact is recorded
+  in the bugbase. The record is not self-verifying: whether the APTS
+  truly exists is known only by scanning for it periodically. The
+  server cannot yet be pinged or subjected to heartbeat health checks;
+  Grade 3.1 merely requires the MCP server to exist.
+- **Grade 3.2 — guest, APTS and PTS recorded.** As Grade 3.1, with a
+  record not only of the APTS for that node in that instance, but also
+  of the PTS for that node.
+
+**Grade 2 — activated guest member.** The guest member is activated,
+so the server can be pinged to validate its existence that way.
+
+- **Grade 2.1 — activated guest, APTS running.** The APTS MCP server
+  is running.
+- **Grade 2.2 — activated guest, fully activated (gold standard for
+  guest nodes).** Both servers, APTS and PTS, exist, are recorded, are
+  running, and are recorded in the BUGWORLD bugbase as fully
+  activated.
+
+**Grade 1 — senior member.** Unelaborated, this designation tells us
+that a node is a senior member of a node collective. A team has three
+senior members, called the **Admin Triad**: **PRIMARY**,
+**SECONDARY** and **TERTIARY**.
+
+- **Grade 1.1 — senior, APTS fully activated.** The senior member has
+  an APTS MCP server recorded, materialised and fully activated.
+- **Grade 1.2 — senior, APTS and PTS fully activated.** Both the APTS
+  MCP server and the PTS MCP server are recorded and fully activated.
+- **Grade 1.3 — senior, simulation only.** Used to record senior
+  member nodes in the BUGWORLD bugbase as simulation only. This is
+  not a further step of activation beyond Grade 1.2; it is a
+  recording mode, and a simulated senior member must not be treated
+  as a live Admin Triad member.
+
+| Grade | Membership | APTS | PTS | Verification | Bugbase record |
+|---|---|---|---|---|---|
+| 3 | Guest seat in a collective | — | — | Registration only | Node registered; nothing more |
+| 3.1 | Guest | Materialised in filesystem | — | Periodic scan; no ping / heartbeat | APTS existence recorded |
+| 3.2 | Guest | Recorded (this instance) | Recorded | Periodic scan | APTS and PTS recorded |
+| 2 | Guest, activated | — | — | Ping validates existence | Activation recorded |
+| 2.1 | Guest, activated | MCP server running | — | Ping | APTS running |
+| 2.2 | Guest, activated — gold standard | Exists, recorded, running | Exists, recorded, running | Ping | Fully activated |
+| 1 | Senior member (Admin Triad: PRIMARY / SECONDARY / TERTIARY) | — | — | Membership | Senior membership recorded |
+| 1.1 | Senior | Recorded, materialised, fully activated | — | Ping | APTS fully activated |
+| 1.2 | Senior | Recorded, fully activated | Recorded, fully activated | Ping | Both fully activated |
+| 1.3 | Senior, simulation only | — | — | None — not live | Recorded as simulation only |
+
 ## 11. Restart resilience: VM/machine restart (requirement)
 
 Added 2026-12-16 after a VM restart silently stopped the live
