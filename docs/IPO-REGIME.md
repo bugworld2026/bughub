@@ -181,3 +181,10 @@ Runtime index page (Douglas, 2026-12-18): the installer builds `index.html` at r
   the **2026-12-22 hard-lock**.
 
 Bugs are free !!!
+
+## Corrections from M Pro relay, 2026-12-19
+
+- Sunday PS1 testing is on **BUGBASE PC1**; PS1 headers corrected from PC2.
+- Transition-timestamp cache runs through Bugworld **2049**, not 2050 (2050–2099 preserved as the five lease cells); Skyfield/DE440s recomputed values, Bugworld 2026 → 2027 at the new moon on 2027-02-06 15:56:07.253486 UTC.
+- Unelevated UCI materialise **and activate** was directed explicitly on 2026-12-17 and is **not** the forgotten second initialize step; spec §12 item 13 remains open.
+- Installer executables extract scripts to a private per-run temporary directory (mkdtemp-style, 0700 on Linux; per-run temp directory on Windows), closing the fixed-path symlink/pre-planting risk.

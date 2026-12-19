@@ -2,7 +2,7 @@
 # Douglas rulings 2026-12-18. Bugs are free !!!
 # Stops Orchestrator, unelevated UBI and unelevated UCI (ending 04) for every
 # instance, subsidiaries first, dominant last, then removes the project.
-# Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC2).
+# Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC1).
 ﻿#Requires -Version 5.1
 # ==============================================================================
 # delete_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),

@@ -46,7 +46,7 @@ documentation may be reset to ground zero.
 
 ### 1.1 Transition table (cached, microseconds)
 
-All transition instants until 2031 (plus the 2032 boundary) are cached
+All transition instants in the adopted cache run through Bugworld **2049** (not 2050; 2050–2099 preserved as the five lease cells — M Pro relay correction, 2026-12-19). The instants until 2031 (plus the 2032 boundary) printed below are cached
 **inline in the installer script**, down to six-digit microseconds, so
 the script stays the same across years; `.bughub/config.json` is
 generated from the table (bugworld year, orchestrator ending,
@@ -789,3 +789,9 @@ Next: Sunday 2026-12-20 Windows testing on BUGBASE PC1 (Windows 10,
 modest RAM; PC2 Windows 11 main, PC3 very little RAM), then review
 of pull requests #2 (DO NOT MERGE until then), ahead of the
 2026-12-22 hard-lock.
+
+### Correction, 2026-12-19 (M Pro relay)
+
+Unelevated UCI materialise **and activate** was directed explicitly on
+2026-12-17 and is **not** the forgotten second initialize step.
+Spec §12 item 13 remains open.

@@ -57,22 +57,23 @@ func main() {
 			return
 		}
 	}
-	dir := filepath.Join(os.TempDir(), "bugworld-installer")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir, err := os.MkdirTemp("", "bugworld-installer-*")
+	if err != nil {
 		fmt.Println("ERROR:", err)
 		os.Exit(1)
 	}
 	initPath := filepath.Join(dir, "initialize_ipo_regime.ps1")
 	delPath := filepath.Join(dir, "delete_ipo_regime.ps1")
-	if err := os.WriteFile(initPath, initializePS1, 0o644); err != nil {
+	if err := os.WriteFile(initPath, initializePS1, 0o600); err != nil {
 		fmt.Println("ERROR:", err)
 		os.Exit(1)
 	}
-	if err := os.WriteFile(delPath, deletePS1, 0o644); err != nil {
+	if err := os.WriteFile(delPath, deletePS1, 0o600); err != nil {
 		fmt.Println("ERROR:", err)
 		os.Exit(1)
 	}
-	fmt.Println("Extracted scripts to", dir)
+	defer os.RemoveAll(dir)
+	fmt.Println("Extracted scripts to private per-run directory", dir)
 	script := initPath
 	if mode == "delete" {
 		script = delPath
@@ -82,7 +83,7 @@ func main() {
 	fmt.Println()
 	cmd := exec.Command("powershell.exe", args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	code := 0
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -97,5 +98,6 @@ func main() {
 		fmt.Print("Press Enter to close...")
 		reader.ReadString('\n')
 	}
+	os.RemoveAll(dir)
 	os.Exit(code)
 }

@@ -1,7 +1,7 @@
 # =============================================================================
 # initialize_ipo_regime.ps1 — Windows mirror of initialize_ipo_regime.v2.2-draft2.sh
 # Douglas rulings 2026-12-18. Bugs are free !!!
-# Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC2,
+# Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC1,
 # Windows 11). Scenario one = sibling pair .bughub+dbug at root (dominant
 # Orchestrator at root, unambiguous). Scenario two = non-root,
 # bugworld_project_0 (renamable) + flat bugworld_project_1..9, minimum two
@@ -5361,4 +5361,4 @@ if (-not $QuietTenancy) {
     Write-Host "  Stop-Process -Id (Get-Content $OrchestratorPidFile)   (stops the control service)"
 }
 Write-Host ''
-Write-Host 'initialize_ipo_regime.ps1 (pre-foundation, UNTESTED on Windows until 2026-12-20 BUGBASE PC2). Bugs are free !!!'
+Write-Host 'initialize_ipo_regime.ps1 (pre-foundation, UNTESTED on Windows until 2026-12-20 BUGBASE PC1). Bugs are free !!!'
