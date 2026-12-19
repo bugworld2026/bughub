@@ -1886,7 +1886,28 @@ open_dashboard_pages() {
 # beside index.html/dashboard.html in EVERY instance; index and dashboard
 # link to it. Placeholder for the IPO tutorial course; links added later.
 write_tutorials_page() {
-    local _tut_path="$1"
+    local _tut_path="$1" _ws_dir _tut_dir
+    _ws_dir="$(dirname "$_tut_path")"
+    _tut_dir="$_ws_dir/tutorials"
+    mkdir -p "$_tut_dir"
+    # Canonical tutorial list, initially empty (Douglas, 2026-12-19):
+    # workspace/tutorials/ beside sessions/. tutorials.html reads this
+    # manifest, so adding tutorials never touches index/dashboard/
+    # tutorials pages. file:// fetch of JSON is blocked by browsers, so a
+    # generated .js mirror is loaded by script tag as fallback; JSON stays
+    # canonical and is fetched when served over http(s).
+    cat > "$_tut_dir/tutorials_manifest.json" <<'EOF_TUT_MANIFEST'
+{
+  "version": 1,
+  "tutorials": []
+}
+EOF_TUT_MANIFEST
+    cat > "$_tut_dir/tutorials_manifest.js" <<'EOF_TUT_MANIFEST_JS'
+window.BUGWORLD_TUTORIALS_MANIFEST = {
+  "version": 1,
+  "tutorials": []
+};
+EOF_TUT_MANIFEST_JS
     cat > "$_tut_path" <<'EOF_TUTORIALS'
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1897,24 +1918,84 @@ body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2r
 h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
 .card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
 a{color:#58a6ff;font-weight:600}footer{color:#8b949e;margin-top:2rem}
+pre{background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:1rem;overflow:auto;font-size:.82rem}
+input{background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:.5rem;width:min(32rem,90%)}
 </style></head><body>
 <h1>BUGWORLD Tutorials</h1>
-<p>Welcome to Bug World. This is the placeholder for the beginning of the
-tutorial course &mdash; the Initial Probationary Onboarding (IPO) learning
-curve, guiding new users step by step.</p>
-<section class="card"><h2>Coming soon</h2>
-<p>Tutorials will appear here as they are developed: creating a node,
-creating its PTS, registering the PTS in the client bugbase, materialising
-servers, running them and stopping them &mdash; by copying and pasting
-templates into your terminal (PowerShell on Windows, shell on Linux).
-Later, the script writer service will provide those scripts for you.</p>
-<p>Links to each tutorial will be added to this page.</p></section>
+<p>Welcome to Bug World. This is the beginning of the tutorial course
+&mdash; the Initial Probationary Onboarding (IPO) learning curve, guiding
+new users step by step: creating a node, creating its PTS, registering the
+PTS in the client bugbase, materialising servers, running them and stopping
+them &mdash; by copying and pasting templates into your terminal
+(PowerShell on Windows, shell on Linux). Later, the script writer service
+will provide those scripts for you.</p>
+<section class="card"><h2>00 &mdash; Download tutorials</h2>
+<p>Your first tutorial: download the tutorials from
+<code>bugworld2026/dbug</code> into <code>workspace/tutorials/</code>
+(beside <code>sessions/</code>) and refresh this list. Open a terminal in
+your <code>dbug/workspace</code> folder and copy-paste one snippet.
+Run it again any time to update; nothing else is touched.</p>
+<h3>Windows &mdash; PowerShell</h3>
+<pre>$base=&#x27;https://raw.githubusercontent.com/bugworld2026/dbug/main/workspace/tutorials&#x27;
+New-Item -ItemType Directory -Force tutorials | Out-Null
+$m=Invoke-RestMethod &quot;$base/tutorials_manifest.json&quot;
+$m | ConvertTo-Json -Depth 5 | Set-Content tutorials/tutorials_manifest.json
+&quot;window.BUGWORLD_TUTORIALS_MANIFEST = $($m | ConvertTo-Json -Depth 5);&quot; | Set-Content tutorials/tutorials_manifest.js
+$m.tutorials | ForEach-Object { Invoke-WebRequest &quot;$base/$($_.href -replace &#x27;^tutorials/&#x27;,&#x27;&#x27;)&quot; -OutFile $_.href }
+&#x27;Done - refresh tutorials.html&#x27;</pre>
+<h3>Linux &mdash; shell</h3>
+<pre>python3 - &lt;&lt;&#x27;PY&#x27;
+import json, urllib.request, pathlib
+base=&#x27;https://raw.githubusercontent.com/bugworld2026/dbug/main/workspace/tutorials&#x27;
+pathlib.Path(&#x27;tutorials&#x27;).mkdir(exist_ok=True)
+m=json.load(urllib.request.urlopen(base+&#x27;/tutorials_manifest.json&#x27;))
+pathlib.Path(&#x27;tutorials/tutorials_manifest.json&#x27;).write_text(json.dumps(m,indent=2))
+pathlib.Path(&#x27;tutorials/tutorials_manifest.js&#x27;).write_text(&#x27;window.BUGWORLD_TUTORIALS_MANIFEST = &#x27;+json.dumps(m,indent=2)+&#x27;;&#x27;)
+for t in m[&#x27;tutorials&#x27;]:
+    data=urllib.request.urlopen(base+&#x27;/&#x27;+t[&#x27;href&#x27;].removeprefix(&#x27;tutorials/&#x27;)).read()
+    pathlib.Path(t[&#x27;href&#x27;]).write_bytes(data)
+print(&#x27;Done - refresh tutorials.html&#x27;)
+PY</pre>
+</section>
+<section class="card"><h2>Tutorials</h2>
+<p><input id="q" type="search" placeholder="Search tutorials&hellip;" aria-label="Search tutorials"></p>
+<div id="list"><p>Loading tutorial list&hellip;</p></div></section>
 <p><a href="index.html">BUGWORLD Index</a> &middot;
 <a href="dashboard.html">Dashboard</a></p>
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
-</body></html>
+<script src="tutorials/tutorials_manifest.js"></script>
+<script>
+// Canonical list: tutorials/tutorials_manifest.json (edit that; regenerate
+// the .js mirror). Browsers block fetch() of local files under file://, so
+// under file:// this page uses the .js mirror loaded above; served over
+// http(s) it fetches the canonical JSON. Adding tutorials therefore never
+// requires touching index.html, dashboard.html or this page.
+let TUTORIALS=[];
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const items=TUTORIALS.filter(t=>!q||JSON.stringify(t).toLowerCase().includes(q));
+  const el=document.getElementById('list');
+  if(!items.length){el.innerHTML='<p>No tutorials yet &mdash; they will appear here as they are added to <code>tutorials/tutorials_manifest.json</code>.</p>';return;}
+  el.innerHTML=items.map(t=>{
+    const title=String(t.title||t.href||'Tutorial');
+    const href=String(t.href||'#');
+    const desc=t.description?'<p>'+String(t.description).replace(/</g,'&lt;')+'</p>':'';
+    return '<div class="card"><h3><a href="'+href.replace(/"/g,'&quot;')+'">'+title.replace(/</g,'&lt;')+'</a></h3>'+desc+'</div>';
+  }).join('');
+}
+async function load(){
+  let m=window.BUGWORLD_TUTORIALS_MANIFEST||{tutorials:[]};
+  if(location.protocol==='http:'||location.protocol==='https:'){
+    try{const r=await fetch('tutorials/tutorials_manifest.json');if(r.ok)m=await r.json();}catch(e){}
+  }
+  TUTORIALS=Array.isArray(m.tutorials)?m.tutorials:[];
+  render();
+}
+document.getElementById('q').addEventListener('input',render);
+load();
+</script></body></html>
 EOF_TUTORIALS
-    log_ok "Tutorials placeholder: $_tut_path"
+    log_ok "Tutorials page + empty manifest: $_tut_path ; $_tut_dir/tutorials_manifest.json"
 }
 
 write_index_page() {
