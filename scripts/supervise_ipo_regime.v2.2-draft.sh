@@ -26,6 +26,15 @@
 #                   enable and start whatever is not running. Safe to
 #                   run repeatedly; a no-op when everything is healthy.
 #
+# Hardening 2026-12-19 (M Pro supervision caveat): an older clone of
+# this script created only Orchestrator+UBI units, leaving UCI
+# unsupervised. This version always writes all three units per pair,
+# prunes stale bughub-pair*.service units belonging to this install
+# (e.g. from a previously larger pair count), and asserts exactly
+# 3 x pairs units enabled and active before reporting success.
+# Rerunning over a 4-unit (or any partial) state is idempotent and
+# heals it to exactly six units for a two-pair install.
+#
 # Canonical unit files live under persistent storage at
 # <top-pair-dir>/.bughub/systemd/; /etc/systemd/system holds symlinks.
 # Units are WantedBy=default.target (the target this guest reaches).
@@ -50,6 +59,78 @@ for n in 1 2 3 4 5 6 7 8 9; do
 done
 
 unit_for() { echo "bughub-pair$1-$2.service"; }
+
+# The exact expected unit set: 3 per pair (Orchestrator, UCI, UBI).
+EXPECTED_UNITS=()
+for ((i=1; i<=${#PAIRS[@]}; i++)); do
+  EXPECTED_UNITS+=("$(unit_for "$i" orchestrator)" "$(unit_for "$i" uci)" "$(unit_for "$i" ubi)")
+done
+
+is_expected() {
+  local u
+  for u in "${EXPECTED_UNITS[@]}"; do [ "$u" = "$1" ] && return 0; done
+  return 1
+}
+
+prune_stale_units() {
+  # Remove bughub-pair*.service units belonging to THIS install that
+  # are not in the expected set (stale pair counts, renamed roles).
+  # Units belonging to a different install are left untouched: a
+  # candidate counts as ours only if it lives in $UNIT_DIR, is a
+  # symlink into $UNIT_DIR, or its contents reference $TOP.
+  local f base target
+  for f in "$UNIT_DIR"/bughub-pair*.service /etc/systemd/system/bughub-pair*.service; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    base="$(basename "$f")"
+    is_expected "$base" && continue
+    case "$f" in
+      "$UNIT_DIR"/*) ;;
+      *)
+        target="$(readlink "$f" 2>/dev/null || true)"
+        case "$target" in
+          "$UNIT_DIR"/*) ;;
+          *) grep -qsF "$TOP" "$f" || continue ;;
+        esac
+        ;;
+    esac
+    echo "pruning stale unit $base ($f)"
+    systemctl disable --now --quiet "$base" 2>/dev/null || true
+    rm -f "$f" "$UNIT_DIR/$base" "/etc/systemd/system/$base"
+  done
+  systemctl daemon-reload 2>/dev/null || true
+}
+
+assert_units() {
+  # Assert exactly 3 x pairs units: present in $UNIT_DIR, enabled
+  # (restart on machine restart) and active. Fail loudly otherwise.
+  local expected=$((3 * ${#PAIRS[@]})) present=0 enabled=0 active=0 u try
+  for u in "${EXPECTED_UNITS[@]}"; do
+    [ -f "$UNIT_DIR/$u" ] && present=$((present+1))
+    [ "$(systemctl is-enabled "$u" 2>/dev/null || true)" = "enabled" ] && enabled=$((enabled+1))
+  done
+  # Services may take a moment to reach active after start.
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    active=0
+    for u in "${EXPECTED_UNITS[@]}"; do
+      [ "$(systemctl is-active "$u" 2>/dev/null || true)" = "active" ] && active=$((active+1))
+    done
+    [ "$active" -eq "$expected" ] && break
+    sleep 1
+  done
+  # No extra bughub-pair units of ours may remain in $UNIT_DIR.
+  local extra=0 f
+  for f in "$UNIT_DIR"/bughub-pair*.service; do
+    [ -e "$f" ] || continue
+    is_expected "$(basename "$f")" || extra=$((extra+1))
+  done
+  echo "assert: expected=$expected present=$present enabled=$enabled active=$active extra=$extra"
+  if [ "$present" -ne "$expected" ] || [ "$enabled" -ne "$expected" ] || \
+     [ "$active" -ne "$expected" ] || [ "$extra" -ne 0 ]; then
+    echo "ERROR: supervision assertion failed (want exactly $expected units enabled+active, no extras)" >&2
+    systemctl --no-pager --plain list-units 'bughub-pair*' >&2 || true
+    exit 1
+  fi
+}
 
 mark_stale() {
   # Unelevated UBI heartbeat sweep (spec section 11): mcp/server.py
@@ -203,8 +284,8 @@ stop_unmanaged() {
 
 link_and_start() {
   local u
-  for u in "$UNIT_DIR"/*.service; do
-    ln -sf "$u" "/etc/systemd/system/$(basename "$u")"
+  for u in "${EXPECTED_UNITS[@]}"; do
+    ln -sf "$UNIT_DIR/$u" "/etc/systemd/system/$u"
   done
   systemctl daemon-reload
   local i=0
@@ -222,8 +303,10 @@ link_and_start() {
 }
 
 write_units
+prune_stale_units
 mark_stale
 stop_unmanaged
 link_and_start
-echo "supervised: ${#PAIRS[@]} pair(s), six servers only (Orchestrator+UCI+UBI per pair; no Theia/canonical autostart), units in $UNIT_DIR"
+assert_units
+echo "supervised: ${#PAIRS[@]} pair(s), $((3 * ${#PAIRS[@]})) servers only (Orchestrator+UCI+UBI per pair; no Theia/canonical autostart), units in $UNIT_DIR"
 systemctl --no-pager --plain list-units 'bughub-pair*' | head -20
