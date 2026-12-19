@@ -1882,6 +1882,41 @@ open_dashboard_pages() {
 # pair|role|rank|parent|ubi|orch|parent_root|uci
 # Optional third argument "standalone"/"workspace" selects links
 # relative to dbug/workspace/.
+# Tutorials placeholder (Douglas, 2026-12-19): dbug/workspace/tutorials.html
+# beside index.html/dashboard.html in EVERY instance; index and dashboard
+# link to it. Placeholder for the IPO tutorial course; links added later.
+write_tutorials_page() {
+    local _tut_path="$1"
+    cat > "$_tut_path" <<'EOF_TUTORIALS'
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Tutorials</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+a{color:#58a6ff;font-weight:600}footer{color:#8b949e;margin-top:2rem}
+</style></head><body>
+<h1>BUGWORLD Tutorials</h1>
+<p>Welcome to Bug World. This is the placeholder for the beginning of the
+tutorial course &mdash; the Initial Probationary Onboarding (IPO) learning
+curve, guiding new users step by step.</p>
+<section class="card"><h2>Coming soon</h2>
+<p>Tutorials will appear here as they are developed: creating a node,
+creating its PTS, registering the PTS in the client bugbase, materialising
+servers, running them and stopping them &mdash; by copying and pasting
+templates into your terminal (PowerShell on Windows, shell on Linux).
+Later, the script writer service will provide those scripts for you.</p>
+<p>Links to each tutorial will be added to this page.</p></section>
+<p><a href="index.html">BUGWORLD Index</a> &middot;
+<a href="dashboard.html">Dashboard</a></p>
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+</body></html>
+EOF_TUTORIALS
+    log_ok "Tutorials placeholder: $_tut_path"
+}
+
 write_index_page() {
     local _index_path="$1" _top_name="$2" _href_style="${3:-project}"
     python3 -c '
@@ -1927,6 +1962,7 @@ footer{color:#8b949e;margin-top:2rem}
 </style></head><body>
 <h1>BUGWORLD Index</h1>
 <p>__COUNT__ active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
+<p><a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
 __CARDS__
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
 <script>
@@ -3090,10 +3126,13 @@ html2 = re.sub(r"/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/",
                "/*BUGWORLD_CONFIG_START*/" + json.dumps(cfg) + "/*BUGWORLD_CONFIG_END*/",
                html, flags=re.S)
 assert html2 != html, "dashboard config marker not found"
+if "tutorials.html" not in html2:
+    html2 = html2.replace("</body>", '<p style="margin:1rem 0"><a href="tutorials.html">BUGWORLD Tutorials</a></p></body>', 1)
 open(path, "w").write(html2)
 print(f"OK dashboard config injected: {name} ({role}) orch={orch} ubi={ubi} uci={uci}")
 EOF_DASHCFG
 log_ok "Dashboard written (per-project, own three servers): $WORKSPACE_ROOT/dashboard.html"
+write_tutorials_page "$WORKSPACE_ROOT/tutorials.html"
 
 log_section "Writing the safety journal (a note of what this run did, so it can be undone if needed)"
 mkdir -p "$(dirname "$JOURNAL_PATH")"

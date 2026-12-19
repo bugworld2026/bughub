@@ -1110,6 +1110,42 @@ function Open-DashboardPages {
 # root: C:\dbug\workspace\index.html; scenario two in the top pair's
 # dbug\workspace\, listing 2 up to 10, subsidiary links relative up and
 # across). Mirrors write_index_page in the shell.
+# Tutorials placeholder (Douglas, 2026-12-19): mirrors
+# write_tutorials_page in the shell. dbug\workspace\tutorials.html beside
+# index.html/dashboard.html in EVERY instance; index/dashboard link to it.
+function Write-TutorialsPage {
+    param([string]$TutorialsPath)
+    $page = @'
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Tutorials</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+a{color:#58a6ff;font-weight:600}footer{color:#8b949e;margin-top:2rem}
+</style></head><body>
+<h1>BUGWORLD Tutorials</h1>
+<p>Welcome to Bug World. This is the placeholder for the beginning of the
+tutorial course &mdash; the Initial Probationary Onboarding (IPO) learning
+curve, guiding new users step by step.</p>
+<section class="card"><h2>Coming soon</h2>
+<p>Tutorials will appear here as they are developed: creating a node,
+creating its PTS, registering the PTS in the client bugbase, materialising
+servers, running them and stopping them &mdash; by copying and pasting
+templates into your terminal (PowerShell on Windows, shell on Linux).
+Later, the script writer service will provide those scripts for you.</p>
+<p>Links to each tutorial will be added to this page.</p></section>
+<p><a href="index.html">BUGWORLD Index</a> &middot;
+<a href="dashboard.html">Dashboard</a></p>
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+</body></html>
+'@
+    [System.IO.File]::WriteAllText($TutorialsPath, $page, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Ok "Tutorials placeholder: $TutorialsPath"
+}
+
 function Write-IndexPage {
     param([string]$IndexPath, [array]$Instances)
     $cards = ''
@@ -1133,6 +1169,7 @@ footer{color:#8b949e;margin-top:2rem}
 </style></head><body>
 <h1>BUGWORLD Index</h1>
 <p>$($Instances.Count) active dashboard page(s). Each dashboard shows only its own project's three servers.</p>
+<p><a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
 $cards
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
 <script>
@@ -1953,9 +1990,11 @@ else { $DashSibling = ''; $DashHref = '' }
 $DashCfg = [ordered]@{ name=$DashName; role=$Script:HierarchyRole; orchestratorPort=[int]$Script:OrchestratorPort; ubiPort=[int]$Script:UbiPort; uciPort=[int]($Script:UbiPort - 1); dominantOrchestratorPort=[int]$Script:OrchestratorPort; siblingName=$DashSibling; siblingHref=$DashHref } | ConvertTo-Json -Compress
 $DashHtml = [System.IO.File]::ReadAllText($DashboardPath)
 $DashHtml = [regex]::Replace($DashHtml, '/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/', ('/*BUGWORLD_CONFIG_START*/' + $DashCfg + '/*BUGWORLD_CONFIG_END*/'), 'Singleline')
+if ($DashHtml -notmatch 'tutorials\.html') { $DashHtml = $DashHtml.Replace('</body>', '<p style="margin:1rem 0"><a href="tutorials.html">BUGWORLD Tutorials</a></p></body>') }
 [System.IO.File]::WriteAllText($DashboardPath, $DashHtml)
 Write-Ok "Dashboard config injected: $DashName ($($Script:HierarchyRole)) - own three servers only"
 Write-Ok "Dashboard written (per-project): $DashboardPath"
+Write-TutorialsPage -TutorialsPath (Join-Path $WorkspaceRoot 'tutorials.html')
 
 Write-Section 'Writing the safety journal (a note of what this run did, so it can be undone if needed)'
 New-Item -ItemType Directory -Path (Split-Path -Parent $JournalPath) -Force | Out-Null
