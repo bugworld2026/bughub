@@ -1103,9 +1103,13 @@ function Open-DashboardPages {
 }
 
 
-# Runtime index page (Douglas, 2026-12-18): third page built by the
-# installer at runtime listing every active dashboard (scenario one:
-# one; scenario two: 2 up to 10). Mirrors write_index_page in the shell.
+# Runtime index page (Douglas, 2026-12-18; location ruled by Dbug
+# 2026-12-19): third page built by the installer at runtime listing
+# every active dashboard. Both scenarios: index at
+# dbug\workspace\index.html next to dashboard.html (scenario one at the
+# root: C:\dbug\workspace\index.html; scenario two in the top pair's
+# dbug\workspace\, listing 2 up to 10, subsidiary links relative up and
+# across). Mirrors write_index_page in the shell.
 function Write-IndexPage {
     param([string]$IndexPath, [array]$Instances)
     $cards = ''
@@ -1248,7 +1252,7 @@ function Invoke-ProjectParent {
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
         [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
         $projectLabel = if ($pair -eq 1) { $script:ProjectName } else { "bugworld_project_$($pair - 1)" }
-        $indexInstances += [ordered]@{ name=$projectLabel; role=$hierarchyRole; pair_index=$pair; orchestrator_port=$orch; ubi_port=$ubi; uci_port=($ubi - 1); dashboard_href=$(if ($pair -eq 1) { 'dbug/workspace/dashboard.html' } else { "bugworld_project_$($pair - 1)/dbug/workspace/dashboard.html" }) }
+        $indexInstances += [ordered]@{ name=$projectLabel; role=$hierarchyRole; pair_index=$pair; orchestrator_port=$orch; ubi_port=$ubi; uci_port=($ubi - 1); dashboard_href=$(if ($pair -eq 1) { 'dashboard.html' } else { "../../bugworld_project_$($pair - 1)/dbug/workspace/dashboard.html" }) }
         $manifestParents += $parent
         foreach ($srv in @(
             @('bughub-orchestrator','ORCHESTRATOR',$orch,$null,'/bughub/v1/health'),
@@ -1285,9 +1289,10 @@ function Invoke-ProjectParent {
         }
     }
     Write-Ok 'services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default'
-    $indexPath = Join-Path $Script:ProjectRoot 'index.html'
+    # Index in the top pair's dbug\workspace\ next to dashboard.html
+    # (Dbug ruling 2026-12-19). Only the index page opens.
+    $indexPath = Join-Path $Script:ProjectRoot 'dbug\workspace\index.html'
     Write-IndexPage -IndexPath $indexPath -Instances $indexInstances
-    # Only the index page opens (Douglas correction 2026-12-18).
     Open-DashboardPages -Pages @($indexPath)
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
     Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
@@ -5331,8 +5336,11 @@ if ($QuietTenancy) {
 Write-Ok "Dashboard: $DashboardPath"
 if (-not $ChildTenancy -and -not $QuietTenancy) {
     $indexDir = Split-Path -Parent $DbugRoot
-    $indexPath = Join-Path $indexDir 'index.html'
-    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$UbiBoundPort; uci_port=($UbiBoundPort - 1); dashboard_href='dbug/workspace/dashboard.html' })
+    # Scenario one / standalone (Dbug ruling 2026-12-19): index at
+    # dbug\workspace\index.html, opened in the default browser unless
+    # -NoOpen; dashboard link is relative (dashboard.html).
+    $indexPath = Join-Path $WorkspaceRoot 'index.html'
+    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$UbiBoundPort; uci_port=($UbiBoundPort - 1); dashboard_href='dashboard.html' })
     Open-DashboardPages -Pages @($indexPath)
 }
 Write-Ok "Tenancy folders: $DbugRoot"

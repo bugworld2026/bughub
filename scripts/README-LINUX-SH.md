@@ -47,7 +47,7 @@ dashboards are reached via its links.
 headless/no-display and browser failures never fail the install.
 
 
-Runtime index page (Douglas, 2026-12-18): the installer builds `index.html` at runtime in the top folder (scenario one: root/standalone folder) listing every active dashboard page with role, ports, live 3-server status and a link to each `dbug/workspace/dashboard.html` — one dashboard in scenario one (a single naked sibling pair at root — no links to other projects, the index presents/links only its single dashboard), 2 up to 10 in scenario two. Only the index page opens in the default browser after install; dashboards are reached via its links (`--no-open`/`-NoOpen` skips; headless-safe).
+Runtime index page (Douglas, 2026-12-18): the installer builds `index.html` at runtime inside the top pair's `dbug/workspace/` beside `dashboard.html` (scenario one: the root pair's `dbug/workspace/index.html`; scenario two: `bugworld_project_0/dbug/workspace/index.html`; no index at the project root; ruling 2026-12-19) listing every active dashboard page with role, ports, live 3-server status and relative links to each dashboard (`dashboard.html`, subsidiaries `../../bugworld_project_N/dbug/workspace/dashboard.html`) — one dashboard in scenario one (a single naked sibling pair at root — no links to other projects, the index presents/links only its single dashboard), 2 up to 10 in scenario two. Only the index page opens in the default browser after install; dashboards are reached via its links (`--no-open`/`-NoOpen` skips; headless-safe).
 
 ## Final pre-foundation state, 2026-12-18 (Muse Productions sandbox)
 
@@ -85,8 +85,8 @@ Runtime index page (Douglas, 2026-12-18): the installer builds `index.html` at r
   materialises `dbug/workspace/dashboard.html` into **every** instance
   with per-project config injection — each page shows **only its own
   project's three servers, 3 of 3**, with a sibling link.
-- **Runtime index page:** the installer builds `index.html` at runtime
-  in the top folder listing every active dashboard with role, ports
+- **Runtime index page:** the installer builds `dbug/workspace/index.html` at runtime
+  beside `dashboard.html` in the top pair listing every active dashboard with role, ports
   and live 3-server status. Scenario one: one naked sibling pair at
   root, the index presents/links only its single dashboard, no links
   to other projects. Scenario two: 2 up to 10 dashboards,

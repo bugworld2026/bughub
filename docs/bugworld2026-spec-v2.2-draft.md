@@ -781,7 +781,8 @@ Sandbox install/delete tested exit 0, six ports up then free.
 Update 2026-12-18 evening: five-cell allocation is implemented
 (portAllocator [9,8,7,6,5], zero-ending emergency only, 45 usable,
 tests 23 pass), per-project dashboards show only their own three
-servers (3 of 3), the installer builds a runtime index.html and
+servers (3 of 3), the installer builds a runtime dbug/workspace/index.html beside
+dashboard.html (index-location correction 2026-12-19) and
 opens only that page in the default browser (scenario one: single
 naked sibling pair at root; scenario two: 2-10 dashboards,
 project_0-9), and the PS1 scripts mirror the shell final state.

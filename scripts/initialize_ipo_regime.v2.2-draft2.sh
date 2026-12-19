@@ -1042,10 +1042,12 @@ bounded, system dirs excluded). --machine-scan reports it only;
 --scan-root <folder> is a test hook bounding the scan roots.
 Dashboard (Douglas, 2026-12-18): every instance gets
 dbug/workspace/dashboard.html (embedded in this installer, so a new
-user needs no dbug folder first). After a scenario-two install the
-a runtime index page (index.html in the top folder) is built listing
-every active dashboard (2 up to 10 in scenario two; one in scenario
-one), and only the index page is opened in the default browser, each
+user needs no dbug folder first). After an install
+a runtime index page is built listing every active dashboard (2 up to
+10 in scenario two; one in scenario one; in both cases the index sits
+at dbug/workspace/index.html next to dashboard.html — Dbug rulings
+2026-12-19), and only the index
+page is opened in the default browser, each
 dashboard (reached via its links) showing only its own project's
 three servers. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
 headless/no-display and browser failures never fail the install.
@@ -1868,17 +1870,23 @@ open_dashboard_pages() {
 }
 
 
-# Runtime index page (Douglas, 2026-12-18): a third page built by the
-# installer at runtime, from which the user may visit every active
-# dashboard page. Scenario one: one dashboard listed. Scenario two:
-# 2 up to 10 dashboards (project_0..9 as installed/active). Entries
-# arrive on stdin in the manifest pipe format:
+# Runtime index page (Douglas, 2026-12-18; location ruled by Dbug
+# 2026-12-19): a third page built by the installer at runtime, from
+# which the user may visit every active dashboard page. Both scenarios:
+# index at dbug/workspace/index.html next to dashboard.html. Scenario
+# one / standalone lists the one dashboard. Scenario two: index in the
+# top pair's dbug/workspace/ listing 2 up to 10 dashboards
+# (project_0..9 as installed/active), subsidiary links relative up and
+# across (../../bugworld_project_N/dbug/workspace/dashboard.html).
+# Entries arrive on stdin in the manifest pipe format:
 # pair|role|rank|parent|ubi|orch|parent_root|uci
+# Optional third argument "standalone"/"workspace" selects links
+# relative to dbug/workspace/.
 write_index_page() {
-    local _index_path="$1" _top_name="$2"
+    local _index_path="$1" _top_name="$2" _href_style="${3:-project}"
     python3 -c '
 import html, json, sys
-index_path, top_name = sys.argv[1], sys.argv[2]
+index_path, top_name, href_style = sys.argv[1], sys.argv[2], sys.argv[3]
 instances = []
 for line in sys.stdin:
     line = line.strip()
@@ -1886,7 +1894,10 @@ for line in sys.stdin:
     pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
     pair = int(pair)
     name = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
-    href = "dbug/workspace/dashboard.html" if pair == 1 else f"bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+    if href_style in ("standalone", "workspace"):
+        href = "dashboard.html" if pair == 1 else f"../../bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+    else:
+        href = "dbug/workspace/dashboard.html" if pair == 1 else f"bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
     instances.append({"name": name, "role": role, "pair_index": pair,
         "orchestrator_port": int(orch), "ubi_port": int(ubi),
         "uci_port": int(uci), "dashboard_href": href})
@@ -1938,7 +1949,7 @@ page = page.replace("__CARDS__", "\n".join(cards))
 page = page.replace("__JSON__", json.dumps(instances))
 open(index_path, "w").write(page)
 print(f"OK index page built at runtime: {index_path} ({len(instances)} dashboard(s) listed)")
-' "$_index_path" "$_top_name"
+' "$_index_path" "$_top_name" "$_href_style"
     log_ok "Index page: $_index_path"
 }
 
@@ -2127,13 +2138,14 @@ for e in servers:
 ' "$PROJECT_ROOT" "$PROJECT_NAME"
     log_ok "services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default"
     hierarchy_report "$PROJECT_ROOT" "$_top_role"
-    # Runtime index page (Douglas, 2026-12-18): built now, listing
-    # every active dashboard (2 up to 10 in scenario two), then open
-    # ONLY the index page in the default browser (Douglas correction
-    # 2026-12-18); dashboards are reached via its links. Guarded,
-    # never fatal.
-    printf '%s\n' "$_manifest_entries" | write_index_page "$PROJECT_ROOT/index.html" "$PROJECT_NAME"
-    open_dashboard_pages "$PROJECT_ROOT/index.html"
+    # Runtime index page (Douglas, 2026-12-18; location ruled by Dbug
+    # 2026-12-19): built now in the top pair's dbug/workspace/ next to
+    # dashboard.html, listing every active dashboard (2 up to 10 in
+    # scenario two), then open ONLY the index page in the default
+    # browser; dashboards are reached via its links. Guarded, never
+    # fatal.
+    printf '%s\n' "$_manifest_entries" | write_index_page "$PROJECT_ROOT/dbug/workspace/index.html" "$PROJECT_NAME" workspace
+    open_dashboard_pages "$PROJECT_ROOT/dbug/workspace/index.html"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
     log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
     log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
@@ -7039,11 +7051,13 @@ else
 fi
 log_ok "Dashboard: $WORKSPACE_ROOT/dashboard.html"
 if [ "$CHILD_TENANCY" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
-    # Scenario one / standalone: runtime index listing the one dashboard.
+    # Scenario one / standalone (Dbug ruling 2026-12-19): runtime index
+    # at dbug/workspace/index.html listing the one dashboard, opened in
+    # the default browser unless --no-open.
     _index_dir="$(dirname "$DBUG_ROOT")"
     printf '%s\n' "1|$HIERARCHY_ROLE|${SENIORITY_RANK:-0}|$_index_dir|${UBI_BOUND_PORT:-$UBI_PORT}|$ORCHESTRATOR_PORT||$UCI_PORT" \
-        | write_index_page "$_index_dir/index.html" "$TOP_FOLDER_NAME"
-    open_dashboard_pages "$_index_dir/index.html"
+        | write_index_page "$WORKSPACE_ROOT/index.html" "$TOP_FOLDER_NAME" standalone
+    open_dashboard_pages "$WORKSPACE_ROOT/index.html"
 fi
 log_ok "Tenancy folders: $DBUG_ROOT"
 log_ok "Control service folders: $BUGHUB_ROOT"

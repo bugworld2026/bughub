@@ -24,7 +24,7 @@ Outputs under `src-tauri\target\release\bundle\`: an MSI and an NSIS setup execu
 
 ## Sunday 2026-12-20 steps (BUGBASE PC1 / PC2 / PC3) — redraft validation
 
-Machines (all uppercase): BUGBASE PC1, BUGBASE PC2, BUGBASE PC3; the main machine is Windows 11 on BUGBASE PC2 (2026-12-18). Scenario one (root install, dominant `.bughub` Orchestrator at the root, unambiguous) is the Windows path; scenario two is proven on Linux. The PS1 scripts now mirror the 2026-12-18 Linux final state (`scripts/initialize_ipo_regime.ps1`, `scripts/delete_ipo_regime.ps1`): unelevated UCI materialised and activated (5004/5104), six running servers, `services_manifest.json` create-then-check recording all six, supervisor six-only (no Theia/canonical autostart), five-cell allocation, 5000-5999 safety lock, embedded per-project dashboards (own three servers, 3 of 3), runtime `index.html` via `Write-IndexPage` opened as the **only** browser page via `Start-Process` (`-NoOpen` skips), delete stopping UCI. All of it is **untested on Windows** until this Sunday run.
+Machines (all uppercase): BUGBASE PC1, BUGBASE PC2, BUGBASE PC3; the main machine is Windows 11 on BUGBASE PC2 (2026-12-18). Scenario one (root install, dominant `.bughub` Orchestrator at the root, unambiguous) is the Windows path; scenario two is proven on Linux. The PS1 scripts now mirror the 2026-12-18 Linux final state (`scripts/initialize_ipo_regime.ps1`, `scripts/delete_ipo_regime.ps1`): unelevated UCI materialised and activated (5004/5104), six running servers, `services_manifest.json` create-then-check recording all six, supervisor six-only (no Theia/canonical autostart), five-cell allocation, 5000-5999 safety lock, embedded per-project dashboards (own three servers, 3 of 3), runtime `dbug\workspace\index.html` beside `dashboard.html` via `Write-IndexPage` opened as the **only** browser page via `Start-Process` (`-NoOpen` skips), delete stopping UCI. All of it is **untested on Windows** until this Sunday run.
 
 Windows cross-compile from the Linux VM was not feasible on
 2026-12-16 (only the `x86_64-unknown-linux-gnu` Rust target is
@@ -108,8 +108,8 @@ never against a live pair:
   materialises `dbug/workspace/dashboard.html` into **every** instance
   with per-project config injection — each page shows **only its own
   project's three servers, 3 of 3**, with a sibling link.
-- **Runtime index page:** the installer builds `index.html` at runtime
-  in the top folder listing every active dashboard with role, ports
+- **Runtime index page:** the installer builds `dbug/workspace/index.html` at runtime
+  beside `dashboard.html` in the top pair listing every active dashboard with role, ports
   and live 3-server status. Scenario one: one naked sibling pair at
   root, the index presents/links only its single dashboard, no links
   to other projects. Scenario two: 2 up to 10 dashboards,

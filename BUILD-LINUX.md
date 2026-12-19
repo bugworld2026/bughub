@@ -69,8 +69,8 @@ Windows scenario one and PS1 mirroring follow on 2026-12-20.
   materialises `dbug/workspace/dashboard.html` into **every** instance
   with per-project config injection — each page shows **only its own
   project's three servers, 3 of 3**, with a sibling link.
-- **Runtime index page:** the installer builds `index.html` at runtime
-  in the top folder listing every active dashboard with role, ports
+- **Runtime index page:** the installer builds `dbug/workspace/index.html` at runtime
+  beside `dashboard.html` in the top pair listing every active dashboard with role, ports
   and live 3-server status. Scenario one: one naked sibling pair at
   root, the index presents/links only its single dashboard, no links
   to other projects. Scenario two: 2 up to 10 dashboards,
