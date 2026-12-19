@@ -61,7 +61,7 @@ Deletion removes the `dbug` and `.bughub` pair permanently, with no backup. The 
 Written for v1.2, 12 December 2026.
 
 - **PowerShell scripts, run directly:** initialization has run to completion on a clean test machine, and deletion likewise.
-- **Wrapper buttons:** the Rust/Tauri wrapper builds on Windows and produces MSI and NSIS installers. A dead-buttons fault was traced to one missing setting (`withGlobalTauri`) and fixed.
+- **Wrapper buttons (earlier Rust/Tauri wrapper):** the Rust/Tauri wrapper in `wrapper/` builds on Windows and produces MSI and NSIS installers. It is not the current v2.2 `BUGWORLD-Setup` executable: that is written in **Go** for Windows (`installer/windows/main.go`, embeds the PS1 pair, untested on Windows until 2026-12-20 BUGBASE PC1) and **C** for Linux (`installer/linux/main.c`, embeds the shell pair, install/delete tested exit 0, six servers healthy). Sources and scripts are shared on branch `initialize-ipo-regime-v2-2-draft`; binaries are shared via Google Drive, not committed. See spec v2.2 draft, "Installer executables and languages". A dead-buttons fault was traced to one missing setting (`withGlobalTauri`) and fixed.
 - **Deletion through the app:** proven on a clean test machine.
 - **Initialization through the app:** not yet proven. A PowerShell execution-policy block was found and fixed. After that, the six installer steps hung with no output; that attempt is accepted as a failure. We will try again, and this section will be updated with the result.
 - **Linux (bash):** included for testing and less proven than the PowerShell path, until a Linux tester reports back.

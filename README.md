@@ -2,18 +2,20 @@
 
 **Bugs are free !!!**
 
-DBUG is spelled without an e. This repository holds the installation files for BUGWORLD, open source: the initialization and deletion scripts, the technical explainer, build notes, and the full Rust/Tauri wrapper source created on Linux and built on Windows.
+DBUG is spelled without an e. This repository holds the installation files for BUGWORLD, open source: the initialization and deletion scripts, the technical explainer, build notes, the current installer executable sources (Go for Windows, C for Linux — see `installer/`), and the earlier full Rust/Tauri wrapper source created on Linux and built on Windows.
 
 If you are testing the Linux side, start with [BUILD-LINUX.md](BUILD-LINUX.md). Everything you need should be in this repository.
 
 ## Contents
 
 - `scripts/` — initialize and delete scripts (PowerShell and bash)
-- `wrapper/` — Rust/Tauri wrapper source: `src-tauri/src/main.rs`, Cargo files, `tauri.conf.json`, build script, web front end, icons, embedded scripts
+- `installer/windows/` — current `BUGWORLD-Setup.exe` source in **Go** (`main.go`, embeds the PS1 initialize/delete pair)
+- `installer/linux/` — current `BUGWORLD-Setup-Linux` source in **C** (`main.c`, embeds the shell initialize/delete pair)
+- `wrapper/` — earlier Rust/Tauri wrapper source (MSI/NSIS; not the current v2.2 Setup executable): `src-tauri/src/main.rs`, Cargo files, `tauri.conf.json`, build script, web front end, icons, embedded scripts
 - `docs/` — IPO regime technical explainer and build notes
 - `LICENSE` — Apache-2.0
 
-Built installers (`.msi`, `.exe`), `target/`, `node_modules/`, environment files and signing keys are not committed. Build from source.
+Built installers (`.msi`, `.exe`, `BUGWORLD-Setup-Linux`), `target/`, `node_modules/`, environment files and signing keys are not committed. Build from source, or pick up current binaries from the Google Drive folder "BUGWORLD installer 2026-12-19" (dbugproductions@gmail.com).
 
 ## Warning — deletion
 

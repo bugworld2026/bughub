@@ -869,3 +869,46 @@ of pull requests #2 (DO NOT MERGE until then), ahead of the
 Unelevated UCI materialise **and activate** was directed explicitly on
 2026-12-17 and is **not** the forgotten second initialize step.
 Spec §12 item 13 remains open.
+
+
+### Installer executables and languages (checked 2026-12-19, Douglas)
+
+Douglas does not mind which language the installer executables are
+written in, provided the files are shared in this repository and
+documented correctly here. The accurate position is:
+
+- **Earlier Rust/Tauri wrapper:** `wrapper/` in this repository holds
+  the full Rust/Tauri wrapper source (`src-tauri/src/main.rs`, Cargo
+  files, `tauri.conf.json`, web front end, icons, embedded scripts),
+  created on Linux and built on Windows, producing MSI and NSIS
+  installers. Deletion through that app was proven on a clean test
+  machine; initialization through it was not yet proven (see
+  `docs/IPO-REGIME.md`). It remains in the repository as the earlier
+  wrapper; it is **not** the current v2.2 pre-foundation
+  `BUGWORLD-Setup` executable.
+- **Current Windows executable:** `BUGWORLD-Setup.exe` is written in
+  **Go**. Source shared at `installer/windows/main.go` (with
+  `installer/windows/README.md` build instructions). It embeds the
+  current PowerShell pair `scripts/initialize_ipo_regime.ps1` and
+  `scripts/delete_ipo_regime.ps1`, offers Install/Delete/Quit plus
+  `--install`/`--delete`, extracts to a private per-run temporary
+  directory, and forwards arguments. Untested on Windows until
+  Sunday 2026-12-20 on BUGBASE PC1.
+- **Current Linux executable:** `BUGWORLD-Setup-Linux` is written in
+  **C**. Source shared at `installer/linux/main.c` (with
+  `installer/linux/README.md`). It embeds the current shell pair
+  `scripts/initialize_ipo_regime.v2.2-draft2.sh` and
+  `scripts/delete_ipo_regime.v2.2-draft2.sh`, extracts to a private
+  per-run mkdtemp directory (0700), and offers the same
+  menu/`--install`/`--delete` interface. Tested here: install and
+  delete exit 0, six servers healthy.
+- **Alignment rule:** shell script change → PS1 alignment → both
+  executables rebuilt, every time.
+- **Sharing:** installer sources and all current scripts are shared
+  on branch `initialize-ipo-regime-v2-2-draft` of
+  `bugworld2026/bughub`. Built binaries are **not** committed to the
+  repository; they are shared via the Google Drive folder
+  "BUGWORLD installer 2026-12-19" (dbugproductions@gmail.com) for
+  colleague pickup, with current SHA-256 hashes recorded in
+  report_0 / the Sunday checklist (hashes change on every rebuild,
+  so they are not frozen in this specification).
