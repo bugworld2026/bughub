@@ -812,22 +812,27 @@ Get-ChildItem -Path (Join-Path $DbugRoot 'workspace\sessions') -Recurse -Filter 
 }
 Stop-ServiceByPidFile -Label 'the control service' -PidFile $OrchestratorPidFile -MustContain @('main.js', $BugHubRoot)
 Stop-ServiceByPidFile -Label 'your server' -PidFile $UbiPidFile -MustContain @($DbugRoot, 'server.py')
-Stop-ServiceByPidFile -Label 'the unelevated UCI server' -PidFile $UciPidFile -MustContain @('uci-server.js', $BugHubRoot)
+# Grade 0 (2026-12-19): UCI runs from its PTS server.py under dbug root
+# (legacy installs used runtime uci-server.js); accept either proof.
+Stop-ServiceByPidFile -Label 'the unelevated UCI server' -PidFile $UciPidFile -MustContain @($DbugRoot, 'server.py', 'uci-server.js', $BugHubRoot)
 Start-Sleep -Seconds 1
 Write-HeartbeatDeleteRecord -PairParent (Split-Path -Parent $BugHubRoot) -Phase 'after'
 
 
-# Ports are read from this pair's own config, so 5000-series and
-# DBPA-bumped pairs are checked on their own ports. Fallback is the
-# historical root set.
-$PairPorts = @(2026, 2005, 5005)
+# PSP cascade: ports from this pair's runtime config / bughub config;
+# no hard-coded historical/year port fallback.
+$PairPorts = @()
+try {
+    $runtimeConfig = Get-Content -LiteralPath (Join-Path $DbugRoot 'workspace\config\bugworld-runtime.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+    $PairPorts = @([int]$runtimeConfig.ports.orchestrator, [int]$runtimeConfig.ports.unelevated_ubi, [int]$runtimeConfig.ports.unelevated_uci) | Select-Object -Unique
+} catch { }
 try {
     $pairConfig = Get-Content -LiteralPath (Join-Path $BugHubRoot 'config\bughub.json') -Raw -ErrorAction Stop | ConvertFrom-Json
     $configuredPorts = @([int]$pairConfig.control.listen_port, [int]$pairConfig.port_doctrine.unelevated_ubi_port) |
         Select-Object -Unique
-    if ($configuredPorts.Count -gt 0) { $PairPorts = $configuredPorts }
+    if ($configuredPorts.Count -gt 0) { $PairPorts = @($PairPorts + $configuredPorts) | Select-Object -Unique }
 } catch {
-    Write-Warn 'Could not read this pair''s config for its ports; checking the historical set 2026, 2005, 5005.'
+    if ($PairPorts.Count -eq 0) { Write-Warn 'Could not read this pair''s config for its ports; port checks will be skipped.' }
 }
 
 # 2. If a port is still busy, do NOT stop whatever is holding it. Stop and say who holds it.

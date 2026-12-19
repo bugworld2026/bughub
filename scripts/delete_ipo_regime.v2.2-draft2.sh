@@ -870,18 +870,27 @@ heartbeat_delete_record "$PARENT_DIR" after
 
 # 2. If a port is still busy, look at who holds it. Kill only our own
 #    process; anything else stops the script so a human can look.
-PAIR_PORTS="$(python3 - "$BUGHUB_ROOT/config/bughub.json" <<'EOF_PORTS'
+# PSP cascade: ports from runtime config / bughub config / port
+# binding record; no hard-coded year/canonical port fallback.
+PAIR_PORTS="$(python3 - "$BUGHUB_ROOT/config/bughub.json" "$DBUG_ROOT/workspace/config/bugworld-runtime.json" <<'EOF_PORTS'
 import json, sys
+ports = []
+try:
+    r = json.load(open(sys.argv[2]))
+    ports += [r["ports"]["orchestrator"], r["ports"]["unelevated_ubi"],
+              r["ports"]["unelevated_uci"]]
+except Exception:
+    pass
 try:
     c = json.load(open(sys.argv[1]))
-    ports = [c["control"]["listen_port"], c["port_doctrine"]["unelevated_ubi_port"]]
+    ports += [c["control"]["listen_port"], c["port_doctrine"]["unelevated_ubi_port"]]
     try:
         b = json.load(open(sys.argv[1].replace("bughub.json", "port-binding.json")))
         ports += [b["unelevated_uci_bound"], b["unelevated_ubi_bound"], b["orchestrator_bound"]]
     except Exception:
         pass
 except Exception:
-    ports = [2026, 2005, 5005]
+    pass
 print(" ".join(str(p) for p in dict.fromkeys(ports)))
 EOF_PORTS
 )"

@@ -1,6 +1,43 @@
 # =============================================================================
 # initialize_ipo_regime.ps1 — Windows mirror of initialize_ipo_regime.v2.2-draft2.sh
 # Douglas rulings 2026-12-18. Bugs are free !!!
+# PSP — Portable Services Principle of Bugworld (Dbug ruling
+# 2026-12-19 17:45-17:49 GMT; parity with the .sh): the memory wall
+# <type>/<GUID_BA>/<ENV>/ is installation-specific, so nothing
+# installation-specific (GUID_BA, GUID_CA, ENV, Bugworld year,
+# absolute paths, memory-wall segments, this pair's ports) is
+# hard-coded in generated service files or pages, including the
+# .bughub Orchestrator files, index/dashboard/tutorials.html and
+# tutorials_manifest.json. Values come from the runtime config
+# dbug\workspace\config\bugworld-runtime.json (+ .js mirror for
+# file:// pages; public/runtime values only) or the PSP cascade:
+# secrets-file presence (existence only) -> sessions\<GUID_BA>\
+# <ENV>\config\guid_ca.json -> sessions\<GUID_CA>\<ENV>\config ->
+# ata_state.json existence; yielding GUID_BA, ENV, GUID_CA, year.
+# Generic resolvers: dbug\workspace\config\psp_cascade.py and
+# psp-cascade.js; server.py and Orchestrator src\config.js embed
+# the cascade. Config-class files hold values; code/pages do not.
+# GRADE 0 (Dbug ruling 2026-12-19 17:36 GMT, parity with the .sh):
+# pre-foundation, unelevated (unelevated = NOT admin_role). Per unelevated
+# node row in the CLIENT bugbase (sessions\<GUID_CA>\<ENV>\db\bugbase.db,
+# table node_pts, grade TEXT; mirrored in pair .bughub\db\bugbase.db):
+# Grade 0 registered, 0.1 materialised (server.py at deterministic PTS),
+# 0.2 registered+materialised+activated (verified running). Grades 1/2/3
+# admin_role only. Services (incl. Orchestrator) NOT graded. No Python /
+# no terminal assumed possible: install succeeds, index opens, dashboard
+# shows servers not running + grade, tutorials.html explains Grade 0 /
+# no-Python / terminal + latest PowerShell from Microsoft. Env
+# BUGWORLD_SIMULATE_NO_PYTHON=1 simulates no Python for ACTIVATION only:
+# nodes stay Grade 0.1, not started, installer still succeeds; Node
+# Orchestrator may run. HONEST LIMITATION: installer generation still
+# uses Python in places, so truly no Python stops at dependency check
+# with explanation before changes. PTS deterministic BOTH UBI GUID_BA
+# and UCI GUID_CA: dbug\<type>\<base>\<ENV>\<char-dirs>\<derived>\mcp\
+# server.py. Classification NEVER blocks (OPEN-V22-5 closed): uppercase
+# superid; all digits id; lowercase/dash+digit openid; lowercase/dash
+# alias; agent is PARAM/admin-side. Enter defaults: this .ps1 scenario
+# ONE on Enter; .sh scenario two. Core three auto-start default yes;
+# optional/canonical services default no.
 # Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC1,
 # Windows 11). Scenario one = sibling pair .bughub+dbug at root (dominant
 # Orchestrator at root, unambiguous). Scenario two = non-root,
@@ -367,12 +404,19 @@ $Script:PythonCmd = $null
 foreach ($candidate in @('python', 'python3', 'py')) {
     if (Get-Command $candidate -ErrorAction SilentlyContinue) { $Script:PythonCmd = $candidate; break }
 }
-if (-not $Script:PythonCmd) {
+# Grade 0 / no-Python (Dbug 2026-12-19): simulate flag degrades the
+# ACTIVATION phase only (Grade 0.1, not started, install still succeeds).
+$Script:SimulateNoPython = ($env:BUGWORLD_SIMULATE_NO_PYTHON -eq '1')
+$Script:PythonForActivation = (-not $Script:SimulateNoPython)
+if ($Script:SimulateNoPython) {
+    Write-Warn 'BUGWORLD_SIMULATE_NO_PYTHON=1: simulating no Python for the activation phase. Unelevated UBI/UCI will be registered and materialised at Grade 0.1 and NOT started; this install can still succeed. See tutorials.html (Grade 0 / no Python).'
+}
+if (-not $Script:PythonCmd -and -not $Script:SimulateNoPython) {
     Write-Host ''
-    Write-Host 'This installer needs Python 3, and it is not installed on this computer.' -ForegroundColor Red
-    Write-Host 'What it is: Python 3 — the language this installer uses to make your secret codes and check your server file.'
-    Write-Host 'How to get it: download it from https://www.python.org/downloads/ (tick "Add Python to PATH" during setup).'
-    Write-Host 'Nothing has been changed. Please install it, then run this installer again.'
+    Write-Host 'Python 3 was not found on this computer.' -ForegroundColor Red
+    Write-Host 'What that means in Bugworld terms: without Python your unelevated UBI and UCI servers cannot run yet, so they would stay at Grade 0.1 (registered and materialised, not activated/running). Grade 0.2 needs the servers verified running. The dashboard and tutorials.html explain this and the copy-paste steps to install Python and start the servers.'
+    Write-Host 'Honest limitation of this draft: the installer generation phase itself still uses Python in places, so it cannot finish generating an install on a machine with truly no Python yet. Nothing has been changed.'
+    Write-Host 'How to get it: download it from https://www.python.org/downloads/ (tick "Add Python to PATH" during setup), open a fresh pwsh window, then run this installer again. Latest PowerShell: https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows'
     throw 'Python 3 is missing.'
 }
 if (-not (Test-Dependency 'node' 'Node.js — the program that runs the control service. You need version 22.5 or newer.' 'Download it from https://nodejs.org/en/download — pick the version for your computer (22.5 or newer).')) { throw 'Node.js is missing.' }
@@ -415,6 +459,10 @@ function Show-Usage {
     Write-Host 'Whole-machine scan runs before install (-MachineScan reports only;'
     Write-Host '-ScanRoot is a test hook). WINDOWS UNTESTED.'
     Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
+    Write-Host 'Enter at the fork defaults to scenario ONE in this .ps1 (the .sh defaults to scenario two); type NO for a chosen location.'
+    Write-Host 'Grade 0 (pre-foundation, unelevated = not admin_role): UBI/UCI Grade 0 registered, 0.1 materialised, 0.2 verified running; Grades 1/2/3 admin_role only; services not graded.'
+    Write-Host 'BUGWORLD_SIMULATE_NO_PYTHON=1 simulates no Python for activation: Grade 0.1, servers not started, installer still succeeds.'
+    Write-Host 'Core three (Orchestrator, unelevated UBI, unelevated UCI) auto-start by default yes.'
     Write-Host 'Hierarchy: root .bughub is the dominant number one boss; otherwise'
     Write-Host 'the top project folder Orchestrator is dominant, subsidiaries defer up.'
     Write-Host 'You must type INITIALIZE IPO REGIME.'
@@ -463,19 +511,21 @@ function Test-Fsc62Identifier {
     return $true
 }
 
-# Get-NodeTypeForGuidBA (CORRECTION Dbug 2026-12-16, OPEN-V22-5):
-# uppercase letter present => 'superid'; all digits => 'id'; every
-# other character mix => $null, because its node type is not yet
-# defined in the pre-foundation documentation and no type is invented
-# here. -cmatch is case-sensitive, so [A-Z] classes are exact.
-# Probability: no-uppercase in 11 chars over the 63-char alphabet is
-# about (37/63)^11 = 0.29% (~3 in 1,000 installs); all-digits is
-# (10/63)^11, about 1.6e-9.
+# Get-NodeTypeForGuid: NEVER-BLOCK classification (OPEN-V22-5 closed by
+# Dbug ruling 2026-12-19). Deterministic, identical to the .sh: uppercase
+# present => superid; all digits => id; lowercase/dash with a digit =>
+# openid; lowercase/dash only => alias. (agent = PARAM/admin-side type.)
+# Always returns a type; classification never stops install.
+function Get-NodeTypeForGuid {
+    param([string]$BaseName)
+    if ($BaseName -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') { return 'superid' }
+    if ($BaseName -cmatch '^[0123456789]+$') { return 'id' }
+    if ($BaseName -cmatch '[0123456789]') { return 'openid' }
+    return 'alias'
+}
 function Get-NodeTypeForGuidBA {
     param([string]$GuidBA)
-    if ($GuidBA -cmatch '[ABCDEFGHIJKLMNOPQRSTUVWXYZ]') { return 'superid' }
-    if ($GuidBA -cmatch '^[0123456789]+$') { return 'id' }
-    return $null
+    return Get-NodeTypeForGuid $GuidBA
 }
 
 $GuidA = New-Fsc62Identifier
@@ -490,12 +540,12 @@ $GuidCA = $GuidC.Substring(0, 11)
 if (-not (Test-Fsc62Identifier $GuidBA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 if (-not (Test-Fsc62Identifier $GuidCA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 
-# Classify the Bugworld node (GUID_BA) now, before anything is created
-# for this tenancy (OPEN-V22-5). GUID_BA is public, so naming it in the
-# stop message reveals no secret. GUID_CA is not classified: whether
-# the same derivation applies to the client node is OPEN.
-$UbiNodeType = Get-NodeTypeForGuidBA $GuidBA
-if (-not $UbiNodeType) { Write-Fatal "Your new public Bugworld code is $GuidBA. Its character mix has no node type defined yet in the pre-foundation documentation (an uppercase letter would make it a superid node; all digits would make it an id node; other mixes are still to be defined). This draft does not invent a type, so it is stopping before creating this tenancy. This happens to roughly 3 installs in 1,000. Nothing for this tenancy has been created; running the installer again will make a fresh code. This behaviour is flagged for a design ruling before the documentation hard-lock on 2026-12-22 (OPEN-V22-5)." }
+# Classify BOTH unelevated nodes (Grade 0, Dbug 2026-12-19): UBI from
+# GUID_BA, UCI from GUID_CA, same never-block rules. Unelevated = NOT
+# admin_role; Grades 1/2/3 admin_role only.
+$UbiNodeType = Get-NodeTypeForGuid $GuidBA
+$UciNodeType = Get-NodeTypeForGuid $GuidCA
+Write-Info "Unelevated node types (never-block classification): UBI GUID_BA $GuidBA => $UbiNodeType; UCI GUID_CA $GuidCA => $UciNodeType. Both start at Grade 0 (registered) in the client bugbase."
 
 # Instance UUID for the machine database: the PRIMARY instance row this
 # installer records (for the 5005 bootstrap lease) and the node_pts row
@@ -925,10 +975,10 @@ function Resolve-Fork {
         Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
         Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
         Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports.'
-        $answer = (Read-Host 'Install at the root? Press Enter for yes (root), or type NO for a chosen location').Trim()
+        $answer = (Read-Host 'Install at the root (scenario one, the .ps1 Enter default)? Press Enter for yes, or type NO for scenario two at a chosen location').Trim()
         if ($answer -eq '' -or $answer -in @('YES','yes','Y','y')) { $Script:ForkMode = 'root' }
         elseif ($answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
-        else { Write-Fatal 'Please answer Enter (root) or NO (chosen location). Nothing has been changed.' }
+        else { Write-Fatal 'Please answer Enter (scenario one, root) or NO (scenario two, chosen location). Nothing has been changed.' }
     }
     if ($Script:ForkMode -eq 'root') {
         $rootParent = $RootParent.TrimEnd('\')
@@ -1113,6 +1163,274 @@ function Open-DashboardPages {
 # Tutorials placeholder (Douglas, 2026-12-19): mirrors
 # write_tutorials_page in the shell. dbug\workspace\tutorials.html beside
 # index.html/dashboard.html in EVERY instance; index/dashboard link to it.
+
+# PSP runtime config + cascade resolvers (Dbug 2026-12-19; .sh parity).
+# Writes dbug\workspace\config\bugworld-runtime.json (+ .js mirror)
+# with ONLY public/runtime values and relative paths, plus the generic
+# psp_cascade.py / psp-cascade.js resolvers. Preserves instances list.
+function Get-RelativePts {
+    param([string]$BaseName, [string]$NodeType, [string]$EnvName)
+    $code = if ($BaseName.Length % 2 -eq 1) { $BaseName + '-' } else { $BaseName }
+    $parts = @('dbug', $NodeType, $BaseName, $EnvName) + ($code.ToCharArray() | ForEach-Object { [string]$_ }) + @($code.Substring($code.Length - 2), 'mcp', 'server.py')
+    return ($parts -join '/')
+}
+function Write-RuntimeConfig {
+    param([string]$Name, [string]$SiblingName, [string]$SiblingHref)
+    $cfgDir = Join-Path $WorkspaceRoot 'config'
+    New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+    $cfgPath = Join-Path $cfgDir 'bugworld-runtime.json'
+    $uciPort = [int]$Script:UbiPort - 1
+    $cfg = [ordered]@{
+        schema_version = 1
+        psp = 'Portable Services Principle of Bugworld: services/pages read this runtime config or derive values by the PSP cascade; nothing installation-specific is hard-coded in them.'
+        name = $Name; role = $Script:HierarchyRole
+        siblingName = $SiblingName; siblingHref = $SiblingHref
+        guid_ba = $GuidBA; guid_ca = $GuidCA; env = $Environment
+        bugworld_year = [int]$Script:BugworldYear
+        github_org = "bugworld$($Script:BugworldYear)"
+        fork_mode = $Script:ForkMode
+        pair_index = $(if ($PairIndex -gt 0) { $PairIndex } else { $null })
+        ports = [ordered]@{ orchestrator = [int]$Script:OrchestratorPort; unelevated_ubi = [int]$Script:UbiPort; unelevated_uci = $uciPort; dominant_orchestrator = [int]$Script:OrchestratorPort }
+        orchestratorPort = [int]$Script:OrchestratorPort; ubiPort = [int]$Script:UbiPort; uciPort = $uciPort
+        dominantOrchestratorPort = [int]$Script:OrchestratorPort
+        nodes = [ordered]@{
+            unelevated_ubi = [ordered]@{ role = 'UNELEVATED_UBI'; base_name = $GuidBA; type = $UbiNodeType; port = [int]$Script:UbiPort; canonical_port = 2005; port_ending = 5; pts_relative = (Get-RelativePts $GuidBA $UbiNodeType $Environment) }
+            unelevated_uci = [ordered]@{ role = 'UNELEVATED_UCI'; base_name = $GuidCA; type = $UciNodeType; port = $uciPort; canonical_port = 2004; port_ending = 4; pts_relative = (Get-RelativePts $GuidCA $UciNodeType $Environment) }
+        }
+        relative_paths = [ordered]@{
+            workspace = 'dbug/workspace'; config_dir = 'dbug/workspace/config'
+            runtime_config = 'dbug/workspace/config/bugworld-runtime.json'
+            secrets_file = 'dbug/workspace/.secrets/bugworld_session_vault.json'
+            bugworld_session_config = "dbug/workspace/sessions/$GuidBA/$Environment/config"
+            client_session_config = "dbug/workspace/sessions/$GuidCA/$Environment/config"
+            client_ata_state = "dbug/workspace/sessions/$GuidCA/$Environment/config/ata_state.json"
+            tutorials_manifest = 'dbug/workspace/tutorials/tutorials_manifest.json'
+        }
+    }
+    if (Test-Path -LiteralPath $cfgPath) {
+        try {
+            $old = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+            if ($old.instances) { $cfg['instances'] = $old.instances }
+        } catch { }
+    }
+    $json = $cfg | ConvertTo-Json -Depth 6
+    [System.IO.File]::WriteAllText($cfgPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText((Join-Path $cfgDir 'bugworld-runtime.js'), "window.BUGWORLD_RUNTIME = $json;`n", (New-Object System.Text.UTF8Encoding($false)))
+    $pspPy = @'
+#!/usr/bin/env python3
+"""PSP cascade resolver (Portable Services Principle of Bugworld).
+
+Generic: contains no installation-specific values. Placed in (or run
+against) any Bugworld installation it derives GUID_BA, ENV, GUID_CA,
+the Bugworld year, ports and node PTS paths by cascade:
+  1. locate the pair root by walking up from a start path looking for
+     dbug/workspace/ (or .bughub/ beside dbug/);
+  2. secrets file presence: dbug/workspace/.secrets/
+     bugworld_session_vault.json must exist (existence ONLY; secret
+     values are never read);
+  3. Bugworld config for GUID_CA: sessions/<GUID_BA>/<ENV>/config/
+     guid_ca.json (public) yields GUID_BA (folder), ENV (folder) and
+     GUID_CA (file);
+  4. client config folder sessions/<GUID_CA>/<ENV>/config, checking
+     ata_state.json existence there (empty = pre-foundation);
+  5. Bugworld year / ports / node types from the runtime config
+     dbug/workspace/config/bugworld-runtime.json, falling back to
+     .bughub/config.json / .bughub/config/bughub.json for the year.
+Usage: python3 psp_cascade.py [start-path]  -> JSON on stdout.
+"""
+import glob
+import json
+import os
+import sys
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def find_pair_root(start):
+    cur = os.path.abspath(start)
+    if os.path.isfile(cur):
+        cur = os.path.dirname(cur)
+    while True:
+        if os.path.isdir(os.path.join(cur, "dbug", "workspace")):
+            return cur
+        if os.path.basename(cur) == "dbug" and os.path.isdir(
+                os.path.join(cur, "workspace")):
+            return os.path.dirname(cur)
+        if os.path.basename(cur) == "workspace" and os.path.basename(
+                os.path.dirname(cur)) == "dbug":
+            return os.path.dirname(os.path.dirname(cur))
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
+def _rel_pts(base, ntype, env):
+    code = base + "-" if len(base) % 2 == 1 else base
+    return "/".join(["dbug", ntype, base, env] + list(code) +
+                    [code[-2:], "mcp", "server.py"])
+
+
+def resolve(start=None):
+    start = start or os.path.dirname(os.path.abspath(__file__))
+    pair = find_pair_root(start)
+    if not pair:
+        raise SystemExit("PSP cascade: no Bugworld pair root above %s" % start)
+    workspace = os.path.join(pair, "dbug", "workspace")
+    secrets = os.path.join(workspace, ".secrets",
+                           "bugworld_session_vault.json")
+    secrets_present = os.path.isfile(secrets)  # presence only, never read
+    runtime = _read_json(os.path.join(
+        workspace, "config", "bugworld-runtime.json")) or {}
+    # Cascade step 3: Bugworld config guid_ca.json under sessions/.
+    ba = env = ca = None
+    for pointer in sorted(glob.glob(os.path.join(
+            workspace, "sessions", "*", "*", "config", "guid_ca.json"))):
+        data = _read_json(pointer) or {}
+        if data.get("GUID_CA"):
+            parts = pointer.split(os.sep)
+            ba, env, ca = parts[-4], parts[-3], data["GUID_CA"]
+            break
+    if not ca:  # fall back to runtime config public values
+        ba = runtime.get("guid_ba"); ca = runtime.get("guid_ca")
+        env = runtime.get("env")
+    if not (ba and ca and env is not None):
+        raise SystemExit("PSP cascade: could not derive GUID_BA/ENV/GUID_CA")
+    env = str(env)
+    client_config = os.path.join(workspace, "sessions", ca, env, "config")
+    ata_state = os.path.join(client_config, "ata_state.json")
+    year = runtime.get("bugworld_year")
+    if not year:
+        for cand in (os.path.join(pair, ".bughub", "config.json"),
+                     os.path.join(pair, ".bughub", "config", "bughub.json")):
+            data = _read_json(cand) or {}
+            year = data.get("bugworld_year") or (
+                data.get("orchestrator") or {}).get("year_port")
+            if year:
+                break
+    nodes = runtime.get("nodes") or {}
+    out_nodes = {}
+    for key, base in (("unelevated_ubi", ba), ("unelevated_uci", ca)):
+        node = dict(nodes.get(key) or {})
+        ntype = node.get("type")
+        rel = node.get("pts_relative")
+        if not rel and ntype:
+            rel = _rel_pts(base, ntype, env)
+        out_nodes[key] = {
+            "base_name": base, "type": ntype,
+            "port": node.get("port"), "pts_relative": rel,
+            "pts_path": os.path.join(pair, rel) if rel else None,
+            "pts_exists": bool(rel) and os.path.isfile(os.path.join(pair, rel)),
+        }
+    return {
+        "psp_cascade": ["secrets_file_presence", "bugworld_config_guid_ca",
+                        "client_config_folder", "ata_state_existence"],
+        "pair_root": pair, "secrets_file_present": secrets_present,
+        "guid_ba": ba, "guid_ca": ca, "env": env,
+        "bugworld_year": int(year) if year else None,
+        "github_org": ("bugworld%d" % int(year)) if year else None,
+        "client_config_dir": client_config,
+        "ata_state_path": ata_state,
+        "ata_state_present": os.path.isfile(ata_state),
+        "ports": runtime.get("ports") or {},
+        "nodes": out_nodes,
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(resolve(sys.argv[1] if len(sys.argv) > 1 else None),
+                     indent=2))
+'@
+    $pspJs = @'
+'use strict';
+/* PSP cascade resolver (Portable Services Principle of Bugworld).
+   Generic: no installation-specific values. Same cascade as
+   psp_cascade.py: secrets-file presence (existence only, secret
+   values never read) -> sessions/<GUID_BA>/<ENV>/config/guid_ca.json
+   -> sessions/<GUID_CA>/<ENV>/config -> ata_state.json existence;
+   yields GUID_BA, ENV, GUID_CA, Bugworld year, ports, PTS paths.
+   Usage: node psp-cascade.js [start-path]  -> JSON on stdout.
+   Or: const { resolveCascade } = require('./psp-cascade.js'); */
+const fs = require('node:fs');
+const path = require('node:path');
+function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
+function findPairRoot(start) {
+  let cur = path.resolve(start);
+  try { if (fs.statSync(cur).isFile()) cur = path.dirname(cur); } catch (e) {}
+  while (true) {
+    if (fs.existsSync(path.join(cur, 'dbug', 'workspace'))) return cur;
+    if (path.basename(cur) === 'dbug' && fs.existsSync(path.join(cur, 'workspace'))) return path.dirname(cur);
+    if (path.basename(cur) === 'workspace' && path.basename(path.dirname(cur)) === 'dbug') return path.dirname(path.dirname(cur));
+    const parent = path.dirname(cur);
+    if (parent === cur) return null;
+    cur = parent;
+  }
+}
+function relPts(base, type, env) {
+  const code = base.length % 2 === 1 ? base + '-' : base;
+  return ['dbug', type, base, env].concat(code.split(''), [code.slice(-2), 'mcp', 'server.py']).join('/');
+}
+function resolveCascade(start) {
+  const pair = findPairRoot(start || __dirname);
+  if (!pair) throw new Error('PSP cascade: no Bugworld pair root above ' + (start || __dirname));
+  const workspace = path.join(pair, 'dbug', 'workspace');
+  const secretsPresent = fs.existsSync(path.join(workspace, '.secrets', 'bugworld_session_vault.json'));
+  const runtime = readJson(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
+  let ba = null, env = null, ca = null;
+  const sessions = path.join(workspace, 'sessions');
+  if (fs.existsSync(sessions)) {
+    outer: for (const b of fs.readdirSync(sessions).sort()) {
+      const bDir = path.join(sessions, b);
+      if (!fs.statSync(bDir).isDirectory()) continue;
+      for (const e of fs.readdirSync(bDir).sort()) {
+        const data = readJson(path.join(bDir, e, 'config', 'guid_ca.json'));
+        if (data && data.GUID_CA) { ba = b; env = e; ca = data.GUID_CA; break outer; }
+      }
+    }
+  }
+  if (!ca) { ba = runtime.guid_ba; ca = runtime.guid_ca; env = runtime.env; }
+  if (!ba || !ca || env === null || env === undefined) throw new Error('PSP cascade: could not derive GUID_BA/ENV/GUID_CA');
+  env = String(env);
+  const clientConfig = path.join(workspace, 'sessions', ca, env, 'config');
+  const ataState = path.join(clientConfig, 'ata_state.json');
+  let year = runtime.bugworld_year || null;
+  if (!year) {
+    for (const cand of [path.join(pair, '.bughub', 'config.json'), path.join(pair, '.bughub', 'config', 'bughub.json')]) {
+      const d = readJson(cand) || {};
+      year = d.bugworld_year || (d.orchestrator || {}).year_port || null;
+      if (year) break;
+    }
+  }
+  const nodes = {};
+  for (const [key, base] of [['unelevated_ubi', ba], ['unelevated_uci', ca]]) {
+    const node = (runtime.nodes || {})[key] || {};
+    const rel = node.pts_relative || (node.type ? relPts(base, node.type, env) : null);
+    nodes[key] = { base_name: base, type: node.type || null, port: node.port || null,
+      pts_relative: rel, pts_path: rel ? path.join(pair, rel) : null,
+      pts_exists: rel ? fs.existsSync(path.join(pair, rel)) : false };
+  }
+  return { psp_cascade: ['secrets_file_presence', 'bugworld_config_guid_ca', 'client_config_folder', 'ata_state_existence'],
+    pair_root: pair, secrets_file_present: secretsPresent,
+    guid_ba: ba, guid_ca: ca, env, bugworld_year: year ? Number(year) : null,
+    github_org: year ? 'bugworld' + year : null,
+    client_config_dir: clientConfig, ata_state_path: ataState,
+    ata_state_present: fs.existsSync(ataState),
+    ports: runtime.ports || {}, nodes };
+}
+if (require.main === module) console.log(JSON.stringify(resolveCascade(process.argv[2]), null, 2));
+module.exports = { resolveCascade, findPairRoot };
+'@
+    [System.IO.File]::WriteAllText((Join-Path $cfgDir 'psp_cascade.py'), $pspPy, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText((Join-Path $cfgDir 'psp-cascade.js'), $pspJs, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Ok "PSP runtime config + cascade resolvers: $cfgPath (+ .js mirror, psp_cascade.py, psp-cascade.js)"
+}
+
 function Write-TutorialsPage {
     param([string]$TutorialsPath)
     $wsDir = Split-Path -Parent $TutorialsPath
@@ -1159,14 +1477,124 @@ PTS in the client bugbase, materialising servers, running them and stopping
 them &mdash; by copying and pasting templates into your terminal
 (PowerShell on Windows, shell on Linux). Later, the script writer service
 will provide those scripts for you.</p>
+<section class="card"><h2>Grade 0 &mdash; where every unelevated node starts</h2>
+<p>In pre-foundation (the Initial Probationary Onboarding regime) your two
+unelevated nodes &mdash; <strong>UNELEVATED_UBI</strong> and
+<strong>UNELEVATED_UCI</strong> &mdash; are graded in the
+<strong>Grade 0</strong> family. <em>Unelevated</em> means
+<strong>not admin_role</strong>. Grades 1, 2 and 3 belong to the
+admin_role/foundation side only; they do not apply yet. Services
+(including the Orchestrator) are <strong>not graded</strong> &mdash; the
+dashboard shows them simply as running or not running.</p>
+<ul>
+<li><strong>Grade 0</strong> &mdash; registered: the unelevated node row
+exists in your client bugbase
+(<code>sessions/&lt;GUID_CA&gt;/&lt;ENV&gt;/db/bugbase.db</code>,
+table <code>node_pts</code>). This needs no Python and no terminal.</li>
+<li><strong>Grade 0.1</strong> &mdash; materialised: the node's
+<code>server.py</code> file has been written at the end of its PTS
+(Path To Server: <code>dbug/&lt;type&gt;/&lt;base_name&gt;/&lt;ENV&gt;/&hellip;/mcp/server.py</code>),
+but the server is <strong>not running</strong> yet.</li>
+<li><strong>Grade 0.2</strong> &mdash; registered + materialised +
+activated: the server is running and has been verified answering its
+health check.</li>
+</ul>
+<p><strong>If you have no Python:</strong> that is fine &mdash; you are
+not stuck and nothing is broken. Your install still succeeds, this page
+and the dashboard still open, and your nodes sit safely at
+<strong>Grade 0.1</strong> with the dashboard showing the unelevated
+UBI/UCI servers <strong>not running</strong>. The servers are Python
+programs, so they cannot run until Python is installed. Install Python
+(steps below), then start each <code>server.py</code> (copy-paste steps
+below); once a server answers its health check it is Grade 0.2.
+Honest note for this draft: the installer's own generation phase still
+uses Python, so a machine with truly no Python at all is told so clearly
+before anything is changed &mdash; install Python first, then run Setup
+again.</p>
+<p><strong>New to all this?</strong> That is expected &mdash; this page
+assumes you know almost nothing, and that is fine. The Linux steps use
+basic Debian/Ubuntu wording, but the same ideas work on any Linux
+distribution (your terminal and package names may differ slightly).
+Take it one small step at a time; you cannot break Bugworld by reading
+this page or by opening a terminal. If you get stuck or want someone to
+walk beside you step by step, get an AI assistant such as
+<strong>Muse</strong> to guide you &mdash; paste it the exact words on
+your screen and ask what they mean.</p>
+<h3>Opening a terminal (you may never have used one)</h3>
+<p>A terminal is a window where you type or paste a command and press
+Enter to run it. You do not need to learn it all at once: open it,
+copy a snippet from this page, paste it in, press Enter, and read what
+it prints. Pasting: right-click in the terminal window and choose
+Paste, or press Ctrl+Shift+V on Linux / Ctrl+V in Windows Terminal and
+PowerShell.</p>
+<h3>Windows &mdash; get the latest PowerShell (official Microsoft)</h3>
+<p>Download and install the latest PowerShell from Microsoft's official
+page: <a href="https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows">Install PowerShell on Windows &mdash; Microsoft Learn</a>
+(<code>https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows</code>).
+The easiest way is WinGet: open the PowerShell or Windows Terminal you
+already have, paste this, and press Enter:</p>
+<pre>winget install --id Microsoft.PowerShell --source winget</pre>
+<p>Alternatives on that Microsoft page: the MSI installer package, or
+the Microsoft Store. Afterwards open the new PowerShell (its command is
+<code>pwsh</code> &mdash; search the Start menu for PowerShell, or type
+<code>pwsh</code> and press Enter) and check the version by pasting:</p>
+<pre>$PSVersionTable.PSVersion</pre>
+<p>To check/install Python on Windows, paste
+<code>python --version</code>; if it is missing, install it from
+<code>https://www.python.org/downloads/</code> (tick
+&ldquo;Add Python to PATH&rdquo;), then open a fresh <code>pwsh</code>
+window and check again.</p>
+<h3>Linux &mdash; your terminal is already built in</h3>
+<p>Linux already has a terminal: press <strong>Ctrl+Alt+T</strong>, or
+open <strong>GNOME Terminal</strong> (Ubuntu/GNOME) or
+<strong>Konsole</strong> (KDE) from your applications menu. It runs a
+shell such as <strong>bash</strong> or <strong>zsh</strong>. You do
+<strong>not</strong> need Git Bash on Linux &mdash; Git Bash is a
+Windows thing. Paste a snippet with Ctrl+Shift+V and press Enter.
+Check Python with:</p>
+<pre>python3 --version</pre>
+<p>If Python is missing on Ubuntu/Debian, paste:</p>
+<pre>sudo apt update &amp;&amp; sudo apt install python3</pre>
+<h3>Next steps: start your Grade 0.1 servers (copy-paste)</h3>
+<p>Your dashboard shows each node's grade and whether its server is
+running. To move a node from Grade 0.1 to Grade 0.2, start its
+<code>server.py</code> from the PTS path recorded for it in the client
+bugbase / shown by the installer. Linux shell example (replace the path
+with your node's own <code>server.py</code> path; do this once for UBI
+and once for UCI, in separate terminal windows):</p>
+<pre>python3 /path/to/your/dbug/&lt;type&gt;/&lt;base_name&gt;/&lt;ENV&gt;/&hellip;/mcp/server.py</pre>
+<p>Windows PowerShell (<code>pwsh</code>) example:</p>
+<pre>python C:\path\to\your\dbug\&lt;type&gt;\&lt;base_name&gt;\&lt;ENV&gt;\&hellip;\mcp\server.py</pre>
+<p>Leave that terminal window open while the server runs; closing it or
+pressing Ctrl+C stops the server (the node falls back to not running
+until started again). Then refresh the dashboard: a server that answers
+shows running, and its node is Grade 0.2.</p>
+</section>
 <section class="card"><h2>00 &mdash; Download tutorials</h2>
-<p>Your first tutorial: download the tutorials from
-<code>bugworld2026/dbug</code> into <code>workspace/tutorials/</code>
-(beside <code>sessions/</code>) and refresh this list. Open a terminal in
-your <code>dbug/workspace</code> folder and copy-paste one snippet.
+<p>Your first tutorial: download the latest tutorials from GitHub, from
+the organisation for the <strong>current Bugworld year</strong>:
+<code><span class="bw-org">bugworld&lt;year&gt;</span>/dbug</code>, path
+<code>dbug/workspace/tutorials</code> in that repository. The
+organisation is <code>bugworld&lt;year&gt;</code> for the Bugworld year
+recorded in your runtime config
+(<code>dbug/workspace/config/bugworld-runtime.json</code>) &mdash;
+currently <strong>Bugworld <span class="bw-year">&lt;year&gt;</span></strong>
+for this installation. Nothing about the year is hard-coded in this
+page (PSP &mdash; Portable Services Principle): the page reads the
+runtime config when it opens, and each snippet below reads the same
+runtime config when you run it, so after a Chinese New Year transition
+updates the runtime config the snippets follow automatically. The
+<code>tutorials_manifest.json</code> there is updated with the latest tutorials inventory; the snippet downloads it (and the tutorials it
+lists) into your <code>workspace/tutorials/</code> folder, beside
+<code>sessions/</code> inside <code>workspace/</code>, and then you
+refresh this list. Open a terminal in your
+<code>dbug/workspace</code> folder and copy-paste one snippet.
 Run it again any time to update; nothing else is touched.</p>
 <h3>Windows &mdash; PowerShell</h3>
-<pre>$base=&#x27;https://raw.githubusercontent.com/bugworld2026/dbug/main/workspace/tutorials&#x27;
+<pre>$cfg=Get-Content config/bugworld-runtime.json -Raw | ConvertFrom-Json
+$bugworldYear=$cfg.bugworld_year  # from your runtime config, never hard-coded
+$org=&quot;bugworld$bugworldYear&quot;
+$base=&quot;https://raw.githubusercontent.com/$org/dbug/main/workspace/tutorials&quot;
 New-Item -ItemType Directory -Force tutorials | Out-Null
 $m=Invoke-RestMethod &quot;$base/tutorials_manifest.json&quot;
 $m | ConvertTo-Json -Depth 5 | Set-Content tutorials/tutorials_manifest.json
@@ -1176,7 +1604,10 @@ $m.tutorials | ForEach-Object { Invoke-WebRequest &quot;$base/$($_.href -replace
 <h3>Linux &mdash; shell</h3>
 <pre>python3 - &lt;&lt;&#x27;PY&#x27;
 import json, urllib.request, pathlib
-base=&#x27;https://raw.githubusercontent.com/bugworld2026/dbug/main/workspace/tutorials&#x27;
+cfg=json.load(open(&#x27;config/bugworld-runtime.json&#x27;))
+bugworld_year=cfg[&#x27;bugworld_year&#x27;]  # from your runtime config, never hard-coded
+org=f&#x27;bugworld{bugworld_year}&#x27;
+base=f&#x27;https://raw.githubusercontent.com/{org}/dbug/main/workspace/tutorials&#x27;
 pathlib.Path(&#x27;tutorials&#x27;).mkdir(exist_ok=True)
 m=json.load(urllib.request.urlopen(base+&#x27;/tutorials_manifest.json&#x27;))
 pathlib.Path(&#x27;tutorials/tutorials_manifest.json&#x27;).write_text(json.dumps(m,indent=2))
@@ -1193,6 +1624,7 @@ PY</pre>
 <p><a href="index.html">BUGWORLD Index</a> &middot;
 <a href="dashboard.html">Dashboard</a></p>
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script src="config/bugworld-runtime.js"></script>
 <script src="tutorials/tutorials_manifest.js"></script>
 <script>
 // Canonical list: tutorials/tutorials_manifest.json (edit that; regenerate
@@ -1200,6 +1632,10 @@ PY</pre>
 // under file:// this page uses the .js mirror loaded above; served over
 // http(s) it fetches the canonical JSON. Adding tutorials therefore never
 // requires touching index.html, dashboard.html or this page.
+// PSP: year/org derived at runtime from config/bugworld-runtime.js.
+(function(){const r=window.BUGWORLD_RUNTIME||{};const y=r.bugworld_year;
+ if(y){document.querySelectorAll('.bw-year').forEach(e=>e.textContent=y);
+ document.querySelectorAll('.bw-org').forEach(e=>e.textContent='bugworld'+y);}})();
 let TUTORIALS=[];
 function render(){
   const q=document.getElementById('q').value.toLowerCase();
@@ -1225,19 +1661,30 @@ document.getElementById('q').addEventListener('input',render);
 load();
 </script></body></html>
 '@
+    # PSP: no year/GUID/ENV substituted into this page; it reads the
+    # runtime config at open/run time (see .sh parity note).
     [System.IO.File]::WriteAllText($TutorialsPath, $page, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Ok "Tutorials page + empty manifest: $TutorialsPath ; $tutDir\tutorials_manifest.json"
+    Write-Ok "Tutorials page (PSP generic; year/org from runtime config at runtime) + empty manifest: $TutorialsPath ; $tutDir\tutorials_manifest.json (beside sessions/)"
 }
 
 function Write-IndexPage {
     param([string]$IndexPath, [array]$Instances)
-    $cards = ''
-    foreach ($i in $Instances) {
-        $cards += "<section class=`"card`" data-orch=`"$($i.orchestrator_port)`" data-ubi=`"$($i.ubi_port)`" data-uci=`"$($i.uci_port)`"><h2>$($i.name) <span class=`"role`">$($i.role.ToUpper())</span></h2><p>Orchestrator $($i.orchestrator_port) &middot; UBI $($i.ubi_port) &middot; UCI $($i.uci_port)</p><p class=`"status`">Checking servers&hellip;</p><p><a href=`"$($i.dashboard_href)`">Open dashboard</a></p></section>`n"
+    # PSP: instance list is runtime config, not page content.
+    $cfgDir = Join-Path (Split-Path -Parent $IndexPath) 'config'
+    New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+    $cfgPath = Join-Path $cfgDir 'bugworld-runtime.json'
+    $cfg = [ordered]@{}
+    if (Test-Path -LiteralPath $cfgPath) {
+        try {
+            $old = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+            foreach ($prop in $old.PSObject.Properties) { $cfg[$prop.Name] = $prop.Value }
+        } catch { }
     }
-    $json = $Instances | ConvertTo-Json -Depth 4
-    if ($Instances.Count -eq 1) { $json = "[$json]" }
-    $page = @"
+    $cfg['instances'] = $Instances
+    $json = $cfg | ConvertTo-Json -Depth 6
+    [System.IO.File]::WriteAllText($cfgPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText((Join-Path $cfgDir 'bugworld-runtime.js'), "window.BUGWORLD_RUNTIME = $json;`n", (New-Object System.Text.UTF8Encoding($false)))
+    $page = @'
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1251,12 +1698,24 @@ a{color:#58a6ff;font-weight:600}.online{color:#3fb950}.offline{color:#f85149}
 footer{color:#8b949e;margin-top:2rem}
 </style></head><body>
 <h1>BUGWORLD Index</h1>
-<p>$($Instances.Count) active dashboard page(s). Each dashboard shows only its own project's three servers.</p>
+<p><span id="count">?</span> active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
 <p><a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
-$cards
+<div id="cards"><p>Loading from runtime config&hellip;</p></div>
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script src="config/bugworld-runtime.js"></script>
 <script>
-const INSTANCES = $json;
+// PSP: instances/ports come from config/bugworld-runtime.js at runtime;
+// nothing installation-specific is embedded in this page.
+const INSTANCES = (window.BUGWORLD_RUNTIME && window.BUGWORLD_RUNTIME.instances) || [];
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+document.getElementById("count").textContent = INSTANCES.length;
+document.getElementById("cards").innerHTML = INSTANCES.map(function(i){
+  return "<section class=\\"card\\" data-orch=\\""+i.orchestrator_port+"\\" data-ubi=\\""+i.ubi_port+"\\" data-uci=\\""+i.uci_port+"\\">"
+    +"<h2>"+esc(i.name)+" <span class=\\"role\\">"+esc(String(i.role).toUpperCase())+"</span></h2>"
+    +"<p>Orchestrator "+i.orchestrator_port+" &middot; UBI "+i.ubi_port+" &middot; UCI "+i.uci_port+"</p>"
+    +"<p class=\\"status\\">Checking servers&hellip;</p>"
+    +"<p><a href=\\""+esc(i.dashboard_href)+"\\">Open dashboard</a></p></section>";
+}).join("") || "<p>No instances in runtime config yet.</p>";
 async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
 async function refresh(){
   for(const card of document.querySelectorAll(".card")){
@@ -1269,9 +1728,9 @@ async function refresh(){
 }
 refresh(); setInterval(refresh,5000);
 </script></body></html>
-"@
+'@
     [System.IO.File]::WriteAllText($IndexPath, $page, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Ok "Index page built at runtime: $IndexPath ($($Instances.Count) dashboard(s) listed)"
+    Write-Ok "Index page (PSP generic) built: $IndexPath ($($Instances.Count) dashboard(s) in runtime config)"
 }
 
 function Invoke-ProjectParent {
@@ -1394,6 +1853,7 @@ function Invoke-ProjectParent {
         $srv.timestamp = $finalNow; $srv.checked_at = $finalNow
         try { $resp = Invoke-WebRequest -Uri $srv.health_url -TimeoutSec 3 -UseBasicParsing; if ($resp.StatusCode -ne 200) { $srv.status = 'not_responding' } }
         catch { $srv.status = 'not_responding' }
+        if ($srv.node -in @('UCI','UBI')) { $srv['grade'] = if ($srv.status -eq 'activated/running') { '0.2' } else { '0.1' } } else { $srv['graded'] = $false }
         Write-Info "running server: $($srv.project) $($srv.node):$($srv.port) $($srv.status) at $finalNow"
     }
     foreach ($mp in $manifestParents) {
@@ -1415,7 +1875,7 @@ function Invoke-ProjectParent {
     Write-IndexPage -IndexPath $indexPath -Instances $indexInstances
     Open-DashboardPages -Pages @($indexPath)
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
-    Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy with services running."
+    Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy. Core three auto-start by default yes (Orchestrator not graded; UBI/UCI Grade 0.2 verified running or Grade 0.1 not running without Python). "
     Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
     $Script:ProjectParentDone = $true
 }
@@ -1474,6 +1934,9 @@ $IdentityPath = Join-Path $BugworldConfigRoot 'identity.json'
 $BugHubConfigPath = Join-Path $BugHubConfigRoot 'bughub.json'
 $BugHubDbPath = Join-Path $BugHubDbRoot 'bugbase.db'
 $SessionDbPath = Join-Path $BugworldDbRoot 'bugbase.db'
+# Client bugbase (Grade 0 home, Dbug 2026-12-19): unelevated node rows +
+# grade live here, NOT in a BUGWORLD/admin bugbase (pre-foundation).
+$ClientDbPath = Join-Path $ClientDbRoot 'bugbase.db'
 $SchemaPath = Join-Path $BugHubRuntimeRoot 'bugbase-schema.sql'
 $InitializerPath = Join-Path $BugHubRuntimeRoot 'initialize-bugbase.js'
 $InitializerConfigPath = Join-Path $BugHubRuntimeRoot 'initialize-bugbase.json'
@@ -1583,6 +2046,63 @@ function Write-TextFile {
     }
     [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
     if ($Restricted) { Set-RestrictedAcl -Path $Path }
+}
+
+# ---------------------------------------------------------------------------
+# GRADE 0 RECORDER (Dbug 2026-12-19, parity with .sh grade0_record).
+# Record-Grade0 -Node UBI|UCI -Grade '0'|'0.1'|'0.2' -Evidence <text>
+# upserts the unelevated node row in the CLIENT bugbase (authoritative)
+# mirrored to pair .bughub bugbase node_pts. Node sqlite, so recording
+# does not itself need Python. Migration ALTERs add grade columns to an
+# older node_pts. Uses $PtsPath / $UciPtsPath set in Step 5.
+# ---------------------------------------------------------------------------
+function Record-Grade0 {
+    param([string]$Node, [string]$Grade, [string]$Evidence)
+    if ($Node -eq 'UBI') { $base = $GuidBA; $type = $UbiNodeType; $pts = $PtsPath; $role = 'UNELEVATED_UBI' }
+    else { $base = $GuidCA; $type = $UciNodeType; $pts = $UciPtsPath; $role = 'UNELEVATED_UCI' }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ClientDbPath) | Out-Null
+    New-Item -ItemType Directory -Force -Path $BugHubRuntimeRoot | Out-Null
+    $gradeJsPath = Join-Path $BugHubRuntimeRoot 'grade0-record.js'
+    $gradeJs = @'
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs'); const crypto = require('node:crypto');
+const [clientDb, pairDb, instanceId, node, role, base, type, pts, grade, evidence] = process.argv.slice(2);
+if (!['0','0.1','0.2'].includes(grade)) { console.error('FATAL Grade 0 family only (0, 0.1, 0.2); got '+grade); process.exit(1); }
+const mat = grade === '0' ? 'not_materialized' : 'materialized';
+const now = new Date().toISOString();
+function upsert(path, createTable) {
+  const db = new DatabaseSync(path);
+  if (createTable) db.exec(`CREATE TABLE IF NOT EXISTS node_pts (
+    pts_id TEXT PRIMARY KEY, instance_id TEXT NOT NULL, node_base_name TEXT NOT NULL,
+    node_classification TEXT NOT NULL, pts_type TEXT NOT NULL CHECK (pts_type IN ('UCI','UBI','OTHER')),
+    pts_path TEXT NOT NULL UNIQUE, materialization_state TEXT NOT NULL DEFAULT 'not_materialized',
+    materialized_at TEXT, grade TEXT NOT NULL DEFAULT '0', node_role TEXT,
+    elevation TEXT NOT NULL DEFAULT 'unelevated', grade_checked_at TEXT, grade_evidence TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  const cols = db.prepare('PRAGMA table_info(node_pts)').all().map(r=>r.name);
+  if (!cols.length) { db.close(); return false; }
+  for (const [n,d] of [['grade',"TEXT NOT NULL DEFAULT '0'"],['node_role','TEXT'],
+      ['elevation',"TEXT NOT NULL DEFAULT 'unelevated'"],['grade_checked_at','TEXT'],['grade_evidence','TEXT']])
+    if (!cols.includes(n)) db.exec(`ALTER TABLE node_pts ADD COLUMN ${n} ${d}`);
+  const ex = db.prepare('SELECT pts_id FROM node_pts WHERE pts_path=?').get(pts);
+  if (ex) db.prepare(`UPDATE node_pts SET grade=?,node_role=?,elevation='unelevated',materialization_state=?,
+      materialized_at=CASE WHEN ?='materialized' THEN COALESCE(materialized_at,?) ELSE materialized_at END,
+      grade_checked_at=?,grade_evidence=?,updated_at=? WHERE pts_path=?`)
+    .run(grade,role,mat,mat,now,now,evidence,now,pts);
+  else db.prepare(`INSERT INTO node_pts (pts_id,instance_id,node_base_name,node_classification,pts_type,pts_path,
+      materialization_state,materialized_at,grade,node_role,elevation,grade_checked_at,grade_evidence,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(crypto.randomUUID(),instanceId,base,type,node,pts,mat,mat==='materialized'?now:null,grade,role,'unelevated',now,evidence,now,now);
+  db.close(); return true;
+}
+upsert(clientDb, true);
+let mirrored = false;
+try { if (fs.existsSync(pairDb)) mirrored = upsert(pairDb, false); } catch (e) { console.log('WARN Grade 0 mirror to pair bugbase failed: '+e.message); }
+console.log(`OK Grade 0 recorded: ${role} grade ${grade} (${evidence}) client=${clientDb}${mirrored?' mirrored=pair-bugbase':''}`);
+'@
+    [System.IO.File]::WriteAllText($gradeJsPath, $gradeJs, (New-Object System.Text.UTF8Encoding($false)))
+    & node $gradeJsPath $ClientDbPath $BugHubDbPath $InstanceId $Node $role $base $type $pts $Grade $Evidence
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "Grade 0 recording failed for $role grade $Grade." }
 }
 
 # ---------------------------------------------------------------------------
@@ -2065,17 +2585,42 @@ Cg==
 '@
 [System.IO.File]::WriteAllBytes($DashboardPath, [Convert]::FromBase64String(($DashboardB64 -replace '\s','')))
 
-# Per-project dashboard config injection: own three servers only.
+# Per-project dashboard (PSP): values to runtime config; page generic.
 $DashName = Split-Path -Leaf (Split-Path -Parent $DbugRoot)
 if ($PairIndex -eq 1) { $DashSibling = 'bugworld_project_1'; $DashHref = '../../bugworld_project_1/dbug/workspace/dashboard.html' }
 elseif ($PairIndex -gt 1) { $DashSibling = $script:ProjectName; $DashHref = '../../dbug/workspace/dashboard.html' }
 else { $DashSibling = ''; $DashHref = '' }
-$DashCfg = [ordered]@{ name=$DashName; role=$Script:HierarchyRole; orchestratorPort=[int]$Script:OrchestratorPort; ubiPort=[int]$Script:UbiPort; uciPort=[int]($Script:UbiPort - 1); dominantOrchestratorPort=[int]$Script:OrchestratorPort; siblingName=$DashSibling; siblingHref=$DashHref } | ConvertTo-Json -Compress
+Write-RuntimeConfig -Name $DashName -SiblingName $DashSibling -SiblingHref $DashHref
 $DashHtml = [System.IO.File]::ReadAllText($DashboardPath)
-$DashHtml = [regex]::Replace($DashHtml, '/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/', ('/*BUGWORLD_CONFIG_START*/' + $DashCfg + '/*BUGWORLD_CONFIG_END*/'), 'Singleline')
+$runtimeCfgJs = "(function(){var r=window.BUGWORLD_RUNTIME||{};return {name:r.name||'Bugworld',role:r.role||'',orchestratorPort:r.orchestratorPort||0,ubiPort:r.ubiPort||0,uciPort:r.uciPort||0,dominantOrchestratorPort:r.dominantOrchestratorPort||r.orchestratorPort||0,siblingName:r.siblingName||'',siblingHref:r.siblingHref||''};})()"
+$DashHtml = [regex]::Replace($DashHtml, '/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/', $runtimeCfgJs.Replace('$', '$$'), 'Singleline')
+if ($DashHtml -notmatch 'config/bugworld-runtime\.js') {
+    $DashHtml = $DashHtml.Replace("<script>`n'use strict';", "<script src=`"config/bugworld-runtime.js`"></script>`n<script>`n'use strict';")
+}
+$DashHtml = $DashHtml.Replace('.bughub orchestrator, canonical (scenario two: 5026 dominant / 5126 subsidiary)', '.bughub orchestrator, canonical year port (scenario two: 50<yy> dominant / 51<yy> subsidiary, yy = Bugworld year ending)')
+$DashHtml = $DashHtml.Replace('Is the dominant Bughub Orchestrator running on port 5026?', 'Is the dominant Bughub Orchestrator running on its runtime-config port?')
 if ($DashHtml -notmatch 'tutorials\.html') { $DashHtml = $DashHtml.Replace('</body>', '<p style="margin:1rem 0"><a href="tutorials.html">BUGWORLD Tutorials</a></p></body>') }
+# Grade 0 panel (Dbug 2026-12-19, parity with .sh): per unelevated node
+# grade + running/not running probed live; Orchestrator service not graded.
+if ($DashHtml -notmatch 'grade0-panel') {
+    $gradePanel = '<section id="grade0-panel" style="margin:1rem 0;padding:1rem;border:1px solid #30363d;border-radius:10px">' +
+      '<h2>Grade 0 &mdash; unelevated nodes (pre-foundation, not admin_role)</h2>' +
+      '<p>Grade 0 = registered in the client bugbase; Grade 0.1 = materialised (server.py written at its PTS) but not running; Grade 0.2 = registered + materialised + activated (server verified running). Grades 1/2/3 are admin_role only. Services are not graded.</p>' +
+      '<p>UNELEVATED_UBI: <strong id="grade0-ubi">Grade 0.1 &mdash; not running (checking&hellip;)</strong></p>' +
+      '<p>UNELEVATED_UCI: <strong id="grade0-uci">Grade 0.1 &mdash; not running (checking&hellip;)</strong></p>' +
+      '<p>Orchestrator service (not graded): <strong id="grade0-orch">checking&hellip;</strong></p>' +
+      '<p>If a server is not running (for example Python is not installed yet), the node stays safely at Grade 0.1. See <a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; Grade 0 / no Python / opening a terminal &mdash; for copy-paste next steps.</p>' +
+      '<script>(function(){' +
+      'async function probe(port,path){try{var r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}' +
+      'async function node(id,port){var el=document.getElementById(id);if(!el)return;el.textContent=(await probe(port,"/health"))?"Grade 0.2 \u2014 running (activated, health verified)":"Grade 0.1 \u2014 not running (materialised; see tutorials.html)";}' +
+      'async function svc(id,port){var el=document.getElementById(id);if(!el)return;el.textContent=(await probe(port,"/bughub/v1/health"))?"running":"not running";}' +
+      'var R=window.BUGWORLD_RUNTIME||{};' +
+      'function refresh(){node("grade0-ubi",R.ubiPort);node("grade0-uci",R.uciPort);svc("grade0-orch",R.orchestratorPort);}' +
+      'refresh();setInterval(refresh,5000);})();</script></section>'
+    $DashHtml = $DashHtml.Replace('</body>', $gradePanel + '</body>')
+}
 [System.IO.File]::WriteAllText($DashboardPath, $DashHtml)
-Write-Ok "Dashboard config injected: $DashName ($($Script:HierarchyRole)) - own three servers only"
+Write-Ok "Dashboard PSP-generic: ports/name/role from config/bugworld-runtime.js at runtime"
 Write-Ok "Dashboard written (per-project): $DashboardPath"
 Write-TutorialsPage -TutorialsPath (Join-Path $WorkspaceRoot 'tutorials.html')
 
@@ -2399,6 +2944,11 @@ CREATE TABLE IF NOT EXISTS node_pts (
     pts_path TEXT NOT NULL UNIQUE,
     materialization_state TEXT NOT NULL DEFAULT 'not_materialized' CHECK (materialization_state IN ('not_materialized', 'materialized', 'materialization_failed')),
     materialized_at TEXT,
+    grade TEXT NOT NULL DEFAULT '0',
+    node_role TEXT,
+    elevation TEXT NOT NULL DEFAULT 'unelevated',
+    grade_checked_at TEXT,
+    grade_evidence TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
@@ -2763,74 +3313,56 @@ Write-NewFile -Path $SeedScriptPath -Content $SeedJs
 # materialized PTS in node_pts.
 $RecordPtsJs = @'
 'use strict';
-
-// record-pts.js — NEW in v2.
-//
-// Records the materialized UBI Path To Server (PTS) in the node_pts
-// table of the machine database (OPEN-15, partial).
-//
-// Idempotent: if the PTS path is already recorded, the script leaves
-// it alone and exits 0.
-//
-// mcp_activations is recorded by server.py itself on bind, with a
-// 2-second heartbeat (OPEN-28 resolved 2026-12-16), not here.
-//
+// record-pts.js — records an unelevated node's PTS + Grade 0 state in
+// node_pts (OPEN-15 partial; Grade 0 Dbug 2026-12-19). Idempotent
+// upsert by pts_path: re-recording updates grade/materialisation
+// instead of leaving a stale row. Migration: ALTER TABLE adds grade /
+// node_role / elevation / grade_checked_at / grade_evidence when an
+// older node_pts table already exists. Grade is TEXT: '0' registered,
+// '0.1' materialised, '0.2' activated+verified running. Grades 1/2/3
+// are admin_role only and are never written here.
 // Usage: node record-pts.js <config.json>
 // Config: databasePath, instanceId, nodeBaseName, nodeClassification,
-// ptsPath.
-
+// ptsPath, ptsType ('UBI'|'UCI'), nodeRole, grade, gradeEvidence.
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-
-function fail(message) { console.error('FATAL ' + message); process.exit(1); }
-
+function fail(m){ console.error('FATAL '+m); process.exit(1); }
 const configPath = process.argv[2];
-
 if (!configPath) fail('Configuration path was not supplied.');
-if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
-
-const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-
-for (const key of ['databasePath', 'instanceId', 'nodeBaseName', 'nodeClassification', 'ptsPath']) {
-    if (!config[key]) fail('Configuration is missing ' + key + '.');
-}
-
-const database = new DatabaseSync(config.databasePath);
-
-database.exec('PRAGMA foreign_keys = ON;');
-
-const existing = database.prepare(`
-    SELECT pts_id
-    FROM node_pts
-    WHERE pts_path = ?
-`).get(config.ptsPath);
-
-if (existing) {
-    console.log('WARN PTS already recorded: ' + config.ptsPath);
-    database.close();
-    process.exit(0);
-}
-
+if (!fs.existsSync(configPath)) fail('Configuration file not found: '+configPath);
+const config = JSON.parse(fs.readFileSync(configPath,'utf8'));
+for (const k of ['databasePath','instanceId','nodeBaseName','nodeClassification','ptsPath'])
+  if (!config[k]) fail('Configuration is missing '+k+'.');
+const ptsType = config.ptsType || 'UBI';
+const grade = String(config.grade ?? '0.1');
+if (!['0','0.1','0.2'].includes(grade)) fail('Grade 0 family only here (0, 0.1, 0.2); got '+grade);
+const matState = grade === '0' ? 'not_materialized' : 'materialized';
 const now = new Date().toISOString();
-
-database.prepare(`
-    INSERT INTO node_pts (
-        pts_id, instance_id, node_base_name, node_classification,
-        pts_type, pts_path, materialization_state, materialized_at,
-        created_at, updated_at
-    ) VALUES (?, ?, ?, ?, 'UBI', ?, 'materialized', ?, ?, ?)
-`).run(
-    crypto.randomUUID(),
-    config.instanceId,
-    config.nodeBaseName,
-    config.nodeClassification,
-    config.ptsPath,
-    now, now, now
-);
-
-console.log('OK PTS recorded: ' + config.ptsPath);
-database.close();
+const db = new DatabaseSync(config.databasePath);
+db.exec('PRAGMA foreign_keys = ON;');
+const cols = db.prepare("PRAGMA table_info(node_pts)").all().map(r=>r.name);
+for (const [name,def] of [['grade',"TEXT NOT NULL DEFAULT '0'"],['node_role','TEXT'],
+    ['elevation',"TEXT NOT NULL DEFAULT 'unelevated'"],['grade_checked_at','TEXT'],['grade_evidence','TEXT']])
+  if (!cols.includes(name)) db.exec(`ALTER TABLE node_pts ADD COLUMN ${name} ${def}`);
+const existing = db.prepare('SELECT pts_id FROM node_pts WHERE pts_path = ?').get(config.ptsPath);
+if (existing) {
+  db.prepare(`UPDATE node_pts SET grade=?, node_role=?, elevation='unelevated',
+    materialization_state=?, materialized_at=CASE WHEN ?='materialized' THEN COALESCE(materialized_at,?) ELSE materialized_at END,
+    grade_checked_at=?, grade_evidence=?, updated_at=? WHERE pts_path=?`)
+    .run(grade, config.nodeRole||null, matState, matState, now, now, config.gradeEvidence||null, now, config.ptsPath);
+  console.log(`OK PTS grade updated: ${ptsType} grade ${grade} ${config.ptsPath}`);
+} else {
+  db.prepare(`INSERT INTO node_pts (pts_id, instance_id, node_base_name, node_classification,
+      pts_type, pts_path, materialization_state, materialized_at, grade, node_role,
+      elevation, grade_checked_at, grade_evidence, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(crypto.randomUUID(), config.instanceId, config.nodeBaseName, config.nodeClassification,
+      ptsType, config.ptsPath, matState, matState==='materialized'?now:null, grade,
+      config.nodeRole||null, 'unelevated', now, config.gradeEvidence||null, now, now);
+  console.log(`OK PTS recorded: ${ptsType} grade ${grade} ${config.ptsPath}`);
+}
+db.close();
 '@
 Write-NewFile -Path $RecordPtsScriptPath -Content $RecordPtsJs
 
@@ -2900,21 +3432,22 @@ $ManifestJson = @'
   "language": "javascript",
   "entry": "main.js",
   "listen_host": "127.0.0.1",
-  "listen_port": 2026,
+  "listen_port": null,
+  "listen_port_source": "PSP cascade/runtime config: .bughub/config/bughub.json control.listen_port (dbug/workspace/config/bugworld-runtime.json ports.orchestrator)",
   "port_class": "machine_control_plane",
   "health_path": "/bughub/v1/health",
   "api_prefix": "/bughub/v1",
   "database": {
     "scope": "machine",
-    "path": "/home/hatch/.bughub/db/bugbase.db",
+    "path": "../db/bugbase.db",
+    "path_source": "relative to this manifest (src/); PSP cascade derives the pair root",
     "driver": "node:sqlite"
   },
   "logging": "winston-daily-rotate",
   "dependencies": []
 }
 '@
-$ManifestJson = $ManifestJson.Replace('/home/hatch/.bughub/db/bugbase.db', $BugHubDbPath.Replace('\', '\\'))
-$ManifestJson = $ManifestJson.Replace('"listen_port": 2026', "`"listen_port`": $($Script:OrchestratorPort)")
+# PSP: manifest stays generic (no port/absolute path written into it).
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'service.manifest.json') -Content $ManifestJson
 
 Write-Section "Writing the control service's package list"
@@ -2937,28 +3470,22 @@ $PackageJson = @'
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'package.json') -Content $PackageJson
 
 Write-Section "Writing the control service's default settings"
-$DefaultsJson = @"
+$DefaultsJson = @'
 {
   "listen_host": "127.0.0.1",
-  "listen_port": $($Script:OrchestratorPort),
-  "orchestrator_port": $($Script:OrchestratorPort),
-  "unelevated_ubi_port": $($Script:UbiPort),
-  "pair_index": $PairIndexJson,
-  "seniority": "$(if ($Seniority) { $Seniority } else { 'root' })",
+  "listen_port": null,
+  "listen_port_source": "PSP cascade/runtime config: .bughub/config/bughub.json control.listen_port",
   "api_prefix": "/bughub/v1",
   "secondary_lease_range_start": null,
   "secondary_lease_range_end": null,
   "allocation_modes": { "6x9": 54 },
   "max_cells_per_instance": 6,
   "cell_tens_digits_downward": [9,8,7,6,5,4],
-  "usable_ports_per_cell": 9,
-  "hierarchy": $HierarchyJson,
-  "canonical_services": $CanonicalServicesJson
+  "usable_ports_per_cell": 9
 }
-"@
+'@
 Write-NewFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
-# v2.2 defaults carry this pair's ports, so they are rewritten fresh
-# even if a defaults.json already existed (shell draft2 parity).
+# PSP defaults are generic; rewritten fresh so no stale port survives.
 Write-TextFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
 
 Write-Section "Writing the control service's settings reader"
@@ -2984,8 +3511,46 @@ function readJsonFile(filePath) {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
+// PSP cascade (Portable Services Principle of Bugworld): this file is
+// generic. The .bughub root is derived from this file's own location
+// (src/config.js -> ../) unless BUGHUB_ROOT overrides; GUID_BA / ENV /
+// GUID_CA / Bugworld year come from the runtime config beside it
+// (../dbug/workspace/config/bugworld-runtime.json) cross-checked by
+// cascade: secrets-file presence (existence only) ->
+// sessions/<GUID_BA>/<ENV>/config/guid_ca.json ->
+// sessions/<GUID_CA>/<ENV>/config/ata_state.json existence. A copy
+// transplanted into another Bugworld resolves that Bugworld's values.
+function pspCascade(bughubRoot) {
+    const pairRoot = path.dirname(bughubRoot);
+    const workspace = path.join(pairRoot, 'dbug', 'workspace');
+    const secretsPresent = fs.existsSync(path.join(
+        workspace, '.secrets', 'bugworld_session_vault.json'));
+    const runtime = readJsonFile(path.join(
+        workspace, 'config', 'bugworld-runtime.json')) || {};
+    let guidBa = null, env = null, guidCa = null;
+    const sessions = path.join(workspace, 'sessions');
+    if (fs.existsSync(sessions)) {
+        outer: for (const b of fs.readdirSync(sessions).sort()) {
+            const bDir = path.join(sessions, b);
+            if (!fs.statSync(bDir).isDirectory()) continue;
+            for (const e of fs.readdirSync(bDir).sort()) {
+                const data = readJsonFile(path.join(bDir, e, 'config', 'guid_ca.json'));
+                if (data && data.GUID_CA) { guidBa = b; env = e; guidCa = data.GUID_CA; break outer; }
+            }
+        }
+    }
+    if (!guidCa) { guidBa = runtime.guid_ba || null; guidCa = runtime.guid_ca || null; env = runtime.env || null; }
+    const ataStatePresent = (guidCa && env !== null) ? fs.existsSync(path.join(
+        workspace, 'sessions', guidCa, String(env), 'config', 'ata_state.json')) : false;
+    return { pairRoot, secretsPresent, guidBa, guidCa,
+             env: env === null ? null : String(env),
+             bugworldYear: runtime.bugworld_year || null,
+             ataStatePresent, runtime };
+}
+
 function resolveConfig() {
-    const bughubRoot = process.env.BUGHUB_ROOT || '/home/hatch/.bughub';
+    const bughubRoot = process.env.BUGHUB_ROOT || path.resolve(__dirname, '..');
+    const psp = pspCascade(bughubRoot);
     const configPath = path.join(bughubRoot, 'config', 'bughub.json');
     const machineConfig = readJsonFile(configPath);
 
@@ -3022,15 +3587,19 @@ function resolveConfig() {
         secondaryLeaseRangeStart: null,
         secondaryLeaseRangeEnd: null,
         allocationModes: serviceDefaults.allocation_modes || {},
+        psp,
+        guidBa: psp.guidBa, guidCa: psp.guidCa, env: psp.env,
+        bugworldYear: psp.bugworldYear,
         dryRun: process.argv.includes('--dry-run')
     };
 }
 
 module.exports = {
-    resolveConfig
+    resolveConfig,
+    pspCascade
 };
 '@
-$ConfigJs = $ConfigJs.Replace('/home/hatch/.bughub', $BugHubRoot.Replace('\', '\\'))
+# PSP: no absolute path written into config.js; it derives its root.
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'config.js') -Content $ConfigJs
 
 Write-Section "Writing the control service's database file"
@@ -4898,47 +5467,69 @@ Write-Info "Next: building your server's path."
 #   stopped the installer before anything was created), so the type
 #   directory below and the node_pts classification always agree.
 # ---------------------------------------------------------------------------
-Write-Section "Step 5 of 6 - Building your server's path (the PTS - the path to your server's file)"
-if ($GuidBA.Length % 2 -eq 1) {
-    $CodeName = $GuidBA + '-'
-} else {
-    $CodeName = $GuidBA
+Write-Section "Step 5 of 6 - Building your servers' paths (the PTS for unelevated UBI and unelevated UCI)"
+# Deterministic PTS for BOTH unelevated nodes (Grade 0, Dbug 2026-12-19):
+# dbug\<type>\<base_name>\<ENV>\<char-dirs>\<derived_pair>\mcp\server.py
+# UBI from GUID_BA, UCI from GUID_CA. OCCR/ZTTD as in the .sh.
+function Build-PtsPath {
+    param([string]$BaseName, [string]$NodeType)
+    if ($BaseName.Length % 2 -eq 1) { $codeName = $BaseName + '-' } else { $codeName = $BaseName }
+    $path = $DbugRoot
+    $path = Join-Path $path $NodeType
+    $path = Join-Path $path $BaseName
+    $path = Join-Path $path $Environment
+    foreach ($ch in $codeName.ToCharArray()) { $path = Join-Path $path $ch }
+    $path = Join-Path $path $codeName.Substring($codeName.Length - 2, 2)
+    $path = Join-Path $path 'mcp'
+    $path = Join-Path $path 'server.py'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+    return $path
 }
-$PtsPath = $DbugRoot
-$PtsPath = Join-Path $PtsPath $UbiNodeType
-$PtsPath = Join-Path $PtsPath $GuidBA
-$PtsPath = Join-Path $PtsPath $Environment
-foreach ($ch in $CodeName.ToCharArray()) {
-    $PtsPath = Join-Path $PtsPath $ch
-}
-$DerivedPair = $CodeName.Substring($CodeName.Length - 2, 2)
-$PtsPath = Join-Path $PtsPath $DerivedPair
-$PtsPath = Join-Path $PtsPath 'mcp'
-$PtsPath = Join-Path $PtsPath 'server.py'
+$PtsPath = Build-PtsPath -BaseName $GuidBA -NodeType $UbiNodeType
+$UciPtsPath = Build-PtsPath -BaseName $GuidCA -NodeType $UciNodeType
 $PtsDir = Split-Path -Parent $PtsPath
-New-Item -ItemType Directory -Path $PtsDir -Force | Out-Null
-Write-Ok "Your server's path is built: $PtsPath"
-
-# JSON escaping (RUN 1 fix): the PTS path goes into JSON below, so it
-# needs its backslash-doubled form too (see the note above the path
-# definitions).
+Write-Ok "Unelevated UBI PTS ($UbiNodeType): $PtsPath"
+Write-Ok "Unelevated UCI PTS ($UciNodeType): $UciPtsPath"
 $PtsPathJson = $PtsPath.Replace('\', '\\')
-
-# Record the materialized PTS in node_pts (OPEN-15, partial).
+$UciPtsPathJson = $UciPtsPath.Replace('\', '\\')
+# Grade 0 = registered, both rows in client bugbase mirrored to pair.
 $RecordPtsJson = @"
 {
   "databasePath": "$BugHubDbPathJson",
   "instanceId": "$InstanceId",
   "nodeBaseName": "$GuidBA",
   "nodeClassification": "$UbiNodeType",
-  "ptsPath": "$PtsPathJson"
+  "ptsPath": "$PtsPathJson",
+  "ptsType": "UBI",
+  "nodeRole": "UNELEVATED_UBI",
+  "grade": "0",
+  "gradeEvidence": "registered: unelevated node row created in client bugbase (Grade 0)"
 }
 "@
 Write-TextFile -Path $RecordPtsConfigPath -Content $RecordPtsJson -Restricted
 & node $RecordPtsScriptPath $RecordPtsConfigPath
-if ($LASTEXITCODE -ne 0) { Write-Fatal 'Your server''s path could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help.' }
-Write-Ok "Your server's path is recorded."
-Write-Info 'Next: writing and starting your server.'
+if ($LASTEXITCODE -ne 0) { Write-Fatal 'Your UBI server''s path could not be recorded. Please look at the lines just above this message, then run the installer again.' }
+$RecordPtsUciConfigPath = Join-Path $BugHubRuntimeRoot 'record-pts-uci.json'
+$RecordPtsUciJson = @"
+{
+  "databasePath": "$BugHubDbPathJson",
+  "instanceId": "$InstanceId",
+  "nodeBaseName": "$GuidCA",
+  "nodeClassification": "$UciNodeType",
+  "ptsPath": "$UciPtsPathJson",
+  "ptsType": "UCI",
+  "nodeRole": "UNELEVATED_UCI",
+  "grade": "0",
+  "gradeEvidence": "registered: unelevated node row created in client bugbase (Grade 0)"
+}
+"@
+Write-TextFile -Path $RecordPtsUciConfigPath -Content $RecordPtsUciJson -Restricted
+& node $RecordPtsScriptPath $RecordPtsUciConfigPath
+if ($LASTEXITCODE -ne 0) { Write-Fatal 'Your UCI server''s path could not be recorded. Please look at the lines just above this message, then run the installer again.' }
+Record-Grade0 -Node 'UBI' -Grade '0' -Evidence 'registered: unelevated node row created in client bugbase (Grade 0)'
+Record-Grade0 -Node 'UCI' -Grade '0' -Evidence 'registered: unelevated node row created in client bugbase (Grade 0)'
+Write-Ok "Grade 0 registered: UNELEVATED_UBI and UNELEVATED_UCI rows in client bugbase $ClientDbPath"
+Write-Info 'Next: writing your servers'' files (Grade 0.1 materialised), then activation (Grade 0.2) if Python is available.'
 
 # ---------------------------------------------------------------------------
 # STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (bash: R-07 step 6)
@@ -5024,11 +5615,112 @@ import uuid
 from datetime import datetime, timezone
 
 LISTEN_HOST = "127.0.0.1"
-# Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
-# try 5005 first; if it is taken, fall back in order 2020, 2010, 2000.
-# Port 2005 is the final anchor for this node and is kept separate;
-# this file never binds 2005.
-BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+
+# PSP cascade (Portable Services Principle of Bugworld, Dbug
+# 2026-12-19): this file is generic and identical for UBI and UCI.
+# Nothing installation-specific (GUID, ENV, year, port, absolute
+# path) is embedded. At runtime it derives, for whatever Bugworld it
+# finds itself in: pair root by walking up to dbug/workspace;
+# secrets-file presence (existence only, secret values never read);
+# GUID_CA from the Bugworld config sessions/<GUID_BA>/<ENV>/config/
+# guid_ca.json; client config sessions/<GUID_CA>/<ENV>/config with
+# ata_state.json existence check; year/ports/types from
+# dbug/workspace/config/bugworld-runtime.json. Its own role (UBI vs
+# UCI) comes from its own memory-wall segment <type>/<base>/<ENV>:
+# base == GUID_BA -> UBI, base == GUID_CA -> UCI. Transplanted into
+# another Bugworld, it binds that Bugworld's port for its node.
+def _psp_read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def psp_resolve():
+    here = os.path.dirname(os.path.abspath(__file__))
+    cur, pair = here, None
+    while True:
+        if os.path.isdir(os.path.join(cur, "dbug", "workspace")):
+            pair = cur
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    if not pair:
+        return {}
+    workspace = os.path.join(pair, "dbug", "workspace")
+    secrets_present = os.path.isfile(os.path.join(
+        workspace, ".secrets", "bugworld_session_vault.json"))
+    runtime = _psp_read_json(os.path.join(
+        workspace, "config", "bugworld-runtime.json")) or {}
+    ba = env = ca = None
+    sessions = os.path.join(workspace, "sessions")
+    if os.path.isdir(sessions):
+        for b in sorted(os.listdir(sessions)):
+            b_dir = os.path.join(sessions, b)
+            if not os.path.isdir(b_dir):
+                continue
+            for e in sorted(os.listdir(b_dir)):
+                data = _psp_read_json(os.path.join(
+                    b_dir, e, "config", "guid_ca.json")) or {}
+                if data.get("GUID_CA"):
+                    ba, env, ca = b, e, data["GUID_CA"]
+                    break
+            if ca:
+                break
+    if not ca:
+        ba, ca, env = (runtime.get("guid_ba"), runtime.get("guid_ca"),
+                       runtime.get("env"))
+    ata_present = bool(ca and env is not None and os.path.isfile(
+        os.path.join(workspace, "sessions", ca, str(env), "config",
+                     "ata_state.json")))
+    # Own memory-wall segment: .../dbug/<type>/<base>/<ENV>/.../mcp/
+    parts = here.split(os.sep)
+    own_base = own_type = own_env = None
+    if "dbug" in parts:
+        i = len(parts) - 1 - parts[::-1].index("dbug")
+        if len(parts) > i + 3:
+            own_type, own_base, own_env = parts[i + 1], parts[i + 2], parts[i + 3]
+    role = os.environ.get("BUGWORLD_NODE_ROLE")
+    if not role:
+        role = "UCI" if (own_base and own_base == ca) else "UBI"
+    nodes = runtime.get("nodes") or {}
+    node_cfg = nodes.get("unelevated_uci" if role == "UCI"
+                         else "unelevated_ubi") or {}
+    return {"pair_root": pair, "secrets_file_present": secrets_present,
+            "guid_ba": ba, "guid_ca": ca,
+            "env": str(env) if env is not None else None,
+            "bugworld_year": runtime.get("bugworld_year"),
+            "ata_state_present": ata_present,
+            "own_base_name": own_base, "own_type": own_type,
+            "own_env": own_env, "role": role,
+            "port": node_cfg.get("port"),
+            "orchestrator_port": (runtime.get("ports") or {}).get(
+                "orchestrator"),
+            "runtime": runtime}
+
+
+PSP = psp_resolve()
+NODE_ROLE = PSP.get("role") or "UBI"
+
+
+def _bootstrap_ports():
+    override = os.environ.get("BUGWORLD_PORT") or os.environ.get(
+        "BUGWORLD_UCI_PORT" if NODE_ROLE == "UCI" else "BUGWORLD_UBI_PORT")
+    if override:
+        return (int(override),)
+    if PSP.get("port"):
+        return (int(PSP["port"]),)
+    # No runtime config found (standalone copy): generic SPAS bootstrap
+    # order by role ending; canonical anchors 2004/2005 never bound.
+    return (5004, 2020, 2010, 2000) if NODE_ROLE == "UCI" else \
+        (5005, 2020, 2010, 2000)
+
+
+BOOTSTRAP_PORTS = _bootstrap_ports()
 
 HEARTBEAT_SECONDS = 2.0
 # Three missed beats: an open activation whose heartbeat is older than
@@ -5227,7 +5919,7 @@ def bind_first_available():
 def main():
     server, port = bind_first_available()
     if server is None:
-        print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
+        print("UNELEVATED_%s could not bind any bootstrap port %s" % (NODE_ROLE, BOOTSTRAP_PORTS), flush=True)
         raise SystemExit(1)
     server.listen(5)
     server.settimeout(0.5)
@@ -5278,23 +5970,48 @@ def main():
 if __name__ == "__main__":
     main()
 '@
-$ServerPy = $ServerPy -replace 'BOOTSTRAP_PORTS = \([^)]*\)', "BOOTSTRAP_PORTS = ($($Script:UbiPort),)"
+# PSP: no port written into server.py; it derives it by cascade.
 Write-NewFile -Path $ServerPyPath -Content $ServerPy
-if (Test-Path -LiteralPath $ServerPyPath) {
-    $existingServerPy = [System.IO.File]::ReadAllText($ServerPyPath)
-    $rewrittenServerPy = $existingServerPy -replace 'BOOTSTRAP_PORTS = \([^)]*\)', "BOOTSTRAP_PORTS = ($($Script:UbiPort),)"
-    if ($rewrittenServerPy -ne $existingServerPy) {
-        [System.IO.File]::WriteAllText($ServerPyPath, $rewrittenServerPy, (New-Object System.Text.UTF8Encoding($false)))
-    }
+if ($Script:PythonForActivation) {
+    & $Script:PythonCmd -m py_compile $ServerPyPath
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "Your server's file could not be checked ($ServerPyPath). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand." }
+} else {
+    Write-Warn 'Python unavailable for activation (simulated): UBI server.py materialised but not syntax-checked or started; node stays Grade 0.1.'
 }
-& $Script:PythonCmd -m py_compile $ServerPyPath
-if ($LASTEXITCODE -ne 0) { Write-Fatal "Your server's file could not be checked ($ServerPyPath). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand." }
-Write-Ok "Your server's file is written and checks out: $ServerPyPath"
+Write-Ok "Unelevated UBI server.py materialised: $ServerPyPath"
+
+# Unelevated UCI PTS materialisation (Grade 0, Dbug 2026-12-19): adapted
+# from UBI server.py identity/port, written at deterministic UCI PTS.
+$UciPort = [int]$Script:UbiPort - 1
+$UciServerPyPath = $UciPtsPath
+# PSP: byte-identical copy; role/port/identity derived at runtime
+# from its own memory-wall segment + cascade.
+$uciServerPy = [System.IO.File]::ReadAllText($ServerPyPath)
+Write-NewFile -Path $UciServerPyPath -Content $uciServerPy
+if ($Script:PythonForActivation) {
+    & $Script:PythonCmd -m py_compile $UciServerPyPath
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "The UCI server file could not be checked ($UciServerPyPath). This is a fault in the installer itself." }
+} else {
+    Write-Warn 'Python unavailable for activation (simulated): UCI server.py materialised but not syntax-checked or started; node stays Grade 0.1.'
+}
+Write-Ok "Unelevated UCI server.py materialised at its PTS: $UciServerPyPath (unelevated, ending 04, canonical 2004)"
+Record-Grade0 -Node 'UBI' -Grade '0.1' -Evidence "materialised: server.py written at PTS $PtsPath (Grade 0.1)"
+Record-Grade0 -Node 'UCI' -Grade '0.1' -Evidence "materialised: server.py written at PTS $UciPtsPath (Grade 0.1)"
+Write-Ok 'Grade 0.1 materialised: UNELEVATED_UBI and UNELEVATED_UCI'
+$UbiGrade = '0.1'
+$UciGrade = '0.1'
+$UbiStarted = $false
+$UciStarted = $false
 
 $UbiPidFile = Join-Path $BugHubRuntimeRoot 'ubi-server.pid'
 $UbiBoundPort = ''
 if ($QuietTenancy) {
-    Write-Section 'Quiet tenancy: server NOT started, no port bound'
+    Write-Section 'Quiet tenancy: UBI server NOT started, no port bound; node stays Grade 0.1 materialised'
+    Record-Grade0 -Node 'UBI' -Grade '0.1' -Evidence 'materialised, not activated: quiet tenancy, server not started (Grade 0.1)'
+} elseif (-not $Script:PythonForActivation) {
+    Write-Section 'No Python for activation: unelevated UBI server NOT started'
+    Write-Warn "UNELEVATED_UBI stays at Grade 0.1 (registered + materialised, not running). This is expected without Python and does not fail the install. Open tutorials.html (Grade 0 / no Python) for copy-paste steps; the dashboard shows the server not running with its grade."
+    Record-Grade0 -Node 'UBI' -Grade '0.1' -Evidence 'materialised, not activated: Python unavailable/simulated for activation, server not running (Grade 0.1)'
 } else {
 Write-Section 'Starting your server'
 $UbiLog = Join-Path $BugworldLogsRoot 'ubi-server.log'
@@ -5368,6 +6085,9 @@ try {
     Write-Fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its logs at $OrchestratorLog and $OrchestratorErrorLog, then run the installer again. If it fails again, stop and ask for help."
 }
 Write-Ok "The control service answers at $($Script:OrchestratorPort)"
+$UbiGrade = '0.2'
+Record-Grade0 -Node 'UBI' -Grade '0.2' -Evidence "activated: server verified running, health http://127.0.0.1:$UbiBoundPort/health (Grade 0.2)"
+Write-Ok "Grade 0.2 activated: UNELEVATED_UBI verified running on port $UbiBoundPort"
 }
 
 # ---------------------------------------------------------------------------
@@ -5375,8 +6095,9 @@ Write-Ok "The control service answers at $($Script:OrchestratorPort)"
 # ---------------------------------------------------------------------------
 
 # --- Stage (2026-12-18): unelevated UCI + manifest + safety lock ----------
-if (-not $QuietTenancy) {
-    $UciPort = $UbiBoundPort - 1
+# Grade 0: manifest/grade records are written even when quiet or no
+# Python (Grade 0.1 not running); UCI activation uses its PTS server.py.
+if ($true) {
     $UciDir = Join-Path $BugHubRoot 'runtime\uci'
     New-Item -ItemType Directory -Force -Path $UciDir | Out-Null
     $UciServerPath = Join-Path $UciDir 'uci-server.js'
@@ -5402,10 +6123,33 @@ const server=http.createServer((req,res)=>{
 server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heartbeat'),15000);});
 "@
     Set-Content -LiteralPath $UciServerPath -Value $uciJs -Encoding UTF8
-    Write-Ok "Unelevated UCI materialised: $UciServerPath (ending 04, canonical 2004; elevated ending 24 not started)"
-    $uciProc = Start-Process -FilePath 'node' -ArgumentList @($UciServerPath) -PassThru -WindowStyle Hidden
-    Set-Content -LiteralPath $UciPidFile -Value $uciProc.Id
-    Write-Ok "Unelevated UCI activated on 127.0.0.1:$UciPort (pid $($uciProc.Id)); boss heartbeat 15s to Orchestrator $($Script:OrchestratorPort)"
+    Write-Ok "Legacy UCI Node stub materialised (fallback only, not the PTS server): $UciServerPath"
+    Write-Info "Unelevated UCI PTS server.py (Grade 0.1 materialised): $UciPtsPath"
+    if ($QuietTenancy) {
+        Write-Section 'Quiet tenancy: UCI server NOT started, no port bound; node stays Grade 0.1 materialised'
+        Record-Grade0 -Node 'UCI' -Grade '0.1' -Evidence 'materialised, not activated: quiet tenancy, server not started (Grade 0.1)'
+    } elseif (-not $Script:PythonForActivation) {
+        Write-Section 'No Python for activation: unelevated UCI server NOT started'
+        Write-Warn "UNELEVATED_UCI stays at Grade 0.1 (registered + materialised, not running). This is expected without Python and does not fail the install. Open tutorials.html (Grade 0 / no Python) for copy-paste steps; the dashboard shows the server not running with its grade."
+        Record-Grade0 -Node 'UCI' -Grade '0.1' -Evidence 'materialised, not activated: Python unavailable/simulated for activation, server not running (Grade 0.1)'
+    } else {
+        $UciLog = Join-Path $ClientLogsRoot 'uci-server.log'
+        $UciErrorLog = Join-Path $ClientLogsRoot 'uci-server-error.log'
+        $uciProc = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $UciPtsPath -RedirectStandardOutput $UciLog -RedirectStandardError $UciErrorLog -PassThru -WindowStyle Hidden
+        Set-Content -LiteralPath $UciPidFile -Value $uciProc.Id
+        for ($attempt = 1; $attempt -le 30; $attempt++) {
+            try {
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$UciPort/health" -Method Get -TimeoutSec 2 -ErrorAction Stop
+                $UciStarted = $true
+                break
+            } catch { Start-Sleep -Seconds 1 }
+        }
+        if (-not $UciStarted) { Write-Fatal "The unelevated UCI server did not answer on port $UciPort within 30 seconds (node remains Grade 0.1). Its logs are at $UciLog and $UciErrorLog." }
+        Write-Ok "Unelevated UCI activated on 127.0.0.1:$UciPort (pid $($uciProc.Id)); boss heartbeat 15s to Orchestrator $($Script:OrchestratorPort)"
+        $UciGrade = '0.2'
+        Record-Grade0 -Node 'UCI' -Grade '0.2' -Evidence "activated: server verified running, health http://127.0.0.1:$UciPort/health (Grade 0.2)"
+        Write-Ok "Grade 0.2 activated: UNELEVATED_UCI verified running on port $UciPort"
+    }
 
     # services_manifest.json CREATE then CHECK (Bug World branch of sessions)
     $ManifestPath = Join-Path $DbugRoot "workspace\sessions\$GuidBA\0\config\services_manifest.json"
@@ -5417,10 +6161,14 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
     # servers (six for two instances), health-probed.
     $manifestNow = (Get-Date).ToUniversalTime().ToString('o')
     $manifestProject = Split-Path (Split-Path $DbugRoot -Parent) -Leaf
+    $orchStatus = if ($OrchestratorStarted) { 'activated/running' } elseif ($QuietTenancy) { 'not_started_quiet_tenancy' } else { 'not_responding' }
+    $uciStatus = if ($UciStarted) { 'activated/running' } elseif ($QuietTenancy) { 'not_started_quiet_tenancy' } else { 'not_running_grade_0.1_no_python' }
+    $ubiStatus = if ($UbiStarted) { 'activated/running' } elseif ($QuietTenancy) { 'not_started_quiet_tenancy' } else { 'not_running_grade_0.1_no_python' }
+    $ubiManifestPort = if ($UbiBoundPort) { [int]$UbiBoundPort } else { [int]$Script:UbiPort }
     $runningServers = @(
-        [ordered]@{ name='bughub-orchestrator'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='ORCHESTRATOR'; elevation='unelevated'; port=[int]$Script:OrchestratorPort; status='activated/running'; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" },
-        [ordered]@{ name='activate-uci-node'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='UCI'; elevation='unelevated'; port=[int]$UciPort; canonical_port=2004; status='activated/running'; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$UciPort/health" },
-        [ordered]@{ name='activate-ubi-node'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='UBI'; elevation='unelevated'; port=[int]$UbiBoundPort; canonical_port=2005; status='activated/running'; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$UbiBoundPort/health" }
+        [ordered]@{ name='bughub-orchestrator'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='ORCHESTRATOR'; elevation='unelevated'; port=[int]$Script:OrchestratorPort; status=$orchStatus; graded=$false; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" },
+        [ordered]@{ name='activate-uci-node'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='UCI'; elevation='unelevated'; port=[int]$UciPort; canonical_port=2004; status=$uciStatus; grade=$UciGrade; pts_path=$UciPtsPath; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$UciPort/health" },
+        [ordered]@{ name='activate-ubi-node'; instance=$manifestProject; project=$manifestProject; pair_index=$PairIndex; role=$Script:HierarchyRole; node='UBI'; elevation='unelevated'; port=$ubiManifestPort; canonical_port=2005; status=$ubiStatus; grade=$UbiGrade; pts_path=$PtsPath; timestamp=$manifestNow; checked_at=$manifestNow; health_url="http://127.0.0.1:$ubiManifestPort/health" }
     )
     $manifest = [ordered]@{
         phase = 'pre-foundation'
@@ -5429,6 +6177,8 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
         available_services = @('activate-uci-node','activate-ubi-node')
         canonical_services = @()
         supervisor_default_start_canonical_services = $false
+        core_auto_start_default = $true
+        grade0 = [ordered]@{ UBI = $UbiGrade; UCI = $UciGrade; note = 'Grade 0 registered, 0.1 materialised, 0.2 activated+verified running; unelevated = not admin_role; Grades 1/2/3 admin_role only; services not graded. Core three auto-start default yes; canonical/optional default no.' }
         safety_lock = [ordered]@{ enabled = $true; reserved = '5000-5999'; note = 'Bug World processes only; 10 canonical projects x 100 ports' }
         five_cells = [ordered]@{ cells = @('90-99','80-89','70-79','60-69','50-59'); zero_ending = 'emergency only'; usable_per_instance = 45 }
     }
@@ -5451,9 +6201,12 @@ Write-Ok "Safety journal finished: $JournalPath"
 if ($QuietTenancy) {
     Write-Section 'DONE - YOUR QUIET TENANCY IS READY'
     Write-Ok 'What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound.'
+} elseif (-not $Script:PythonForActivation) {
+    Write-Section 'DONE - YOUR TENANCY IS READY (Grade 0.1: servers materialised, not running)'
+    Write-Ok "Install succeeded without Python for activation: unelevated UBI and UCI are Grade 0.1 and NOT running; Orchestrator service (not graded) on port $($Script:OrchestratorPort). Open index.html/dashboard.html and tutorials.html for next steps."
 } else {
     Write-Section 'DONE - YOUR TENANCY IS READY'
-    Write-Ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $($Script:OrchestratorPort), and your server on port $UbiBoundPort."
+    Write-Ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $($Script:OrchestratorPort), unelevated UBI Grade $UbiGrade on port $UbiBoundPort and unelevated UCI Grade $UciGrade on port $UciPort."
 }
 Write-Ok "Dashboard: $DashboardPath"
 if (-not $ChildTenancy -and -not $QuietTenancy) {
@@ -5462,7 +6215,7 @@ if (-not $ChildTenancy -and -not $QuietTenancy) {
     # dbug\workspace\index.html, opened in the default browser unless
     # -NoOpen; dashboard link is relative (dashboard.html).
     $indexPath = Join-Path $WorkspaceRoot 'index.html'
-    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$UbiBoundPort; uci_port=($UbiBoundPort - 1); dashboard_href='dashboard.html' })
+    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$(if ($UbiBoundPort) { [int]$UbiBoundPort } else { [int]$Script:UbiPort }); uci_port=$UciPort; dashboard_href='dashboard.html' })
     Open-DashboardPages -Pages @($indexPath)
 }
 Write-Ok "Tenancy folders: $DbugRoot"
@@ -5475,8 +6228,10 @@ Write-Ok "Rules version: $ProtocolVersion"
 if ($QuietTenancy) {
     Write-Ok "Control service: not started (quiet tenancy). Server file: $PtsPath (not started)."
 } else {
-    Write-Ok "Control service: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health (its process number is in $OrchestratorPidFile)"
-    Write-Ok "Your server: 127.0.0.1:$UbiBoundPort (your server's file is at $PtsPath; its process number is in $UbiPidFile)"
+    Write-Ok "Control service (not graded): http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health (its process number is in $OrchestratorPidFile)"
+    Write-Ok "Unelevated UBI: Grade $UbiGrade, server.py at $PtsPath (port $($Script:UbiPort))"
+    Write-Ok "Unelevated UCI: Grade $UciGrade, server.py at $UciPtsPath (port $UciPort)"
+    Write-Ok "Client bugbase (Grade 0 rows): $ClientDbPath"
 }
 Write-Ok "Master vault (your secret codes, locked): $MasterVaultPath"
 Write-Ok "Your profile: $ClientProfilePath"
