@@ -1,0 +1,52 @@
+/* BUGWORLD Linux installer — Bugs are free !!!
+   Embeds initialize/delete v2.2-draft2 shell scripts, extracts to a private per-run
+   mkdtemp directory (0700) and runs with bash. Free software. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <errno.h>
+#include <sys/wait.h>
+#include <limits.h>
+#include "scripts.h"
+static int write_file(const char*path,const unsigned char*data,unsigned int len){
+ FILE*f=fopen(path,"wb"); if(!f){perror(path);return 1;}
+ if(fwrite(data,1,len,f)!=len){perror("write");fclose(f);return 1;}
+ fclose(f); chmod(path,0700); return 0;
+}
+int main(int argc,char**argv){
+ printf("BUGWORLD Installer — Bugs are free !!!\nPre-foundation scenario-two.\n\n");
+ const char*mode=NULL; char**extra=malloc(sizeof(char*)*(argc+4)); int n=0;
+ for(int i=1;i<argc;i++){
+  if(!strcmp(argv[i],"--install")) mode="install";
+  else if(!strcmp(argv[i],"--delete")) mode="delete";
+  else if(!strcmp(argv[i],"--help")||!strcmp(argv[i],"-h")){
+   printf("Usage: BUGWORLD-Setup-Linux [--install|--delete] [script arguments...]\n  --install  run initialize_ipo_regime.v2.2-draft2.sh\n  --delete   run delete_ipo_regime.v2.2-draft2.sh\n  Extra arguments forwarded, e.g. --no-open\n"); return 0;
+  } else extra[n++]=argv[i];
+ }
+ if(!mode){
+  printf("  [1] Install BUGWORLD (initialize)\n  [2] Delete BUGWORLD project\n  [Q] Quit\nChoice: ");
+  char line[64]; if(!fgets(line,sizeof line,stdin)) return 0;
+  if(line[0]=='2') mode="delete"; else if(line[0]=='1'||line[0]=='\n') mode="install";
+  else {printf("Quit.\n");return 0;}
+ }
+ char dir[]="/tmp/bugworld-installer-XXXXXX";
+ if(!mkdtemp(dir)){perror("mkdtemp");return 1;}
+ chmod(dir,0700);
+ char init[PATH_MAX],del[PATH_MAX];
+ snprintf(init,sizeof init,"%s/initialize_ipo_regime.v2.2-draft2.sh",dir);
+ snprintf(del,sizeof del,"%s/delete_ipo_regime.v2.2-draft2.sh",dir);
+ if(write_file(init,initialize_sh,initialize_sh_len)) return 1;
+ if(write_file(del,delete_sh,delete_sh_len)) return 1;
+ printf("Extracted scripts to private per-run directory %s\n",dir);
+ char**args=malloc(sizeof(char*)*(n+4)); int k=0;
+ args[k++]="bash"; args[k++]=(char*)(!strcmp(mode,"delete")?del:init);
+ for(int i=0;i<n;i++) args[k++]=extra[i];
+ args[k]=NULL;
+ pid_t pid=fork();
+ if(pid==0){execvp("bash",args);perror("bash");_exit(1);}
+ int status=0; waitpid(pid,&status,0);
+ unlink(init); unlink(del); rmdir(dir);
+ return WIFEXITED(status)?WEXITSTATUS(status):1;
+}

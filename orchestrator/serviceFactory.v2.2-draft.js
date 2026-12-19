@@ -149,6 +149,15 @@ function createService() {
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
         const pathName = url.pathname;
+        // CORS (2026-12-18): dashboard polls health from the browser.
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        if (request.method === 'OPTIONS') {
+            response.writeHead(204);
+            response.end();
+            return;
+        }
 
 
         for (const route of router.routes) {

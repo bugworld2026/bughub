@@ -120,7 +120,7 @@ def main():
         r = rows()
         assert len(r) == 1 and r[0]["state"] == "running", r
         assert r[0]["activation_service_port"] == PORT
-        assert r[0]["health_endpoint"] == "tcp://127.0.0.1:%d" % PORT
+        assert r[0]["health_endpoint"] == "http://127.0.0.1:%d/health" % PORT
         assert r[0]["process_id"] == proc.pid
         hb1 = r[0]["last_heartbeat_at"]
         print("activation1", r[0]["started_at"], hb1)

@@ -148,12 +148,12 @@ async function main() {
 
     showLease('Pair 2 requests 9 services',
         await allocator.requestLease('instance-pair-2', 9, false, { pair_index: 2 }));
-    showLease('Pair 2 requests 45 more (six cells total)',
+    showLease('Pair 2 requests 36 more (five cells total)',
         await allocator.requestLease('instance-pair-2', 45, false, { pair_index: 2 }));
     showLease('Pair 2 requests 1 more (must refuse)',
         await allocator.requestLease('instance-pair-2', 1, false, { pair_index: 2 }));
-    showLease('Pair 1 requests 54 services',
-        await allocator.requestLease('instance-pair-1', 54, false, { pair_index: 1 }));
+    showLease('Pair 1 requests 45 services',
+        await allocator.requestLease('instance-pair-1', 45, false, { pair_index: 1 }));
     showLease('Pair 1 requests 55 at once on a fresh count (must refuse)',
         await allocator.requestLease('instance-pair-1', 55, false, { pair_index: 1 }));
 

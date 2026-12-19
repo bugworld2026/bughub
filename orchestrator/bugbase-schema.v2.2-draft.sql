@@ -118,7 +118,7 @@ CREATE INDEX IF NOT EXISTS idx_port_allocations_pair
 -- 5027+(n-1)*100 in 2027), ten port_reservations rows of scope
 -- 'sibling_pair_reserved' over each hundred-block, and sixty
 -- port_reservations rows of scope 'emergency_zero_reserve', one
--- for the 0-ending port of every leasable cell (tens digit 4-9).
+-- for the 0-ending port of every leasable cell (tens digit 5-9).
 -- Example, pair 2:
 --
 -- INSERT OR IGNORE INTO sibling_pairs
@@ -131,7 +131,7 @@ CREATE INDEX IF NOT EXISTS idx_port_allocations_pair
 --      authority, reason, reserved_at)
 -- VALUES ('sibling-pair-2', 5100, 5199, 'sibling_pair_reserved',
 --         'Sibling pair 2 (UBI 5105, Orchestrator 5126)', 'BUGHUB',
---         'Reserved hundred-block; downward cells ending 40-99 only.',
+--         'Reserved hundred-block; downward cells ending 50-99 only.',
 --         datetime('now'));
 --
 -- Deprecate the old free pool, keeping the row for history:

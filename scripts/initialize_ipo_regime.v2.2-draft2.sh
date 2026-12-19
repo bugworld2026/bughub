@@ -60,8 +60,8 @@
 #   DBPA strategy (Deterministic Bump Port Allocation): if a port is
 #   occupied, bump by 10000 (5005 -> 15005 -> 25005), capped at 65535.
 #   Further allocations only through the instance's Bughub Orchestrator,
-#   leased via bugbase.db as downward cells: six cells per instance,
-#   endings 40-99 in its hundred-block (pair 2: 5190-5199 down to
+#   leased via bugbase.db as downward cells: five cells per instance (Douglas ruling 2026-12-18),
+#   endings 50-99 in its hundred-block (pair 2: 5190-5199 down to
 #   5140-5149), 0-ending port held in reserve, never allocated. Cells
 #   stop at 40 partly because year endings through 2031 are reserved. This is
 #   the portAllocator v2.2 draft design; see OVERLAY note below.
@@ -913,6 +913,8 @@ readonly FSC62PLUSPLUS="abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRST
 
 ORCHESTRATOR_PORT=2026
 UBI_PORT=2005
+UCI_PORT=2004
+REQUESTED_UCI_PORT=""
 REQUESTED_ORCHESTRATOR_PORT=""
 REQUESTED_UBI_PORT=""
 PROTOCOL_VERSION_DEFAULT="2026"
@@ -953,6 +955,8 @@ ENV_GIVEN=false
 SECOND_PAIR_PARENT=""
 SECOND_PAIR_ANSWERED=true
 QUIET_TENANCY=false
+OPEN_DASHBOARD=true
+[ "${BUGWORLD_NO_OPEN:-}" = "1" ] && OPEN_DASHBOARD=false
 ALLOW_OUTSIDE_HOME=false
 SECOND_GUID_BA=""
 SECOND_GUID_CA=""
@@ -1016,7 +1020,7 @@ Usage: initialize_ipo_regime.v2.2-draft2.sh
         --non-root [--location <folder>] [--project-name <name>]
                    [--instances <2-10>]]
        [--env <name>] [--user-name <display name>]
-       [--protocol-version <version>] [--now-utc <ISO instant>]
+       [--protocol-version <version>] [--now-utc <ISO instant>] [--no-open]
 
 DRAFT v2.2 second draft (pre-foundation, not locked, local only).
 The fork: scenario one installs the sibling pair at the root
@@ -1036,6 +1040,15 @@ Whole-machine scan runs before install (root pair outranks; else
 verified scenario-two outer by contents + bugworld_project_1 marker;
 bounded, system dirs excluded). --machine-scan reports it only;
 --scan-root <folder> is a test hook bounding the scan roots.
+Dashboard (Douglas, 2026-12-18): every instance gets
+dbug/workspace/dashboard.html (embedded in this installer, so a new
+user needs no dbug folder first). After a scenario-two install the
+a runtime index page (index.html in the top folder) is built listing
+every active dashboard (2 up to 10 in scenario two; one in scenario
+one), and only the index page is opened in the default browser, each
+dashboard (reached via its links) showing only its own project's
+three servers. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
+headless/no-display and browser failures never fail the install.
 Hierarchy: root .bughub is the dominant central hub; otherwise the
 top project folder's Orchestrator is dominant and flat sibling pairs are
 subsidiaries deferring directly to the dominant. --hierarchy-check (with --root
@@ -1076,13 +1089,15 @@ while [ $# -gt 0 ]; do
         --check-project)      CHECK_PROJECT_PATH="$2"; HIERARCHY_CHECK=true; shift 2 ;;
         --orchestrator-port)  ORCHESTRATOR_PORT="$2"; REQUESTED_ORCHESTRATOR_PORT="$2"; shift 2 ;;
         --ubi-port)           UBI_PORT="$2"; REQUESTED_UBI_PORT="$2"; shift 2 ;;
+        --uci-port)           UCI_PORT="$2"; REQUESTED_UCI_PORT="$2"; shift 2 ;;
         --child-tenancy)      CHILD_TENANCY=true; FORK_MODE="child"; CONFIRMED=true; shift ;;
         --second-pair-parent) SECOND_PAIR_PARENT="$2"; SECOND_PAIR_ANSWERED=true; shift 2 ;;
         --no-second-pair)     SECOND_PAIR_PARENT=""; SECOND_PAIR_ANSWERED=true; shift ;;
         --quiet-tenancy)      QUIET_TENANCY=true; shift ;;
+        --no-open)            OPEN_DASHBOARD=false; shift ;;
         --allow-outside-home) ALLOW_OUTSIDE_HOME=true; shift ;;
         --help|-h)            usage; exit 0 ;;
-        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version, --now-utc, --machine-scan and --scan-root, or --help to see them. Nothing has been changed.";;
+        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version, --now-utc, --machine-scan, --scan-root and --no-open, or --help to see them. Nothing has been changed.";;
     esac
 done
 
@@ -1562,11 +1577,13 @@ resolve_fork() {
         fi
         ORCHESTRATOR_PORT="$BUGWORLD_YEAR"
         UBI_PORT=2005
+        UCI_PORT=2004
         REQUESTED_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         REQUESTED_UBI_PORT="$UBI_PORT"
         SENIORITY="${SENIORITY:-root}"
         ORCHESTRATOR_PORT="$(dbpa_resolve "$ORCHESTRATOR_PORT" "Bughub Orchestrator")"
         UBI_PORT="$(dbpa_resolve "$UBI_PORT" "unelevated UBI")"
+        UCI_PORT="$(dbpa_resolve "$UCI_PORT" "unelevated UCI")"
         DOMINANT_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         log_info "Scenario one: root pair at $ROOT_PARENT, Orchestrator $ORCHESTRATOR_PORT, unelevated UBI $UBI_PORT."
         log_info "Hierarchy: this root .bughub is the most senior dominant (central hub); it leases/releases ports."
@@ -1822,13 +1839,116 @@ resolve_project_questions
 # Parent run for scenario two: confirm once, then create the flat
 # sibling projects, invoking this script once per pair as a child tenancy (separate
 # tenancy each, services running on its 5000-series ports, DBPA applied).
+
+# Dashboard browser opening (Douglas, 2026-12-18): best effort only.
+# --no-open / BUGWORLD_NO_OPEN=1 skips; headless (no DISPLAY and no
+# WAYLAND_DISPLAY on Linux) skips; any opener failure is a warning,
+# never an install failure.
+open_dashboard_pages() {
+    if [ "$OPEN_DASHBOARD" != "true" ]; then
+        log_info "Dashboard: browser opening skipped (--no-open)."
+        return 0
+    fi
+    if [ "$(uname -s 2>/dev/null)" = "Linux" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+        log_info "Dashboard: headless/no display, browser opening skipped. Open manually: $*"
+        return 0
+    fi
+    local _page
+    for _page in "$@"; do
+        if command -v xdg-open >/dev/null 2>&1; then
+            (xdg-open "$_page" >/dev/null 2>&1 &) || log_warn "Dashboard: could not open $_page in the default browser (install unaffected)."
+        elif command -v open >/dev/null 2>&1; then
+            (open "$_page" >/dev/null 2>&1 &) || log_warn "Dashboard: could not open $_page in the default browser (install unaffected)."
+        else
+            log_warn "Dashboard: no xdg-open/open found; open manually: $_page"
+        fi
+        log_ok "Dashboard page: $_page"
+    done
+    return 0
+}
+
+
+# Runtime index page (Douglas, 2026-12-18): a third page built by the
+# installer at runtime, from which the user may visit every active
+# dashboard page. Scenario one: one dashboard listed. Scenario two:
+# 2 up to 10 dashboards (project_0..9 as installed/active). Entries
+# arrive on stdin in the manifest pipe format:
+# pair|role|rank|parent|ubi|orch|parent_root|uci
+write_index_page() {
+    local _index_path="$1" _top_name="$2"
+    python3 -c '
+import html, json, sys
+index_path, top_name = sys.argv[1], sys.argv[2]
+instances = []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
+    pair = int(pair)
+    name = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
+    href = "dbug/workspace/dashboard.html" if pair == 1 else f"bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+    instances.append({"name": name, "role": role, "pair_index": pair,
+        "orchestrator_port": int(orch), "ubi_port": int(ubi),
+        "uci_port": int(uci), "dashboard_href": href})
+cards = []
+for i in instances:
+    cards.append(
+        "<section class=\"card\" data-orch=\"%d\" data-ubi=\"%d\" data-uci=\"%d\">"
+        "<h2>%s <span class=\"role\">%s</span></h2>"
+        "<p>Orchestrator %d &middot; UBI %d &middot; UCI %d</p>"
+        "<p class=\"status\">Checking servers&hellip;</p>"
+        "<p><a href=\"%s\">Open dashboard</a></p></section>" % (
+            i["orchestrator_port"], i["ubi_port"], i["uci_port"],
+            html.escape(i["name"]), html.escape(i["role"].upper()),
+            i["orchestrator_port"], i["ubi_port"], i["uci_port"],
+            html.escape(i["dashboard_href"])))
+page = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Index</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+.role{font-size:.7rem;background:#1f6feb;border-radius:999px;padding:.15rem .6rem;vertical-align:middle}
+a{color:#58a6ff;font-weight:600}.online{color:#3fb950}.offline{color:#f85149}
+footer{color:#8b949e;margin-top:2rem}
+</style></head><body>
+<h1>BUGWORLD Index</h1>
+<p>__COUNT__ active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
+__CARDS__
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script>
+const INSTANCES = __JSON__;
+async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
+async function refresh(){
+  for(const card of document.querySelectorAll(".card")){
+    const checks=[[card.dataset.orch,"/bughub/v1/health"],[card.dataset.ubi,"/health"],[card.dataset.uci,"/health"]];
+    let up=0; for(const [port,path] of checks){ if(await probe(port,path)) up++; }
+    const el=card.querySelector(".status");
+    el.textContent=up+" of 3 servers online";
+    el.className="status "+(up===3?"online":"offline");
+  }
+}
+refresh(); setInterval(refresh,5000);
+</script></body></html>
+"""
+page = page.replace("__COUNT__", str(len(instances)))
+page = page.replace("__CARDS__", "\n".join(cards))
+page = page.replace("__JSON__", json.dumps(instances))
+open(index_path, "w").write(page)
+print(f"OK index page built at runtime: {index_path} ({len(instances)} dashboard(s) listed)")
+' "$_index_path" "$_top_name"
+    log_ok "Index page: $_index_path"
+}
+
 run_project_parent() {
     [ "$FORK_MODE" = "non-root" ] || return 0
     log_section "WHAT WILL HAPPEN - PLEASE READ THIS FIRST"
     log_info "Scenario two: $INSTANCE_COUNT instance(s) under $PROJECT_ROOT"
     log_info "Flat layout: $PROJECT_NAME holds .bughub, dbug and bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) side by side (not nested)."
     log_info "Each bugworld_project_N folder holds its own .bughub/dbug pair."
-    log_info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); DBPA bump +10000 if occupied."
+    log_info "Ports: pair n unelevated UCI 5004+(n-1)*100 (ending 04), unelevated UBI 5005+(n-1)*100 (ending 05), Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); six running servers for two instances; DBPA bump +10000 if occupied. Elevated UCI ending 24 is NOT started (UCI is unelevated). Supervisor starts no canonical services by default."
     # Hierarchy: a senior pair above the chosen location (root .bughub
     # is the number one boss) stays dominant; otherwise this project's
     # top folder Orchestrator is the dominant central hub.
@@ -1865,16 +1985,17 @@ run_project_parent() {
     local _confirmation=""
     read -r _confirmation || true
     [ "$_confirmation" = "INITIALIZE IPO REGIME" ] || log_fatal "Those words did not match, so nothing has been changed."
-    local _level=0 _parent="$PROJECT_ROOT" _ubi _orch _log _status
+    local _level=0 _parent="$PROJECT_ROOT" _ubi _uci _orch _log _status
     local _prev_parent="$_parent" _prev_orch="" _top_orch="" _manifest_entries=""
     while [ "$_level" -lt "$INSTANCE_COUNT" ]; do
         local _pair=$((_level + 1))
-        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
-        local _ubi_req="$_ubi" _orch_req="$_orch"
+        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _uci=$((5004 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
+        local _ubi_req="$_ubi" _uci_req="$_uci" _orch_req="$_orch"
+        _uci="$(dbpa_resolve "$_uci" "pair $_pair unelevated UCI")"
         _ubi="$(dbpa_resolve "$_ubi" "pair $_pair unelevated UBI")"
         _orch="$(dbpa_resolve "$_orch" "pair $_pair Orchestrator")"
         mkdir -p "$_parent"
-        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UBI $_ubi, Orchestrator $_orch)"
+        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UCI $_uci, UBI $_ubi, Orchestrator $_orch)"
         _log="$(mktemp)"
         set +e
         local _role _rank _parent_root _parent_port
@@ -1899,7 +2020,7 @@ run_project_parent() {
             --parent-orchestrator-port "$_parent_port" \
             --project-root "$PROJECT_ROOT" --top-folder-name "$PROJECT_NAME" \
             --total-instances "$INSTANCE_COUNT" --port-offset "$PORT_OFFSET" \
-            --ubi-port "$_ubi" --orchestrator-port "$_orch" \
+            --ubi-port "$_ubi" --uci-port "$_uci" --orchestrator-port "$_orch" \
             --env "$ENV_VALUE" --user-name "$USER_NAME" \
             --protocol-version "$PROTOCOL_VERSION" --now-utc "${NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" > "$_log" 2>&1
         _status=$?
@@ -1909,16 +2030,17 @@ run_project_parent() {
             log_fatal "Instance $_pair could not be created (exit $_status). Earlier instances are left as they are; remove the project with the delete draft before retrying."
         fi
         # Record requested vs bound ports (DBPA evidence) in the pair config.
-        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" <<'EOF_BINDING'
+        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" "$_uci_req" "$_uci" <<'EOF_BINDING'
 import json, sys
-path, pair, ubi_req, ubi, orch_req, orch = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
+path, pair, ubi_req, ubi, orch_req, orch, uci_req, uci = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
 json.dump({"pair_index": pair, "unelevated_ubi_requested": ubi_req, "unelevated_ubi_bound": ubi,
+           "unelevated_uci_requested": uci_req, "unelevated_uci_bound": uci,
            "orchestrator_requested": orch_req, "orchestrator_bound": orch,
-           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "orchestrator": (orch-orch_req)//10000}},
+           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "uci": (uci-uci_req)//10000, "orchestrator": (orch-orch_req)//10000}},
           open(path, "w"), indent=2)
 EOF_BINDING
         _manifest_entries="$_manifest_entries
-$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root"
+$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root|$_uci"
         _prev_parent="$_parent"; _prev_orch="$_orch"; [ "$_level" -eq 0 ] && _top_orch="$_orch"
         _level=$((_level + 1))
         _parent="$PROJECT_ROOT/bugworld_project_$_level"
@@ -1934,11 +2056,11 @@ pairs = []
 for line in sys.stdin:
     line = line.strip()
     if not line: continue
-    pair, role, rank, parent, ubi, orch, parent_root = line.split("|")
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
     pairs.append({"pair_index": int(pair), "role": role,
                   "seniority_rank": int(rank), "pair_parent": parent,
                   "bughub_root": parent + "/.bughub",
-                  "unelevated_ubi_port": int(ubi),
+                  "unelevated_ubi_port": int(ubi), "unelevated_uci_port": int(uci),
                   "orchestrator_port": int(orch),
                   "parent_bughub_root": parent_root or None})
 json.dump({"design_status": "proposed_not_confirmed",
@@ -1951,7 +2073,67 @@ json.dump({"design_status": "proposed_not_confirmed",
 ' "$_dominant_root" "$_dominant_port" "$_top_role" "$PROJECT_ROOT" "$PROJECT_NAME" \
         "$PROJECT_ROOT/.bughub/config/hierarchy.json"
     log_ok "Hierarchy manifest: $PROJECT_ROOT/.bughub/config/hierarchy.json (dominant: $_dominant_root)"
+    # Douglas ruling 2026-12-18: supervisor check records ALL running
+    # servers in services_manifest.json with timestamp + activated/
+    # running status. Each child recorded its own three; now the
+    # parent health-probes every server and finalises EVERY instance
+    # manifest (dominant and subsidiaries alike) with the full set:
+    # six servers for two instances (Orchestrator + unelevated UCI +
+    # unelevated UBI per instance). Canonical services stay empty;
+    # supervisor still starts none of them by default.
+    log_section "Supervisor check: recording all running servers in services_manifest.json"
+    printf '%s\n' "$_manifest_entries" | python3 -c '
+import glob, json, os, sys, datetime, urllib.request
+project_root, top_name = sys.argv[1], sys.argv[2]
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+servers, manifest_paths = [], []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
+    pair = int(pair)
+    project = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
+    for name, node, port, canon, path in [
+        ("bughub-orchestrator", "ORCHESTRATOR", int(orch), None, "/bughub/v1/health"),
+        ("activate-uci-node", "UCI", int(uci), 2004, "/health"),
+        ("activate-ubi-node", "UBI", int(ubi), 2005, "/health")]:
+        url = f"http://127.0.0.1:{port}{path}"
+        try:
+            with urllib.request.urlopen(url, timeout=3) as r:
+                ok = r.status == 200
+        except Exception:
+            ok = False
+        entry = {"name": name, "instance": project, "project": project,
+                 "pair_index": pair, "role": role, "node": node,
+                 "elevation": "unelevated", "port": port,
+                 "status": "activated/running" if ok else "not_responding",
+                 "timestamp": now, "checked_at": now, "health_url": url}
+        if canon: entry["canonical_port"] = canon
+        servers.append(entry)
+    manifest_paths += sorted(glob.glob(os.path.join(
+        parent, "dbug", "workspace", "sessions", "*", "0", "config",
+        "services_manifest.json")))
+for mp in manifest_paths:
+    m = json.load(open(mp))
+    m["running_servers"] = servers
+    m["running_servers_recorded_at"] = now
+    m["running_servers_scope"] = "all instances (six servers for two instances)"
+    m.setdefault("canonical_services", [])
+    m["supervisor_default_start_canonical_services"] = False
+    json.dump(m, open(mp, "w"), indent=2)
+    print(f"OK services_manifest.json running servers recorded ({len(servers)}): {mp}")
+for e in servers:
+    print("INFO running server: %s %s:%s %s at %s" % (e["project"], e["node"], e["port"], e["status"], now))
+' "$PROJECT_ROOT" "$PROJECT_NAME"
+    log_ok "services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default"
     hierarchy_report "$PROJECT_ROOT" "$_top_role"
+    # Runtime index page (Douglas, 2026-12-18): built now, listing
+    # every active dashboard (2 up to 10 in scenario two), then open
+    # ONLY the index page in the default browser (Douglas correction
+    # 2026-12-18); dashboards are reached via its links. Guarded,
+    # never fatal.
+    printf '%s\n' "$_manifest_entries" | write_index_page "$PROJECT_ROOT/index.html" "$PROJECT_NAME"
+    open_dashboard_pages "$PROJECT_ROOT/index.html"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
     log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
     log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
@@ -2297,6 +2479,609 @@ make_dir "$CLIENT_ENV_ROOT"
 make_dir "$CLIENT_CONFIG_ROOT"
 make_dir "$CLIENT_DB_ROOT"
 make_dir "$CLIENT_LOGS_ROOT"
+
+# Dashboard (Douglas, 2026-12-18): embedded copy of
+# dbug/workspace/dashboard.html from the dbug repo (15847 bytes),
+# materialised into EVERY instance; per-project config injected below
+# so each page shows ONLY its own three servers (modular design). Self-contained installer: a
+# new user does not need the dbug folder first.
+log_section "Writing the dashboard page (dbug/workspace/dashboard.html)"
+mkdir -p "$WORKSPACE_ROOT"
+if command -v base64 >/dev/null 2>&1; then
+    base64 -d > "$WORKSPACE_ROOT/dashboard.html" <<'EOF_DASHBOARD_B64'
+PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9IlVU
+Ri04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwg
+aW5pdGlhbC1zY2FsZT0xLjAiPgo8dGl0bGU+QlVHV09STEQg4oCUIEFnZW50IERhc2hib2FyZDwv
+dGl0bGU+CjwhLS0KICBCVUdXT1JMRCBBZ2VudCBEYXNoYm9hcmQg4oCUIHByZS1mb3VuZGF0aW9u
+LCBzY2VuYXJpbyB0d28uCiAgRG91Z2xhcyBydWxpbmcgMjAyNi0xMi0xOCAobW9kdWxhciBkZXNp
+Z24pOiBlYWNoIHByb2plY3QncyBwYWdlCiAgc2hvd3MgT05MWSBpdHMgb3duIHRocmVlIHNlcnZl
+cnMg4oCUIEJ1Z2h1YiBPcmNoZXN0cmF0b3IsIHVuZWxldmF0ZWQKICBVQkkgTUNQLCB1bmVsZXZh
+dGVkIFVDSSBNQ1Ag4oCUIDMgb2YgMy4gVGhlIGluc3RhbGxlciBpbmplY3RzIHRoaXMKICBpbnN0
+YW5jZSdzIGNvbmZpZyAobmFtZSwgcm9sZSwgcG9ydHMsIHNpYmxpbmcgbGluaykgYXQgaW5zdGFs
+bDsKICB0aGUgZGVmYXVsdCBiZWxvdyBpcyBidWd3b3JsZF9wcm9qZWN0XzAgZG9taW5hbnQuIFVD
+SSB1bmVsZXZhdGVkCiAgZW5kaW5nIDA0IChlbGV2YXRlZCBlbmRpbmcgMjQgTk9UIHN0YXJ0ZWQg
+aW4gcHJlLWZvdW5kYXRpb24pLgogIFN0YW5kYWxvbmUgc2luZ2xlIGZpbGUsIG5vIGV4dGVybmFs
+IGRlcGVuZGVuY2llczogQnVncyBhcmUgZnJlZSAhISEKICBEQlVHIGlzIHNwZWxsZWQgd2l0aG91
+dCBhbiBlLgoKICBDT1JTIG5vdGU6IGhlYWx0aCBpcyBwb2xsZWQgZnJvbSB0aGUgYnJvd3Nlci4g
+SWYgYSBzZXJ2ZXIgc2VuZHMgbm8KICBDT1JTIGhlYWRlcnMsIGEgbm9ybWFsIGZldGNoIGlzIGJs
+b2NrZWQgZXZlbiB0aG91Z2ggdGhlIHNlcnZlciBpcwogIHVwLCBzbyBlYWNoIGNoZWNrIGZhbGxz
+IGJhY2sgdG8gYSBuby1jb3JzICJvcGFxdWUiIHByb2JlOiBhIGxpdmUKICBwb3J0IGFuc3dlcnMg
+b3BhcXVlbHkgKHNob3duIE9OTElORSwgZGV0YWlsIG5vdGVzIENPUlMpLCBhIGRlYWQKICBwb3J0
+IHJlamVjdHMgKHNob3duIFVOUkVBQ0hBQkxFKS4gQWRkaW5nCiAgQWNjZXNzLUNvbnRyb2wtQWxs
+b3ctT3JpZ2luIHRvIHRoZSBoZWFsdGggZW5kcG9pbnRzIHdvdWxkIGxldCB0aGUKICBkYXNoYm9h
+cmQgcmVhZCB0aGUgSlNPTiBkZXRhaWwgZGlyZWN0bHkuCi0tPgo8c3R5bGU+Cjpyb290ey0tYmc6
+IzEwMTQxODstLXBhbmVsOiMxYTIwMjc7LS1ib3JkZXI6IzMzNDA0ZDstLXRleHQ6I2U2ZWRmMzst
+LW11dGVkOiM5YWE3YjQ7LS1hY2NlbnQ6IzAwODBGRjstLXN1Y2Nlc3M6IzJlYTA0MzstLXdhcm46
+I2QyOTkyMjstLWVycm9yOiNmODUxNDl9Cip7Ym94LXNpemluZzpib3JkZXItYm94fWJvZHl7YmFj
+a2dyb3VuZDp2YXIoLS1iZyk7Y29sb3I6dmFyKC0tdGV4dCk7Zm9udC1mYW1pbHk6J1NlZ29lIFVJ
+JyxzeXN0ZW0tdWksc2Fucy1zZXJpZjttYXJnaW46MDtwYWRkaW5nOjIwcHh9Ci5jb250YWluZXJ7
+bWF4LXdpZHRoOjEyMDBweDttYXJnaW46MCBhdXRvfS5oZWFkZXJ7ZGlzcGxheTpmbGV4O2p1c3Rp
+ZnktY29udGVudDpzcGFjZS1iZXR3ZWVuO2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6MTZweDtmbGV4
+LXdyYXA6d3JhcDtib3JkZXItYm90dG9tOjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO3BhZGRpbmct
+Ym90dG9tOjEycHg7bWFyZ2luLWJvdHRvbToyMHB4fQpoMXttYXJnaW46MDtmb250LXNpemU6MS43
+ZW19LmJhbGx7ZGlzcGxheTppbmxpbmUtYmxvY2s7d2lkdGg6MjJweDtoZWlnaHQ6MjJweDtib3Jk
+ZXItcmFkaXVzOjUwJTtiYWNrZ3JvdW5kOnJhZGlhbC1ncmFkaWVudChjaXJjbGUgYXQgMzUlIDMw
+JSwjYmZlMGZmIDAsIzAwODBGRiA0NSUsIzAwNWJiNSAxMDAlKTt2ZXJ0aWNhbC1hbGlnbjotM3B4
+O21hcmdpbi1yaWdodDo4cHh9Ci5iYWRnZXtiYWNrZ3JvdW5kOiMwZDJhNGE7cGFkZGluZzo2cHgg
+MTRweDtib3JkZXItcmFkaXVzOjIwcHg7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2Nv
+bG9yOiNiZmUwZmY7Zm9udC13ZWlnaHQ6NjAwfQoudGFic3tkaXNwbGF5OmZsZXg7Z2FwOjZweDtm
+bGV4LXdyYXA6d3JhcDttYXJnaW4tYm90dG9tOjB9LnRhYntwYWRkaW5nOjEwcHggMThweDtjdXJz
+b3I6cG9pbnRlcjtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtib3JkZXI6MXB4IHNvbGlkIHZhcigt
+LWJvcmRlcik7Ym9yZGVyLWJvdHRvbTpub25lO2JvcmRlci1yYWRpdXM6NnB4IDZweCAwIDA7Y29s
+b3I6dmFyKC0tbXV0ZWQpfQoudGFiLmFjdGl2ZXtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXItdG9w
+OjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2ZvbnQtd2VpZ2h0OjcwMH0KLnBhbmVse2Rpc3BsYXk6
+bm9uZTtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtwYWRkaW5nOjIwcHg7Ym9yZGVyOjFweCBzb2xp
+ZCB2YXIoLS1ib3JkZXIpO2JvcmRlci1yYWRpdXM6MCA2cHggNnB4IDZweH0ucGFuZWwuYWN0aXZl
+e2Rpc3BsYXk6YmxvY2t9CmJ1dHRvbntwYWRkaW5nOjhweCAxNnB4O2JhY2tncm91bmQ6dmFyKC0t
+YWNjZW50KTtjb2xvcjojZmZmO2JvcmRlcjpub25lO2JvcmRlci1yYWRpdXM6NnB4O2N1cnNvcjpw
+b2ludGVyO2ZvbnQtd2VpZ2h0OjYwMH0KdGFibGV7d2lkdGg6MTAwJTtib3JkZXItY29sbGFwc2U6
+Y29sbGFwc2U7bWFyZ2luLXRvcDoxNHB4fXRoLHRke3BhZGRpbmc6MTBweDt0ZXh0LWFsaWduOmxl
+ZnQ7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tYm9yZGVyKX10aHtjb2xvcjojYmZlMGZm
+fQoub2t7Y29sb3I6dmFyKC0tc3VjY2Vzcyk7Zm9udC13ZWlnaHQ6NzAwfS5lcnJ7Y29sb3I6dmFy
+KC0tZXJyb3IpO2ZvbnQtd2VpZ2h0OjcwMH0ud2Fybntjb2xvcjp2YXIoLS13YXJuKTtmb250LXdl
+aWdodDo3MDB9Lm11dGVke2NvbG9yOnZhcigtLW11dGVkKTtmb250LXNpemU6LjllbX0KLmdyaWR7
+ZGlzcGxheTpncmlkO2dyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoYXV0by1maXQsbWlubWF4
+KDI4MHB4LDFmcikpO2dhcDoxOHB4fS5jYXJke2JhY2tncm91bmQ6dmFyKC0tYmcpO3BhZGRpbmc6
+MTZweDtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo4cHh9LmNh
+cmQgaDN7bWFyZ2luLXRvcDowO2NvbG9yOiNiZmUwZmZ9CnByZXtiYWNrZ3JvdW5kOiMwYjBlMTE7
+cGFkZGluZzoxNHB4O2JvcmRlci1yYWRpdXM6NnB4O292ZXJmbG93OmF1dG87Ym9yZGVyOjFweCBz
+b2xpZCB2YXIoLS1ib3JkZXIpO21heC1oZWlnaHQ6MzIwcHh9CnNlbGVjdHtwYWRkaW5nOjhweDti
+YWNrZ3JvdW5kOnZhcigtLWJnKTtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXI6MXB4IHNvbGlkIHZh
+cigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo2cHg7bWFyZ2luLXJpZ2h0OjhweH0KZm9vdGVye21h
+cmdpbi10b3A6MjJweDtjb2xvcjp2YXIoLS1tdXRlZCk7dGV4dC1hbGlnbjpjZW50ZXJ9Ci5wcm9q
+ZWN0e21hcmdpbi10b3A6MjJweH0ucHJvamVjdCBoM3ttYXJnaW46MCAwIDRweDtjb2xvcjojYmZl
+MGZmfQoudGFne2Rpc3BsYXk6aW5saW5lLWJsb2NrO3BhZGRpbmc6MnB4IDEwcHg7Ym9yZGVyLXJh
+ZGl1czoxMnB4O2JvcmRlcjoxcHggc29saWQgdmFyKC0tYWNjZW50KTtjb2xvcjojYmZlMGZmO2Zv
+bnQtc2l6ZTouOGVtO2ZvbnQtd2VpZ2h0OjcwMDt2ZXJ0aWNhbC1hbGlnbjoycHg7bWFyZ2luLWxl
+ZnQ6OHB4fQoudGFnLnN1Yntib3JkZXItY29sb3I6dmFyKC0tYm9yZGVyKTtjb2xvcjp2YXIoLS1t
+dXRlZCl9Ci5zZXJ2ZXJze2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0
+KGF1dG8tZml0LG1pbm1heCgyNjBweCwxZnIpKTtnYXA6MTZweDttYXJnaW4tdG9wOjEycHh9Ci5z
+ZXJ2ZXJ7YmFja2dyb3VuZDp2YXIoLS1iZyk7cGFkZGluZzoxNnB4O2JvcmRlcjoxcHggc29saWQg
+dmFyKC0tYm9yZGVyKTtib3JkZXItcmFkaXVzOjhweH0KLnNlcnZlciBoNHttYXJnaW46MCAwIDZw
+eDtmb250LXNpemU6MS4wNWVtfQouZG90e2Rpc3BsYXk6aW5saW5lLWJsb2NrO3dpZHRoOjEycHg7
+aGVpZ2h0OjEycHg7Ym9yZGVyLXJhZGl1czo1MCU7YmFja2dyb3VuZDp2YXIoLS13YXJuKTt2ZXJ0
+aWNhbC1hbGlnbjotMXB4O21hcmdpbi1yaWdodDo4cHh9Ci5kb3Qub25saW5le2JhY2tncm91bmQ6
+dmFyKC0tc3VjY2Vzcyl9LmRvdC51bnJlYWNoYWJsZXtiYWNrZ3JvdW5kOnZhcigtLWVycm9yKX0K
+LnBvcnR7Zm9udC1zaXplOjEuNmVtO2ZvbnQtd2VpZ2h0OjgwMDtjb2xvcjojYmZlMGZmfQoubWV0
+YXtjb2xvcjp2YXIoLS1tdXRlZCk7Zm9udC1zaXplOi45ZW07bGluZS1oZWlnaHQ6MS41NTttYXJn
+aW4tdG9wOjhweH0KLnN1bW1hcnl7Zm9udC1zaXplOjEuMDVlbTttYXJnaW46MTBweCAwfQouY29u
+dHJvbHN7ZGlzcGxheTpmbGV4O2dhcDoxMnB4O2FsaWduLWl0ZW1zOmNlbnRlcjtmbGV4LXdyYXA6
+d3JhcDttYXJnaW4tdG9wOjEwcHh9Cjwvc3R5bGU+CjwvaGVhZD4KPGJvZHk+CjxkaXYgY2xhc3M9
+ImNvbnRhaW5lciI+CjxkaXYgY2xhc3M9ImhlYWRlciI+PGgxPjxzcGFuIGNsYXNzPSJiYWxsIj48
+L3NwYW4+QlVHV09STEQgQWdlbnQgRGFzaGJvYXJkPC9oMT48ZGl2IGNsYXNzPSJiYWRnZSI+REJV
+RyB3aXRob3V0IHRoZSBlIMK3IEJ1Z3MgYXJlIGZyZWUgISEhPC9kaXY+PC9kaXY+CjxkaXYgY2xh
+c3M9InRhYnMiPgo8ZGl2IGNsYXNzPSJ0YWIgYWN0aXZlIiBvbmNsaWNrPSJzaG93VGFiKCdzZXJ2
+aWNlcycsZXZlbnQpIj5TZXJ2aWNlczwvZGl2Pgo8ZGl2IGNsYXNzPSJ0YWIiIG9uY2xpY2s9InNo
+b3dUYWIoJ2dvdmVybmFuY2UnLGV2ZW50KSI+R292ZXJuYW5jZTwvZGl2Pgo8ZGl2IGNsYXNzPSJ0
+YWIiIG9uY2xpY2s9InNob3dUYWIoJ2NvbW1hbmRzJyxldmVudCkiPkNvbW1hbmRzPC9kaXY+Cjxk
+aXYgY2xhc3M9InRhYiIgb25jbGljaz0ic2hvd1RhYignYWJvdXQnLGV2ZW50KSI+QWJvdXQ8L2Rp
+dj4KPC9kaXY+Cgo8c2VjdGlvbiBpZD0ic2VydmljZXMiIGNsYXNzPSJwYW5lbCBhY3RpdmUiPgo8
+aDIgaWQ9InNlcnZpY2VzLWhlYWRpbmciPlByZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUIHRo
+aXMgcHJvamVjdCdzIHRocmVlIHNlcnZlcnM8L2gyPgo8cCBjbGFzcz0ibXV0ZWQiIGlkPSJzZXJ2
+aWNlcy1pbnRybyI+VGhpcyBwYWdlIHNob3dzIG9ubHkgdGhlIHRocmVlIHNlcnZlcnMgcnVubmlu
+ZyBmcm9tIHRoaXMgcHJvamVjdC48L3A+CjxkaXYgY2xhc3M9InN1bW1hcnkiIGlkPSJzdW1tYXJ5
+Ij5DaGVja2luZyB0aGUgdGhyZWUgc2VydmVyc+KApjwvZGl2Pgo8cCBjbGFzcz0ibXV0ZWQiIGlk
+PSJzaWJsaW5nLWxpbmsiPjwvcD4KPGRpdiBjbGFzcz0iY29udHJvbHMiPgo8YnV0dG9uIG9uY2xp
+Y2s9InBvbGxBbGwoKSI+UmVmcmVzaCBub3c8L2J1dHRvbj4KPGxhYmVsIGNsYXNzPSJtdXRlZCI+
+QXV0by1yZWZyZXNoCjxzZWxlY3QgaWQ9ImludGVydmFsIiBvbmNoYW5nZT0ic2V0SW50ZXJ2YWxN
+cyh0aGlzLnZhbHVlKSI+CjxvcHRpb24gdmFsdWU9IjAiPm9mZjwvb3B0aW9uPgo8b3B0aW9uIHZh
+bHVlPSIyMDAwIj5ldmVyeSAyIHNlY29uZHM8L29wdGlvbj4KPG9wdGlvbiB2YWx1ZT0iNTAwMCIg
+c2VsZWN0ZWQ+ZXZlcnkgNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjE1MDAwIj5l
+dmVyeSAxNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjYwMDAwIj5ldmVyeSA2MCBz
+ZWNvbmRzPC9vcHRpb24+Cjwvc2VsZWN0PjwvbGFiZWw+CjxzcGFuIGNsYXNzPSJtdXRlZCIgaWQ9
+Imxhc3QtY2hlY2tlZCI+TGFzdCBjaGVja2VkOiDigJQ8L3NwYW4+CjwvZGl2Pgo8ZGl2IGlkPSJw
+cm9qZWN0cyI+PC9kaXY+CjxwIGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6MThweCI+
+RWxldmF0ZWQgVUNJIChlbmRpbmcgMjQpIGFuZCB0aGUgY2Fub25pY2FsIHNlcnZpY2VzIGFyZSBu
+b3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbiDigJQgdGhlIHN1cGVydmlzb3IgY2hlY2sgc3Rh
+cnRzIG5vbmUgb2YgdGhlbSBieSBkZWZhdWx0LiBzZXJ2aWNlc19tYW5pZmVzdC5qc29uLCBpbiB0
+aGUgQnVnIFdvcmxkIGJyYW5jaCBvZiBzZXNzaW9ucyB1bmRlciBjb25maWcsIHJlY29yZHMgd2hp
+Y2ggc2VydmljZXMgYXJlIGF2YWlsYWJsZSBhcyBmb3VuZGF0aW9uIHN0YWdlcyBhcnJpdmUuPC9w
+Pgo8L3NlY3Rpb24+Cgo8c2VjdGlvbiBpZD0iZ292ZXJuYW5jZSIgY2xhc3M9InBhbmVsIj4KPGgy
+PkdvdmVybmFuY2Ug4oCUIHNpbXVsYXRlZCBhZG1pbiByb2xlczwvaDI+CjxkaXYgY2xhc3M9Imdy
+aWQiPgo8ZGl2IGNsYXNzPSJjYXJkIj48aDM+U2ltdWxhdGVkIGFkbWluIHJvbGVzIOKAlCBUZWFt
+IDI3Mjg3ODwvaDM+Cjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5Ob2RlPC90aD48dGg+Um9sZTwvdGg+
+PHRoPkFnZW50PC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pgo8dHI+PHRkPi1wPC90ZD48dGQ+c2lt
+dWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1wPC90ZD48L3RyPgo8dHI+PHRkPi1xPC90
+ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1xPC90ZD48L3RyPgo8dHI+
+PHRkPi1tPC90ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1tPC90ZD48
+L3RyPgo8L3Rib2R5PjwvdGFibGU+CjxwIGNsYXNzPSJtdXRlZCI+VGhlc2UgYWRtaW4gcm9sZXMg
+YXJlIHNpbXVsYXRlZCwgZm9yIFRlYW0gMjcyODc4LCB1bnRpbCB0aGUgdHJhbnNpdGlvbiB0byBG
+SVJTVCBGT1VOREFUSU9OLiBUaGV5IGFyZSBub3QgVGVhbSAwMDAwMDAsIGFuZCBub3QgdGhlIERh
+c2hib2FyZCBTZWNyZXQgQWdlbnRzLjwvcD48L2Rpdj4KPGRpdiBjbGFzcz0iY2FyZCI+PGgzPlJl
+c2VydmVkIHBvcnRzPC9oMz4KPHRhYmxlPjx0aGVhZD48dHI+PHRoPlBvcnQ8L3RoPjx0aD5Vc2U8
+L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+Cjx0cj48dGQ+MjAwMTwvdGQ+PHRkPnRpYW5nYW4tY29y
+ZTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDA0PC90ZD48dGQ+VU5FTEVWQVRFRF9VQ0ksIGNhbm9uaWNh
+bCAoc2NlbmFyaW8gdHdvOiA1MDA0IC8gNTEwNCk8L3RkPjwvdHI+Cjx0cj48dGQ+MjAwNTwvdGQ+
+PHRkPlVORUxFVkFURURfVUJJLCBjYW5vbmljYWwgKHNjZW5hcmlvIHR3bzogNTAwNSAvIDUxMDUp
+PC90ZD48L3RyPgo8dHI+PHRkPjIwMjA8L3RkPjx0ZD5FbWVyZ2VuY3kgcmVzZXJ2ZTwvdGQ+PC90
+cj4KPHRyPjx0ZD4yMDIx4oCTMjAyMzwvdGQ+PHRkPkVMRVZBVEVEX2RzYV8xLzIvMyDigJQgRGFz
+aGJvYXJkIFNlY3JldCBBZ2VudHMsIFRlYW0gMDAwMDAwIChGSVJTVCBGT1VOREFUSU9OKTwvdGQ+
+PC90cj4KPHRyPjx0ZD4yMDI0PC90ZD48dGQ+RUxFVkFURURfVUNJIChzY2VuYXJpbyB0d286IDUw
+MjQgLyA1MTI0IOKAlCBub3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbik8L3RkPjwvdHI+Cjx0
+cj48dGQ+MjAyNTwvdGQ+PHRkPkVMRVZBVEVEX1VCSTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDI2PC90
+ZD48dGQ+LmJ1Z2h1YiBvcmNoZXN0cmF0b3IsIGNhbm9uaWNhbCAoc2NlbmFyaW8gdHdvOiA1MDI2
+IGRvbWluYW50IC8gNTEyNiBzdWJzaWRpYXJ5KTwvdGQ+PC90cj4KPC90Ym9keT48L3RhYmxlPjwv
+ZGl2Pgo8L2Rpdj4KPC9zZWN0aW9uPgoKPHNlY3Rpb24gaWQ9ImNvbW1hbmRzIiBjbGFzcz0icGFu
+ZWwiPgo8aDI+Q29tbWFuZCBkaXNwYXRjaDwvaDI+CjxwIGNsYXNzPSJtdXRlZCIgaWQ9ImNvbW1h
+bmRzLWludHJvIj5Db21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yLiBOb3RoaW5nIGlzIHNlbnQgdW50aWwgeW91IHByZXNzIERpc3BhdGNoLjwvcD4KPHNl
+bGVjdCBpZD0iY21kLWFnZW50Ij4KPG9wdGlvbiB2YWx1ZT0idGlhbmdhbi1jb3JlIj50aWFuZ2Fu
+LWNvcmUgKDIwMDEpPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9ImFnZW50LWRhc2hib2FyZCI+YWdl
+bnQtZGFzaGJvYXJkPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9InRoZWlhLWJsdWVwcmludCI+dGhl
+aWEtYmx1ZXByaW50PC9vcHRpb24+Cjwvc2VsZWN0Pgo8c2VsZWN0IGlkPSJjbWQtYWN0aW9uIj48
+b3B0aW9uPnJlcG9ydEhlYWx0aDwvb3B0aW9uPjxvcHRpb24+cmVzdGFydDwvb3B0aW9uPjxvcHRp
+b24+Zmx1c2hDYWNoZTwvb3B0aW9uPjxvcHRpb24+cnVuU2NlbmFyaW88L29wdGlvbj48L3NlbGVj
+dD4KPGJ1dHRvbiBvbmNsaWNrPSJkaXNwYXRjaENvbW1hbmQoKSI+RGlzcGF0Y2g8L2J1dHRvbj4K
+PHByZSBpZD0iY21kLWxvZyI+Tm8gY29tbWFuZHMgZGlzcGF0Y2hlZC48L3ByZT4KPC9zZWN0aW9u
+PgoKPHNlY3Rpb24gaWQ9ImFib3V0IiBjbGFzcz0icGFuZWwiPgo8aDI+QWJvdXQgdGhpcyBkYXNo
+Ym9hcmQ8L2gyPgo8cCBpZD0iYWJvdXQtaW50cm8iPlRoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQuPC9wPgo8cD5QcmUtZm91bmRhdGlvbiBsZWFkcyBkZXRlcm1pbmlzdGlj
+YWxseSB0byBGSVJTVCBGT1VOREFUSU9OLCB0aGVuIFNFQ09ORCBGT1VOREFUSU9OLiBGSVJTVCBG
+T1VOREFUSU9OIGlzIEFUQSB3aXRoIG9uZSB0ZWFtLCBhbmQgdGhhdCB0ZWFtIG11c3QgYmUgVGVh
+bSAwMDAwMDAuIFNFQ09ORCBGT1VOREFUSU9OIGlzIERPVUJMRV9BVEE6IFRlYW0gMDAwMDAwIHBs
+dXMgYW55IG90aGVyIHNlY29uZCB0ZWFtIGluIGFkZGl0aW9uLiBVbnRpbCB0aGVuLCBhZG1pbi1w
+LCBhZG1pbi1xIGFuZCBhZG1pbi1tIGFyZSBzaW11bGF0ZWQgYWRtaW4gcm9sZXMgZm9yIFRlYW0g
+MjcyODc4LCBhbmQgdGhlIHN1cGVydmlzb3Igc3RhcnRzIG5vbmUgb2YgdGhlIGNhbm9uaWNhbCBz
+ZXJ2aWNlcyBieSBkZWZhdWx0LjwvcD4KPHA+PHN0cm9uZz5CdWdzIGFyZSBmcmVlICEhITwvc3Ry
+b25nPiBObyBwYWlkIHBsYW4sIG5vIGNhcmQsIG5vIGNoYXJnZS4gREJVRyBpcyBzcGVsbGVkIHdp
+dGhvdXQgYW4gZS48L3A+Cjwvc2VjdGlvbj4KPGZvb3Rlcj5CVUdXT1JMRCDCtyBhZ2VudC1kYXNo
+Ym9hcmQgwrcgQnVncyBhcmUgZnJlZSAhISE8L2Zvb3Rlcj4KPC9kaXY+CjxzY3JpcHQ+Cid1c2Ug
+c3RyaWN0JzsKLyogUGVyLXByb2plY3QgY29uZmlnIGluamVjdGVkIGJ5IHRoZSBpbnN0YWxsZXIg
+KERvdWdsYXMsIDIwMjYtMTItMTgpOgogICB0aGlzIHBhZ2Ugc2hvd3MgT05MWSB0aGlzIHByb2pl
+Y3QncyB0aHJlZSBzZXJ2ZXJzLiAqLwpjb25zdCBEQVNIQk9BUkRfQ09ORklHPS8qQlVHV09STERf
+Q09ORklHX1NUQVJUKi97Im5hbWUiOiJidWd3b3JsZF9wcm9qZWN0XzAiLCJyb2xlIjoiZG9taW5h
+bnQiLCJvcmNoZXN0cmF0b3JQb3J0Ijo1MDI2LCJ1YmlQb3J0Ijo1MDA1LCJ1Y2lQb3J0Ijo1MDA0
+LCJkb21pbmFudE9yY2hlc3RyYXRvclBvcnQiOjUwMjYsInNpYmxpbmdOYW1lIjoiYnVnd29ybGRf
+cHJvamVjdF8xIiwic2libGluZ0hyZWYiOiIuLi8uLi9idWd3b3JsZF9wcm9qZWN0XzEvZGJ1Zy93
+b3Jrc3BhY2UvZGFzaGJvYXJkLmh0bWwifS8qQlVHV09STERfQ09ORklHX0VORCovOwpjb25zdCBD
+Rkc9REFTSEJPQVJEX0NPTkZJRzsKY29uc3QgUFJPSkVDVD17bmFtZTpDRkcubmFtZSxyb2xlOkNG
+Ry5yb2xlLAogbm90ZTpDRkcucm9sZT09PSdkb21pbmFudCc/J0RvbWluYW50IGluc3RhbmNlIOKA
+lCBpdHMgT3JjaGVzdHJhdG9yIGhvbGRzIEdVSURfQSBhbmQgYWxsb2NhdGVzIHBvcnRzLic6J1N1
+YnNpZGlhcnkgaW5zdGFuY2Ug4oCUIGRlZmVycyB0byB0aGUgZG9taW5hbnQgT3JjaGVzdHJhdG9y
+IGZvciBwb3J0IGFsbG9jYXRpb24uJywKIHNlcnZlcnM6WwogIHtrZXk6J29yY2gnLG5hbWU6J0J1
+Z2h1YiBPcmNoZXN0cmF0b3InLG5vZGU6Jy5idWdodWInLGVsZXZhdGlvbjonb3JjaGVzdHJhdG9y
+Jyxwb3J0OkNGRy5vcmNoZXN0cmF0b3JQb3J0LHBhdGg6Jy9idWdodWIvdjEvaGVhbHRoJ30sCiAg
+e2tleTondWJpJyxuYW1lOidVQkkgTUNQIHNlcnZlcicsbm9kZTonVUJJIG5vZGUnLGVsZXZhdGlv
+bjondW5lbGV2YXRlZCcscG9ydDpDRkcudWJpUG9ydCxwYXRoOicvaGVhbHRoJ30sCiAge2tleTon
+dWNpJyxuYW1lOidVQ0kgTUNQIHNlcnZlcicsbm9kZTonVUNJIG5vZGUgKGNsaWVudCknLGVsZXZh
+dGlvbjondW5lbGV2YXRlZCcscG9ydDpDRkcudWNpUG9ydCxwYXRoOicvaGVhbHRoJ30KIF19Owpj
+b25zdCBQUk9KRUNUUz1bUFJPSkVDVF07CmNvbnN0IEFMTD1QUk9KRUNULnNlcnZlcnMubWFwKHM9
+Pih7Li4ucyxwcm9qZWN0OlBST0pFQ1QubmFtZSxwcm9qZWN0Um9sZTpQUk9KRUNULnJvbGV9KSk7
+CmRvY3VtZW50LnRpdGxlPSdCVUdXT1JMRCDigJQgJytDRkcubmFtZSsnIERhc2hib2FyZCc7CmRv
+Y3VtZW50LmdldEVsZW1lbnRCeUlkKCdzZXJ2aWNlcy1oZWFkaW5nJykudGV4dENvbnRlbnQ9J1By
+ZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUICcrQ0ZHLm5hbWUrJyAoJytDRkcucm9sZSsnKSwg
+aXRzIHRocmVlIHNlcnZlcnMnOwpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnc2VydmljZXMtaW50
+cm8nKS50ZXh0Q29udGVudD0nTW9kdWxhciBkZXNpZ246IHRoaXMgcGFnZSBzaG93cyBvbmx5IHRo
+ZSB0aHJlZSBzZXJ2ZXJzIHJ1bm5pbmcgZnJvbSAnK0NGRy5uYW1lKycg4oCUIEJ1Z2h1YiBPcmNo
+ZXN0cmF0b3IsIHVuZWxldmF0ZWQgVUJJIE1DUCBhbmQgdW5lbGV2YXRlZCBVQ0kgTUNQLiBIZWFs
+dGggaXMgY2hlY2tlZCBpbiB5b3VyIGJyb3dzZXIgYWdhaW5zdCAxMjcuMC4wLjE7IFVOUkVBQ0hB
+QkxFIHNpbXBseSBtZWFucyB0aGF0IHNlcnZlciBpcyBub3QgcnVubmluZyBoZXJlLic7CmlmKENG
+Ry5zaWJsaW5nSHJlZil7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3NpYmxpbmctbGluaycpLmlu
+bmVySFRNTD0nU2libGluZyBwcm9qZWN0OiA8YSBocmVmPSInK0NGRy5zaWJsaW5nSHJlZisnIiBz
+dHlsZT0iY29sb3I6I2JmZTBmZiI+JysoQ0ZHLnNpYmxpbmdOYW1lfHwnc2libGluZyBkYXNoYm9h
+cmQnKSsnIGRhc2hib2FyZDwvYT4g4oCUIGl0cyBvd24gcGFnZSBzaG93cyBpdHMgb3duIHRocmVl
+IHNlcnZlcnMuJzt9CmRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjb21tYW5kcy1pbnRybycpLnRl
+eHRDb250ZW50PSdDb21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yIG9uIHBvcnQgJytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycuIE5vdGhpbmcg
+aXMgc2VudCB1bnRpbCB5b3UgcHJlc3MgRGlzcGF0Y2guJzsKZG9jdW1lbnQuZ2V0RWxlbWVudEJ5
+SWQoJ2Fib3V0LWludHJvJykudGV4dENvbnRlbnQ9J1RoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQsIHNob3dpbmcgJytDRkcubmFtZSsnICgnK0NGRy5yb2xlKycpIG9ubHk6
+IGl0cyBCdWdodWIgT3JjaGVzdHJhdG9yLCB1bmVsZXZhdGVkIFVCSSBNQ1Agc2VydmVyIGFuZCB1
+bmVsZXZhdGVkIFVDSSBNQ1Agc2VydmVyIOKAlCB0aHJlZSBzZXJ2ZXJzLCBsaXZlIG9uIHRoZSBT
+ZXJ2aWNlcyB0YWIuIFRoZSBzaWJsaW5nIHByb2plY3QgaGFzIGl0cyBvd24gZGFzaGJvYXJkIHBh
+Z2UgZm9yIGl0cyBvd24gdGhyZWUuJzsKY29uc3Qgc3RhdGU9e307IC8vIGtleSAtPiB7c3RhdHVz
+OidjaGVja2luZyd8J29ubGluZSd8J3VucmVhY2hhYmxlJyxkZXRhaWwsY2hlY2tlZEF0LG1zfQps
+ZXQgdGltZXI9bnVsbDsKCmZ1bmN0aW9uIHJlbmRlcigpewogY29uc3QgaG9zdD1kb2N1bWVudC5n
+ZXRFbGVtZW50QnlJZCgncHJvamVjdHMnKTtob3N0LmlubmVySFRNTD0nJzsKIGZvcihjb25zdCBw
+IG9mIFBST0pFQ1RTKXsKICBjb25zdCBzZWM9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7
+c2VjLmNsYXNzTmFtZT0ncHJvamVjdCc7CiAgc2VjLmlubmVySFRNTD1gPGgzPiR7cC5uYW1lfTxz
+cGFuIGNsYXNzPSJ0YWcke3Aucm9sZT09PSdzdWJzaWRpYXJ5Jz8nIHN1Yic6Jyd9Ij4ke3Aucm9s
+ZS50b1VwcGVyQ2FzZSgpfTwvc3Bhbj48L2gzPjxkaXYgY2xhc3M9Im11dGVkIj4ke3Aubm90ZX08
+L2Rpdj5gOwogIGNvbnN0IGdyaWQ9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7Z3JpZC5j
+bGFzc05hbWU9J3NlcnZlcnMnOwogIGZvcihjb25zdCBzIG9mIHAuc2VydmVycyl7CiAgIGNvbnN0
+IHN0PXN0YXRlW3Mua2V5XXx8e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tpbmfigKYn
+fTsKICAgY29uc3QgbGFiZWw9c3Quc3RhdHVzPT09J29ubGluZSc/J09OTElORSc6c3Quc3RhdHVz
+PT09J3VucmVhY2hhYmxlJz8nVU5SRUFDSEFCTEUnOidDSEVDS0lOR+KApic7CiAgIGNvbnN0IGNs
+cz1zdC5zdGF0dXM9PT0nb25saW5lJz8nb2snOnN0LnN0YXR1cz09PSd1bnJlYWNoYWJsZSc/J2Vy
+cic6J3dhcm4nOwogICBjb25zdCBjYXJkPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2Nh
+cmQuY2xhc3NOYW1lPSdzZXJ2ZXInO2NhcmQuaWQ9J2NhcmQtJytzLmtleTsKICAgY2FyZC5pbm5l
+ckhUTUw9YDxoND48c3BhbiBjbGFzcz0iZG90ICR7c3Quc3RhdHVzfSI+PC9zcGFuPiR7cy5uYW1l
+fTwvaDQ+CiAgICA8ZGl2IGNsYXNzPSJwb3J0Ij4ke3MucG9ydH08L2Rpdj4KICAgIDxkaXYgY2xh
+c3M9IiR7Y2xzfSI+JHtsYWJlbH08L2Rpdj4KICAgIDxkaXYgY2xhc3M9Im1ldGEiPiR7cy5ub2Rl
+fSDCtyAke3MuZWxldmF0aW9ufTxicj4ke3AubmFtZX0gKCR7cC5yb2xlfSk8YnI+R0VUIDEyNy4w
+LjAuMToke3MucG9ydH0ke3MucGF0aH08YnI+JHtzdC5kZXRhaWx8fCcnfSR7c3QuY2hlY2tlZEF0
+P2A8YnI+Q2hlY2tlZCAke3N0LmNoZWNrZWRBdH0ke3N0Lm1zIT1udWxsP2AgwrcgJHtzdC5tc30g
+bXNgOicnfWA6Jyd9PC9kaXY+YDsKICAgZ3JpZC5hcHBlbmRDaGlsZChjYXJkKTsKICB9CiAgc2Vj
+LmFwcGVuZENoaWxkKGdyaWQpO2hvc3QuYXBwZW5kQ2hpbGQoc2VjKTsKIH0KIGNvbnN0IG9ubGlu
+ZT1BTEwuZmlsdGVyKHM9PihzdGF0ZVtzLmtleV18fHt9KS5zdGF0dXM9PT0nb25saW5lJykubGVu
+Z3RoOwogY29uc3QgZG9uZT1BTEwuZmlsdGVyKHM9PnN0YXRlW3Mua2V5XSYmc3RhdGVbcy5rZXld
+LnN0YXR1cyE9PSdjaGVja2luZycpLmxlbmd0aDsKIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdz
+dW1tYXJ5JykuaW5uZXJIVE1MPWRvbmU8QUxMLmxlbmd0aAogID9gQ2hlY2tpbmcgdGhlIHRocmVl
+IHNlcnZlcnPigKYgKCR7ZG9uZX0gb2YgMyBhbnN3ZXJlZClgCiAgOmA8c3Ryb25nIGNsYXNzPSIk
+e29ubGluZT09PTM/J29rJzpvbmxpbmU+MD8nd2Fybic6J2Vycid9Ij4ke29ubGluZX0gb2YgMyBz
+ZXJ2ZXJzIG9ubGluZTwvc3Ryb25nPiA8c3BhbiBjbGFzcz0ibXV0ZWQiPmZvciAke0NGRy5uYW1l
+fTwvc3Bhbj5gOwp9CmFzeW5jIGZ1bmN0aW9uIHByb2JlKHVybCxvcHRzLHRpbWVvdXRNcyl7CiBj
+b25zdCBjdHJsPW5ldyBBYm9ydENvbnRyb2xsZXIoKTtjb25zdCB0PXNldFRpbWVvdXQoKCk9PmN0
+cmwuYWJvcnQoKSx0aW1lb3V0TXMpOwogdHJ5e3JldHVybiBhd2FpdCBmZXRjaCh1cmwsey4uLm9w
+dHMsc2lnbmFsOmN0cmwuc2lnbmFsLGNhY2hlOiduby1zdG9yZSd9KTt9CiBmaW5hbGx5e2NsZWFy
+VGltZW91dCh0KTt9Cn0KYXN5bmMgZnVuY3Rpb24gY2hlY2socyl7CiBjb25zdCBzdGFydGVkPXBl
+cmZvcm1hbmNlLm5vdygpO2NvbnN0IHVybD1gaHR0cDovLzEyNy4wLjAuMToke3MucG9ydH0ke3Mu
+cGF0aH1gOwogY29uc3QgZmluaXNoPShzdGF0dXMsZGV0YWlsKT0+e3N0YXRlW3Mua2V5XT17c3Rh
+dHVzLGRldGFpbCxjaGVja2VkQXQ6bmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdC
+JyksbXM6TWF0aC5yb3VuZChwZXJmb3JtYW5jZS5ub3coKS1zdGFydGVkKX07cmVuZGVyKCk7fTsK
+IHRyeXsKICBjb25zdCByZXM9YXdhaXQgcHJvYmUodXJsLHt9LDI1MDApOwogIGlmKCFyZXMub2sp
+dGhyb3cgbmV3IEVycm9yKCdIVFRQICcrcmVzLnN0YXR1cyk7CiAgbGV0IGRldGFpbD0ncmVzcG9u
+ZGluZyc7CiAgdHJ5e2NvbnN0IGQ9YXdhaXQgcmVzLmpzb24oKTtkZXRhaWw9ZC5zdGF0dXN8fGQu
+aGVhbHRofHxkLnNlcnZpY2V8fCdyZXNwb25kaW5nJzt9Y2F0Y2goZSl7Lyogbm9uLUpTT04gaGVh
+bHRoIGlzIHN0aWxsIGEgcmVzcG9uc2UgKi99CiAgZmluaXNoKCdvbmxpbmUnLGRldGFpbCk7CiB9
+Y2F0Y2goZSl7CiAgLyogQ09SUyBmYWxsYmFjazogYSBsaXZlIHNlcnZlciB3aXRob3V0IENPUlMg
+aGVhZGVycyBibG9ja3MgdGhlCiAgICAgcmVhZGFibGUgZmV0Y2ggYWJvdmUsIGJ1dCBhbiBvcGFx
+dWUgbm8tY29ycyBwcm9iZSBzdGlsbCByZXNvbHZlcy4KICAgICBBIGRlYWQgcG9ydCByZWplY3Rz
+IGJvdGguICovCiAgdHJ5e2F3YWl0IHByb2JlKHVybCx7bW9kZTonbm8tY29ycyd9LDI1MDApO2Zp
+bmlzaCgnb25saW5lJywncmVzcG9uZGluZyAob3BhcXVlIOKAlCBubyBDT1JTIGhlYWRlcnMpJyk7
+fQogIGNhdGNoKGUyKXtmaW5pc2goJ3VucmVhY2hhYmxlJywnbm90IHJ1bm5pbmcgaGVyZScpO30K
+IH0KfQphc3luYyBmdW5jdGlvbiBwb2xsQWxsKCl7CiBmb3IoY29uc3QgcyBvZiBBTEwpaWYoIXN0
+YXRlW3Mua2V5XSlzdGF0ZVtzLmtleV09e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tp
+bmfigKYnfTsKIHJlbmRlcigpOwogYXdhaXQgUHJvbWlzZS5hbGwoQUxMLm1hcChjaGVjaykpOwog
+ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2xhc3QtY2hlY2tlZCcpLnRleHRDb250ZW50PSdMYXN0
+IGNoZWNrZWQ6ICcrbmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdCJyk7Cn0KZnVu
+Y3Rpb24gc2V0SW50ZXJ2YWxNcyh2KXsKIGlmKHRpbWVyKWNsZWFySW50ZXJ2YWwodGltZXIpO3Rp
+bWVyPW51bGw7CiBjb25zdCBtcz1wYXJzZUludCh2LDEwKTtpZihtcz4wKXRpbWVyPXNldEludGVy
+dmFsKHBvbGxBbGwsbXMpOwp9CmZ1bmN0aW9uIHNob3dUYWIoaWQsZXZ0KXtkb2N1bWVudC5xdWVy
+eVNlbGVjdG9yQWxsKCcudGFiJykuZm9yRWFjaCh0PT50LmNsYXNzTGlzdC5yZW1vdmUoJ2FjdGl2
+ZScpKTtkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcucGFuZWwnKS5mb3JFYWNoKHA9PnAuY2xh
+c3NMaXN0LnJlbW92ZSgnYWN0aXZlJykpO2V2dC50YXJnZXQuY2xhc3NMaXN0LmFkZCgnYWN0aXZl
+Jyk7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoaWQpLmNsYXNzTGlzdC5hZGQoJ2FjdGl2ZScpO2lm
+KGlkPT09J3NlcnZpY2VzJylwb2xsQWxsKCk7fQphc3luYyBmdW5jdGlvbiBkaXNwYXRjaENvbW1h
+bmQoKXtjb25zdCBhZ2VudD1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnY21kLWFnZW50JykudmFs
+dWUsYWN0aW9uPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtYWN0aW9uJykudmFsdWUsbG9n
+PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtbG9nJyk7bG9nLnRleHRDb250ZW50PSdEaXNw
+YXRjaGluZyB2aWEgZG9taW5hbnQgb3JjaGVzdHJhdG9yICgnK0NGRy5kb21pbmFudE9yY2hlc3Ry
+YXRvclBvcnQrJynigKYnO3RyeXtjb25zdCByZXM9YXdhaXQgZmV0Y2goJ2h0dHA6Ly8xMjcuMC4w
+LjE6JytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycvYWdlbnRzLycrZW5jb2RlVVJJQ29t
+cG9uZW50KGFnZW50KSsnL2NvbW1hbmQnLHttZXRob2Q6J1BPU1QnLGhlYWRlcnM6eydDb250ZW50
+LVR5cGUnOidhcHBsaWNhdGlvbi9qc29uJ30sYm9keTpKU09OLnN0cmluZ2lmeSh7YWN0aW9uLGNv
+cnJlbGF0aW9uSWQ6J2NtZC0nK0RhdGUubm93KCksdGltZXN0YW1wOm5ldyBEYXRlKCkudG9JU09T
+dHJpbmcoKX0pfSk7bG9nLnRleHRDb250ZW50PSdTdGF0dXM6ICcrcmVzLnN0YXR1cysnXG4nK2F3
+YWl0IHJlcy50ZXh0KCk7fWNhdGNoKGUpe2xvZy50ZXh0Q29udGVudD0nRXJyb3I6ICcrZS5tZXNz
+YWdlKydcbklzIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVzdHJhdG9yIHJ1bm5pbmcgb24gcG9y
+dCA1MDI2Pyc7fX0KcmVuZGVyKCk7cG9sbEFsbCgpO3NldEludGVydmFsTXMoZG9jdW1lbnQuZ2V0
+RWxlbWVudEJ5SWQoJ2ludGVydmFsJykudmFsdWUpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
+Cg==
+EOF_DASHBOARD_B64
+else
+    python3 -c 'import base64,sys; open(sys.argv[1],"wb").write(base64.b64decode(sys.stdin.read()))' \
+        "$WORKSPACE_ROOT/dashboard.html" <<'EOF_DASHBOARD_B64_PY'
+PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9IlVU
+Ri04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwg
+aW5pdGlhbC1zY2FsZT0xLjAiPgo8dGl0bGU+QlVHV09STEQg4oCUIEFnZW50IERhc2hib2FyZDwv
+dGl0bGU+CjwhLS0KICBCVUdXT1JMRCBBZ2VudCBEYXNoYm9hcmQg4oCUIHByZS1mb3VuZGF0aW9u
+LCBzY2VuYXJpbyB0d28uCiAgRG91Z2xhcyBydWxpbmcgMjAyNi0xMi0xOCAobW9kdWxhciBkZXNp
+Z24pOiBlYWNoIHByb2plY3QncyBwYWdlCiAgc2hvd3MgT05MWSBpdHMgb3duIHRocmVlIHNlcnZl
+cnMg4oCUIEJ1Z2h1YiBPcmNoZXN0cmF0b3IsIHVuZWxldmF0ZWQKICBVQkkgTUNQLCB1bmVsZXZh
+dGVkIFVDSSBNQ1Ag4oCUIDMgb2YgMy4gVGhlIGluc3RhbGxlciBpbmplY3RzIHRoaXMKICBpbnN0
+YW5jZSdzIGNvbmZpZyAobmFtZSwgcm9sZSwgcG9ydHMsIHNpYmxpbmcgbGluaykgYXQgaW5zdGFs
+bDsKICB0aGUgZGVmYXVsdCBiZWxvdyBpcyBidWd3b3JsZF9wcm9qZWN0XzAgZG9taW5hbnQuIFVD
+SSB1bmVsZXZhdGVkCiAgZW5kaW5nIDA0IChlbGV2YXRlZCBlbmRpbmcgMjQgTk9UIHN0YXJ0ZWQg
+aW4gcHJlLWZvdW5kYXRpb24pLgogIFN0YW5kYWxvbmUgc2luZ2xlIGZpbGUsIG5vIGV4dGVybmFs
+IGRlcGVuZGVuY2llczogQnVncyBhcmUgZnJlZSAhISEKICBEQlVHIGlzIHNwZWxsZWQgd2l0aG91
+dCBhbiBlLgoKICBDT1JTIG5vdGU6IGhlYWx0aCBpcyBwb2xsZWQgZnJvbSB0aGUgYnJvd3Nlci4g
+SWYgYSBzZXJ2ZXIgc2VuZHMgbm8KICBDT1JTIGhlYWRlcnMsIGEgbm9ybWFsIGZldGNoIGlzIGJs
+b2NrZWQgZXZlbiB0aG91Z2ggdGhlIHNlcnZlciBpcwogIHVwLCBzbyBlYWNoIGNoZWNrIGZhbGxz
+IGJhY2sgdG8gYSBuby1jb3JzICJvcGFxdWUiIHByb2JlOiBhIGxpdmUKICBwb3J0IGFuc3dlcnMg
+b3BhcXVlbHkgKHNob3duIE9OTElORSwgZGV0YWlsIG5vdGVzIENPUlMpLCBhIGRlYWQKICBwb3J0
+IHJlamVjdHMgKHNob3duIFVOUkVBQ0hBQkxFKS4gQWRkaW5nCiAgQWNjZXNzLUNvbnRyb2wtQWxs
+b3ctT3JpZ2luIHRvIHRoZSBoZWFsdGggZW5kcG9pbnRzIHdvdWxkIGxldCB0aGUKICBkYXNoYm9h
+cmQgcmVhZCB0aGUgSlNPTiBkZXRhaWwgZGlyZWN0bHkuCi0tPgo8c3R5bGU+Cjpyb290ey0tYmc6
+IzEwMTQxODstLXBhbmVsOiMxYTIwMjc7LS1ib3JkZXI6IzMzNDA0ZDstLXRleHQ6I2U2ZWRmMzst
+LW11dGVkOiM5YWE3YjQ7LS1hY2NlbnQ6IzAwODBGRjstLXN1Y2Nlc3M6IzJlYTA0MzstLXdhcm46
+I2QyOTkyMjstLWVycm9yOiNmODUxNDl9Cip7Ym94LXNpemluZzpib3JkZXItYm94fWJvZHl7YmFj
+a2dyb3VuZDp2YXIoLS1iZyk7Y29sb3I6dmFyKC0tdGV4dCk7Zm9udC1mYW1pbHk6J1NlZ29lIFVJ
+JyxzeXN0ZW0tdWksc2Fucy1zZXJpZjttYXJnaW46MDtwYWRkaW5nOjIwcHh9Ci5jb250YWluZXJ7
+bWF4LXdpZHRoOjEyMDBweDttYXJnaW46MCBhdXRvfS5oZWFkZXJ7ZGlzcGxheTpmbGV4O2p1c3Rp
+ZnktY29udGVudDpzcGFjZS1iZXR3ZWVuO2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6MTZweDtmbGV4
+LXdyYXA6d3JhcDtib3JkZXItYm90dG9tOjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO3BhZGRpbmct
+Ym90dG9tOjEycHg7bWFyZ2luLWJvdHRvbToyMHB4fQpoMXttYXJnaW46MDtmb250LXNpemU6MS43
+ZW19LmJhbGx7ZGlzcGxheTppbmxpbmUtYmxvY2s7d2lkdGg6MjJweDtoZWlnaHQ6MjJweDtib3Jk
+ZXItcmFkaXVzOjUwJTtiYWNrZ3JvdW5kOnJhZGlhbC1ncmFkaWVudChjaXJjbGUgYXQgMzUlIDMw
+JSwjYmZlMGZmIDAsIzAwODBGRiA0NSUsIzAwNWJiNSAxMDAlKTt2ZXJ0aWNhbC1hbGlnbjotM3B4
+O21hcmdpbi1yaWdodDo4cHh9Ci5iYWRnZXtiYWNrZ3JvdW5kOiMwZDJhNGE7cGFkZGluZzo2cHgg
+MTRweDtib3JkZXItcmFkaXVzOjIwcHg7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2Nv
+bG9yOiNiZmUwZmY7Zm9udC13ZWlnaHQ6NjAwfQoudGFic3tkaXNwbGF5OmZsZXg7Z2FwOjZweDtm
+bGV4LXdyYXA6d3JhcDttYXJnaW4tYm90dG9tOjB9LnRhYntwYWRkaW5nOjEwcHggMThweDtjdXJz
+b3I6cG9pbnRlcjtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtib3JkZXI6MXB4IHNvbGlkIHZhcigt
+LWJvcmRlcik7Ym9yZGVyLWJvdHRvbTpub25lO2JvcmRlci1yYWRpdXM6NnB4IDZweCAwIDA7Y29s
+b3I6dmFyKC0tbXV0ZWQpfQoudGFiLmFjdGl2ZXtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXItdG9w
+OjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2ZvbnQtd2VpZ2h0OjcwMH0KLnBhbmVse2Rpc3BsYXk6
+bm9uZTtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtwYWRkaW5nOjIwcHg7Ym9yZGVyOjFweCBzb2xp
+ZCB2YXIoLS1ib3JkZXIpO2JvcmRlci1yYWRpdXM6MCA2cHggNnB4IDZweH0ucGFuZWwuYWN0aXZl
+e2Rpc3BsYXk6YmxvY2t9CmJ1dHRvbntwYWRkaW5nOjhweCAxNnB4O2JhY2tncm91bmQ6dmFyKC0t
+YWNjZW50KTtjb2xvcjojZmZmO2JvcmRlcjpub25lO2JvcmRlci1yYWRpdXM6NnB4O2N1cnNvcjpw
+b2ludGVyO2ZvbnQtd2VpZ2h0OjYwMH0KdGFibGV7d2lkdGg6MTAwJTtib3JkZXItY29sbGFwc2U6
+Y29sbGFwc2U7bWFyZ2luLXRvcDoxNHB4fXRoLHRke3BhZGRpbmc6MTBweDt0ZXh0LWFsaWduOmxl
+ZnQ7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tYm9yZGVyKX10aHtjb2xvcjojYmZlMGZm
+fQoub2t7Y29sb3I6dmFyKC0tc3VjY2Vzcyk7Zm9udC13ZWlnaHQ6NzAwfS5lcnJ7Y29sb3I6dmFy
+KC0tZXJyb3IpO2ZvbnQtd2VpZ2h0OjcwMH0ud2Fybntjb2xvcjp2YXIoLS13YXJuKTtmb250LXdl
+aWdodDo3MDB9Lm11dGVke2NvbG9yOnZhcigtLW11dGVkKTtmb250LXNpemU6LjllbX0KLmdyaWR7
+ZGlzcGxheTpncmlkO2dyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoYXV0by1maXQsbWlubWF4
+KDI4MHB4LDFmcikpO2dhcDoxOHB4fS5jYXJke2JhY2tncm91bmQ6dmFyKC0tYmcpO3BhZGRpbmc6
+MTZweDtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo4cHh9LmNh
+cmQgaDN7bWFyZ2luLXRvcDowO2NvbG9yOiNiZmUwZmZ9CnByZXtiYWNrZ3JvdW5kOiMwYjBlMTE7
+cGFkZGluZzoxNHB4O2JvcmRlci1yYWRpdXM6NnB4O292ZXJmbG93OmF1dG87Ym9yZGVyOjFweCBz
+b2xpZCB2YXIoLS1ib3JkZXIpO21heC1oZWlnaHQ6MzIwcHh9CnNlbGVjdHtwYWRkaW5nOjhweDti
+YWNrZ3JvdW5kOnZhcigtLWJnKTtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXI6MXB4IHNvbGlkIHZh
+cigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo2cHg7bWFyZ2luLXJpZ2h0OjhweH0KZm9vdGVye21h
+cmdpbi10b3A6MjJweDtjb2xvcjp2YXIoLS1tdXRlZCk7dGV4dC1hbGlnbjpjZW50ZXJ9Ci5wcm9q
+ZWN0e21hcmdpbi10b3A6MjJweH0ucHJvamVjdCBoM3ttYXJnaW46MCAwIDRweDtjb2xvcjojYmZl
+MGZmfQoudGFne2Rpc3BsYXk6aW5saW5lLWJsb2NrO3BhZGRpbmc6MnB4IDEwcHg7Ym9yZGVyLXJh
+ZGl1czoxMnB4O2JvcmRlcjoxcHggc29saWQgdmFyKC0tYWNjZW50KTtjb2xvcjojYmZlMGZmO2Zv
+bnQtc2l6ZTouOGVtO2ZvbnQtd2VpZ2h0OjcwMDt2ZXJ0aWNhbC1hbGlnbjoycHg7bWFyZ2luLWxl
+ZnQ6OHB4fQoudGFnLnN1Yntib3JkZXItY29sb3I6dmFyKC0tYm9yZGVyKTtjb2xvcjp2YXIoLS1t
+dXRlZCl9Ci5zZXJ2ZXJze2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0
+KGF1dG8tZml0LG1pbm1heCgyNjBweCwxZnIpKTtnYXA6MTZweDttYXJnaW4tdG9wOjEycHh9Ci5z
+ZXJ2ZXJ7YmFja2dyb3VuZDp2YXIoLS1iZyk7cGFkZGluZzoxNnB4O2JvcmRlcjoxcHggc29saWQg
+dmFyKC0tYm9yZGVyKTtib3JkZXItcmFkaXVzOjhweH0KLnNlcnZlciBoNHttYXJnaW46MCAwIDZw
+eDtmb250LXNpemU6MS4wNWVtfQouZG90e2Rpc3BsYXk6aW5saW5lLWJsb2NrO3dpZHRoOjEycHg7
+aGVpZ2h0OjEycHg7Ym9yZGVyLXJhZGl1czo1MCU7YmFja2dyb3VuZDp2YXIoLS13YXJuKTt2ZXJ0
+aWNhbC1hbGlnbjotMXB4O21hcmdpbi1yaWdodDo4cHh9Ci5kb3Qub25saW5le2JhY2tncm91bmQ6
+dmFyKC0tc3VjY2Vzcyl9LmRvdC51bnJlYWNoYWJsZXtiYWNrZ3JvdW5kOnZhcigtLWVycm9yKX0K
+LnBvcnR7Zm9udC1zaXplOjEuNmVtO2ZvbnQtd2VpZ2h0OjgwMDtjb2xvcjojYmZlMGZmfQoubWV0
+YXtjb2xvcjp2YXIoLS1tdXRlZCk7Zm9udC1zaXplOi45ZW07bGluZS1oZWlnaHQ6MS41NTttYXJn
+aW4tdG9wOjhweH0KLnN1bW1hcnl7Zm9udC1zaXplOjEuMDVlbTttYXJnaW46MTBweCAwfQouY29u
+dHJvbHN7ZGlzcGxheTpmbGV4O2dhcDoxMnB4O2FsaWduLWl0ZW1zOmNlbnRlcjtmbGV4LXdyYXA6
+d3JhcDttYXJnaW4tdG9wOjEwcHh9Cjwvc3R5bGU+CjwvaGVhZD4KPGJvZHk+CjxkaXYgY2xhc3M9
+ImNvbnRhaW5lciI+CjxkaXYgY2xhc3M9ImhlYWRlciI+PGgxPjxzcGFuIGNsYXNzPSJiYWxsIj48
+L3NwYW4+QlVHV09STEQgQWdlbnQgRGFzaGJvYXJkPC9oMT48ZGl2IGNsYXNzPSJiYWRnZSI+REJV
+RyB3aXRob3V0IHRoZSBlIMK3IEJ1Z3MgYXJlIGZyZWUgISEhPC9kaXY+PC9kaXY+CjxkaXYgY2xh
+c3M9InRhYnMiPgo8ZGl2IGNsYXNzPSJ0YWIgYWN0aXZlIiBvbmNsaWNrPSJzaG93VGFiKCdzZXJ2
+aWNlcycsZXZlbnQpIj5TZXJ2aWNlczwvZGl2Pgo8ZGl2IGNsYXNzPSJ0YWIiIG9uY2xpY2s9InNo
+b3dUYWIoJ2dvdmVybmFuY2UnLGV2ZW50KSI+R292ZXJuYW5jZTwvZGl2Pgo8ZGl2IGNsYXNzPSJ0
+YWIiIG9uY2xpY2s9InNob3dUYWIoJ2NvbW1hbmRzJyxldmVudCkiPkNvbW1hbmRzPC9kaXY+Cjxk
+aXYgY2xhc3M9InRhYiIgb25jbGljaz0ic2hvd1RhYignYWJvdXQnLGV2ZW50KSI+QWJvdXQ8L2Rp
+dj4KPC9kaXY+Cgo8c2VjdGlvbiBpZD0ic2VydmljZXMiIGNsYXNzPSJwYW5lbCBhY3RpdmUiPgo8
+aDIgaWQ9InNlcnZpY2VzLWhlYWRpbmciPlByZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUIHRo
+aXMgcHJvamVjdCdzIHRocmVlIHNlcnZlcnM8L2gyPgo8cCBjbGFzcz0ibXV0ZWQiIGlkPSJzZXJ2
+aWNlcy1pbnRybyI+VGhpcyBwYWdlIHNob3dzIG9ubHkgdGhlIHRocmVlIHNlcnZlcnMgcnVubmlu
+ZyBmcm9tIHRoaXMgcHJvamVjdC48L3A+CjxkaXYgY2xhc3M9InN1bW1hcnkiIGlkPSJzdW1tYXJ5
+Ij5DaGVja2luZyB0aGUgdGhyZWUgc2VydmVyc+KApjwvZGl2Pgo8cCBjbGFzcz0ibXV0ZWQiIGlk
+PSJzaWJsaW5nLWxpbmsiPjwvcD4KPGRpdiBjbGFzcz0iY29udHJvbHMiPgo8YnV0dG9uIG9uY2xp
+Y2s9InBvbGxBbGwoKSI+UmVmcmVzaCBub3c8L2J1dHRvbj4KPGxhYmVsIGNsYXNzPSJtdXRlZCI+
+QXV0by1yZWZyZXNoCjxzZWxlY3QgaWQ9ImludGVydmFsIiBvbmNoYW5nZT0ic2V0SW50ZXJ2YWxN
+cyh0aGlzLnZhbHVlKSI+CjxvcHRpb24gdmFsdWU9IjAiPm9mZjwvb3B0aW9uPgo8b3B0aW9uIHZh
+bHVlPSIyMDAwIj5ldmVyeSAyIHNlY29uZHM8L29wdGlvbj4KPG9wdGlvbiB2YWx1ZT0iNTAwMCIg
+c2VsZWN0ZWQ+ZXZlcnkgNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjE1MDAwIj5l
+dmVyeSAxNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjYwMDAwIj5ldmVyeSA2MCBz
+ZWNvbmRzPC9vcHRpb24+Cjwvc2VsZWN0PjwvbGFiZWw+CjxzcGFuIGNsYXNzPSJtdXRlZCIgaWQ9
+Imxhc3QtY2hlY2tlZCI+TGFzdCBjaGVja2VkOiDigJQ8L3NwYW4+CjwvZGl2Pgo8ZGl2IGlkPSJw
+cm9qZWN0cyI+PC9kaXY+CjxwIGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6MThweCI+
+RWxldmF0ZWQgVUNJIChlbmRpbmcgMjQpIGFuZCB0aGUgY2Fub25pY2FsIHNlcnZpY2VzIGFyZSBu
+b3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbiDigJQgdGhlIHN1cGVydmlzb3IgY2hlY2sgc3Rh
+cnRzIG5vbmUgb2YgdGhlbSBieSBkZWZhdWx0LiBzZXJ2aWNlc19tYW5pZmVzdC5qc29uLCBpbiB0
+aGUgQnVnIFdvcmxkIGJyYW5jaCBvZiBzZXNzaW9ucyB1bmRlciBjb25maWcsIHJlY29yZHMgd2hp
+Y2ggc2VydmljZXMgYXJlIGF2YWlsYWJsZSBhcyBmb3VuZGF0aW9uIHN0YWdlcyBhcnJpdmUuPC9w
+Pgo8L3NlY3Rpb24+Cgo8c2VjdGlvbiBpZD0iZ292ZXJuYW5jZSIgY2xhc3M9InBhbmVsIj4KPGgy
+PkdvdmVybmFuY2Ug4oCUIHNpbXVsYXRlZCBhZG1pbiByb2xlczwvaDI+CjxkaXYgY2xhc3M9Imdy
+aWQiPgo8ZGl2IGNsYXNzPSJjYXJkIj48aDM+U2ltdWxhdGVkIGFkbWluIHJvbGVzIOKAlCBUZWFt
+IDI3Mjg3ODwvaDM+Cjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5Ob2RlPC90aD48dGg+Um9sZTwvdGg+
+PHRoPkFnZW50PC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pgo8dHI+PHRkPi1wPC90ZD48dGQ+c2lt
+dWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1wPC90ZD48L3RyPgo8dHI+PHRkPi1xPC90
+ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1xPC90ZD48L3RyPgo8dHI+
+PHRkPi1tPC90ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1tPC90ZD48
+L3RyPgo8L3Rib2R5PjwvdGFibGU+CjxwIGNsYXNzPSJtdXRlZCI+VGhlc2UgYWRtaW4gcm9sZXMg
+YXJlIHNpbXVsYXRlZCwgZm9yIFRlYW0gMjcyODc4LCB1bnRpbCB0aGUgdHJhbnNpdGlvbiB0byBG
+SVJTVCBGT1VOREFUSU9OLiBUaGV5IGFyZSBub3QgVGVhbSAwMDAwMDAsIGFuZCBub3QgdGhlIERh
+c2hib2FyZCBTZWNyZXQgQWdlbnRzLjwvcD48L2Rpdj4KPGRpdiBjbGFzcz0iY2FyZCI+PGgzPlJl
+c2VydmVkIHBvcnRzPC9oMz4KPHRhYmxlPjx0aGVhZD48dHI+PHRoPlBvcnQ8L3RoPjx0aD5Vc2U8
+L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+Cjx0cj48dGQ+MjAwMTwvdGQ+PHRkPnRpYW5nYW4tY29y
+ZTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDA0PC90ZD48dGQ+VU5FTEVWQVRFRF9VQ0ksIGNhbm9uaWNh
+bCAoc2NlbmFyaW8gdHdvOiA1MDA0IC8gNTEwNCk8L3RkPjwvdHI+Cjx0cj48dGQ+MjAwNTwvdGQ+
+PHRkPlVORUxFVkFURURfVUJJLCBjYW5vbmljYWwgKHNjZW5hcmlvIHR3bzogNTAwNSAvIDUxMDUp
+PC90ZD48L3RyPgo8dHI+PHRkPjIwMjA8L3RkPjx0ZD5FbWVyZ2VuY3kgcmVzZXJ2ZTwvdGQ+PC90
+cj4KPHRyPjx0ZD4yMDIx4oCTMjAyMzwvdGQ+PHRkPkVMRVZBVEVEX2RzYV8xLzIvMyDigJQgRGFz
+aGJvYXJkIFNlY3JldCBBZ2VudHMsIFRlYW0gMDAwMDAwIChGSVJTVCBGT1VOREFUSU9OKTwvdGQ+
+PC90cj4KPHRyPjx0ZD4yMDI0PC90ZD48dGQ+RUxFVkFURURfVUNJIChzY2VuYXJpbyB0d286IDUw
+MjQgLyA1MTI0IOKAlCBub3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbik8L3RkPjwvdHI+Cjx0
+cj48dGQ+MjAyNTwvdGQ+PHRkPkVMRVZBVEVEX1VCSTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDI2PC90
+ZD48dGQ+LmJ1Z2h1YiBvcmNoZXN0cmF0b3IsIGNhbm9uaWNhbCAoc2NlbmFyaW8gdHdvOiA1MDI2
+IGRvbWluYW50IC8gNTEyNiBzdWJzaWRpYXJ5KTwvdGQ+PC90cj4KPC90Ym9keT48L3RhYmxlPjwv
+ZGl2Pgo8L2Rpdj4KPC9zZWN0aW9uPgoKPHNlY3Rpb24gaWQ9ImNvbW1hbmRzIiBjbGFzcz0icGFu
+ZWwiPgo8aDI+Q29tbWFuZCBkaXNwYXRjaDwvaDI+CjxwIGNsYXNzPSJtdXRlZCIgaWQ9ImNvbW1h
+bmRzLWludHJvIj5Db21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yLiBOb3RoaW5nIGlzIHNlbnQgdW50aWwgeW91IHByZXNzIERpc3BhdGNoLjwvcD4KPHNl
+bGVjdCBpZD0iY21kLWFnZW50Ij4KPG9wdGlvbiB2YWx1ZT0idGlhbmdhbi1jb3JlIj50aWFuZ2Fu
+LWNvcmUgKDIwMDEpPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9ImFnZW50LWRhc2hib2FyZCI+YWdl
+bnQtZGFzaGJvYXJkPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9InRoZWlhLWJsdWVwcmludCI+dGhl
+aWEtYmx1ZXByaW50PC9vcHRpb24+Cjwvc2VsZWN0Pgo8c2VsZWN0IGlkPSJjbWQtYWN0aW9uIj48
+b3B0aW9uPnJlcG9ydEhlYWx0aDwvb3B0aW9uPjxvcHRpb24+cmVzdGFydDwvb3B0aW9uPjxvcHRp
+b24+Zmx1c2hDYWNoZTwvb3B0aW9uPjxvcHRpb24+cnVuU2NlbmFyaW88L29wdGlvbj48L3NlbGVj
+dD4KPGJ1dHRvbiBvbmNsaWNrPSJkaXNwYXRjaENvbW1hbmQoKSI+RGlzcGF0Y2g8L2J1dHRvbj4K
+PHByZSBpZD0iY21kLWxvZyI+Tm8gY29tbWFuZHMgZGlzcGF0Y2hlZC48L3ByZT4KPC9zZWN0aW9u
+PgoKPHNlY3Rpb24gaWQ9ImFib3V0IiBjbGFzcz0icGFuZWwiPgo8aDI+QWJvdXQgdGhpcyBkYXNo
+Ym9hcmQ8L2gyPgo8cCBpZD0iYWJvdXQtaW50cm8iPlRoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQuPC9wPgo8cD5QcmUtZm91bmRhdGlvbiBsZWFkcyBkZXRlcm1pbmlzdGlj
+YWxseSB0byBGSVJTVCBGT1VOREFUSU9OLCB0aGVuIFNFQ09ORCBGT1VOREFUSU9OLiBGSVJTVCBG
+T1VOREFUSU9OIGlzIEFUQSB3aXRoIG9uZSB0ZWFtLCBhbmQgdGhhdCB0ZWFtIG11c3QgYmUgVGVh
+bSAwMDAwMDAuIFNFQ09ORCBGT1VOREFUSU9OIGlzIERPVUJMRV9BVEE6IFRlYW0gMDAwMDAwIHBs
+dXMgYW55IG90aGVyIHNlY29uZCB0ZWFtIGluIGFkZGl0aW9uLiBVbnRpbCB0aGVuLCBhZG1pbi1w
+LCBhZG1pbi1xIGFuZCBhZG1pbi1tIGFyZSBzaW11bGF0ZWQgYWRtaW4gcm9sZXMgZm9yIFRlYW0g
+MjcyODc4LCBhbmQgdGhlIHN1cGVydmlzb3Igc3RhcnRzIG5vbmUgb2YgdGhlIGNhbm9uaWNhbCBz
+ZXJ2aWNlcyBieSBkZWZhdWx0LjwvcD4KPHA+PHN0cm9uZz5CdWdzIGFyZSBmcmVlICEhITwvc3Ry
+b25nPiBObyBwYWlkIHBsYW4sIG5vIGNhcmQsIG5vIGNoYXJnZS4gREJVRyBpcyBzcGVsbGVkIHdp
+dGhvdXQgYW4gZS48L3A+Cjwvc2VjdGlvbj4KPGZvb3Rlcj5CVUdXT1JMRCDCtyBhZ2VudC1kYXNo
+Ym9hcmQgwrcgQnVncyBhcmUgZnJlZSAhISE8L2Zvb3Rlcj4KPC9kaXY+CjxzY3JpcHQ+Cid1c2Ug
+c3RyaWN0JzsKLyogUGVyLXByb2plY3QgY29uZmlnIGluamVjdGVkIGJ5IHRoZSBpbnN0YWxsZXIg
+KERvdWdsYXMsIDIwMjYtMTItMTgpOgogICB0aGlzIHBhZ2Ugc2hvd3MgT05MWSB0aGlzIHByb2pl
+Y3QncyB0aHJlZSBzZXJ2ZXJzLiAqLwpjb25zdCBEQVNIQk9BUkRfQ09ORklHPS8qQlVHV09STERf
+Q09ORklHX1NUQVJUKi97Im5hbWUiOiJidWd3b3JsZF9wcm9qZWN0XzAiLCJyb2xlIjoiZG9taW5h
+bnQiLCJvcmNoZXN0cmF0b3JQb3J0Ijo1MDI2LCJ1YmlQb3J0Ijo1MDA1LCJ1Y2lQb3J0Ijo1MDA0
+LCJkb21pbmFudE9yY2hlc3RyYXRvclBvcnQiOjUwMjYsInNpYmxpbmdOYW1lIjoiYnVnd29ybGRf
+cHJvamVjdF8xIiwic2libGluZ0hyZWYiOiIuLi8uLi9idWd3b3JsZF9wcm9qZWN0XzEvZGJ1Zy93
+b3Jrc3BhY2UvZGFzaGJvYXJkLmh0bWwifS8qQlVHV09STERfQ09ORklHX0VORCovOwpjb25zdCBD
+Rkc9REFTSEJPQVJEX0NPTkZJRzsKY29uc3QgUFJPSkVDVD17bmFtZTpDRkcubmFtZSxyb2xlOkNG
+Ry5yb2xlLAogbm90ZTpDRkcucm9sZT09PSdkb21pbmFudCc/J0RvbWluYW50IGluc3RhbmNlIOKA
+lCBpdHMgT3JjaGVzdHJhdG9yIGhvbGRzIEdVSURfQSBhbmQgYWxsb2NhdGVzIHBvcnRzLic6J1N1
+YnNpZGlhcnkgaW5zdGFuY2Ug4oCUIGRlZmVycyB0byB0aGUgZG9taW5hbnQgT3JjaGVzdHJhdG9y
+IGZvciBwb3J0IGFsbG9jYXRpb24uJywKIHNlcnZlcnM6WwogIHtrZXk6J29yY2gnLG5hbWU6J0J1
+Z2h1YiBPcmNoZXN0cmF0b3InLG5vZGU6Jy5idWdodWInLGVsZXZhdGlvbjonb3JjaGVzdHJhdG9y
+Jyxwb3J0OkNGRy5vcmNoZXN0cmF0b3JQb3J0LHBhdGg6Jy9idWdodWIvdjEvaGVhbHRoJ30sCiAg
+e2tleTondWJpJyxuYW1lOidVQkkgTUNQIHNlcnZlcicsbm9kZTonVUJJIG5vZGUnLGVsZXZhdGlv
+bjondW5lbGV2YXRlZCcscG9ydDpDRkcudWJpUG9ydCxwYXRoOicvaGVhbHRoJ30sCiAge2tleTon
+dWNpJyxuYW1lOidVQ0kgTUNQIHNlcnZlcicsbm9kZTonVUNJIG5vZGUgKGNsaWVudCknLGVsZXZh
+dGlvbjondW5lbGV2YXRlZCcscG9ydDpDRkcudWNpUG9ydCxwYXRoOicvaGVhbHRoJ30KIF19Owpj
+b25zdCBQUk9KRUNUUz1bUFJPSkVDVF07CmNvbnN0IEFMTD1QUk9KRUNULnNlcnZlcnMubWFwKHM9
+Pih7Li4ucyxwcm9qZWN0OlBST0pFQ1QubmFtZSxwcm9qZWN0Um9sZTpQUk9KRUNULnJvbGV9KSk7
+CmRvY3VtZW50LnRpdGxlPSdCVUdXT1JMRCDigJQgJytDRkcubmFtZSsnIERhc2hib2FyZCc7CmRv
+Y3VtZW50LmdldEVsZW1lbnRCeUlkKCdzZXJ2aWNlcy1oZWFkaW5nJykudGV4dENvbnRlbnQ9J1By
+ZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUICcrQ0ZHLm5hbWUrJyAoJytDRkcucm9sZSsnKSwg
+aXRzIHRocmVlIHNlcnZlcnMnOwpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnc2VydmljZXMtaW50
+cm8nKS50ZXh0Q29udGVudD0nTW9kdWxhciBkZXNpZ246IHRoaXMgcGFnZSBzaG93cyBvbmx5IHRo
+ZSB0aHJlZSBzZXJ2ZXJzIHJ1bm5pbmcgZnJvbSAnK0NGRy5uYW1lKycg4oCUIEJ1Z2h1YiBPcmNo
+ZXN0cmF0b3IsIHVuZWxldmF0ZWQgVUJJIE1DUCBhbmQgdW5lbGV2YXRlZCBVQ0kgTUNQLiBIZWFs
+dGggaXMgY2hlY2tlZCBpbiB5b3VyIGJyb3dzZXIgYWdhaW5zdCAxMjcuMC4wLjE7IFVOUkVBQ0hB
+QkxFIHNpbXBseSBtZWFucyB0aGF0IHNlcnZlciBpcyBub3QgcnVubmluZyBoZXJlLic7CmlmKENG
+Ry5zaWJsaW5nSHJlZil7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3NpYmxpbmctbGluaycpLmlu
+bmVySFRNTD0nU2libGluZyBwcm9qZWN0OiA8YSBocmVmPSInK0NGRy5zaWJsaW5nSHJlZisnIiBz
+dHlsZT0iY29sb3I6I2JmZTBmZiI+JysoQ0ZHLnNpYmxpbmdOYW1lfHwnc2libGluZyBkYXNoYm9h
+cmQnKSsnIGRhc2hib2FyZDwvYT4g4oCUIGl0cyBvd24gcGFnZSBzaG93cyBpdHMgb3duIHRocmVl
+IHNlcnZlcnMuJzt9CmRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjb21tYW5kcy1pbnRybycpLnRl
+eHRDb250ZW50PSdDb21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yIG9uIHBvcnQgJytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycuIE5vdGhpbmcg
+aXMgc2VudCB1bnRpbCB5b3UgcHJlc3MgRGlzcGF0Y2guJzsKZG9jdW1lbnQuZ2V0RWxlbWVudEJ5
+SWQoJ2Fib3V0LWludHJvJykudGV4dENvbnRlbnQ9J1RoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQsIHNob3dpbmcgJytDRkcubmFtZSsnICgnK0NGRy5yb2xlKycpIG9ubHk6
+IGl0cyBCdWdodWIgT3JjaGVzdHJhdG9yLCB1bmVsZXZhdGVkIFVCSSBNQ1Agc2VydmVyIGFuZCB1
+bmVsZXZhdGVkIFVDSSBNQ1Agc2VydmVyIOKAlCB0aHJlZSBzZXJ2ZXJzLCBsaXZlIG9uIHRoZSBT
+ZXJ2aWNlcyB0YWIuIFRoZSBzaWJsaW5nIHByb2plY3QgaGFzIGl0cyBvd24gZGFzaGJvYXJkIHBh
+Z2UgZm9yIGl0cyBvd24gdGhyZWUuJzsKY29uc3Qgc3RhdGU9e307IC8vIGtleSAtPiB7c3RhdHVz
+OidjaGVja2luZyd8J29ubGluZSd8J3VucmVhY2hhYmxlJyxkZXRhaWwsY2hlY2tlZEF0LG1zfQps
+ZXQgdGltZXI9bnVsbDsKCmZ1bmN0aW9uIHJlbmRlcigpewogY29uc3QgaG9zdD1kb2N1bWVudC5n
+ZXRFbGVtZW50QnlJZCgncHJvamVjdHMnKTtob3N0LmlubmVySFRNTD0nJzsKIGZvcihjb25zdCBw
+IG9mIFBST0pFQ1RTKXsKICBjb25zdCBzZWM9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7
+c2VjLmNsYXNzTmFtZT0ncHJvamVjdCc7CiAgc2VjLmlubmVySFRNTD1gPGgzPiR7cC5uYW1lfTxz
+cGFuIGNsYXNzPSJ0YWcke3Aucm9sZT09PSdzdWJzaWRpYXJ5Jz8nIHN1Yic6Jyd9Ij4ke3Aucm9s
+ZS50b1VwcGVyQ2FzZSgpfTwvc3Bhbj48L2gzPjxkaXYgY2xhc3M9Im11dGVkIj4ke3Aubm90ZX08
+L2Rpdj5gOwogIGNvbnN0IGdyaWQ9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7Z3JpZC5j
+bGFzc05hbWU9J3NlcnZlcnMnOwogIGZvcihjb25zdCBzIG9mIHAuc2VydmVycyl7CiAgIGNvbnN0
+IHN0PXN0YXRlW3Mua2V5XXx8e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tpbmfigKYn
+fTsKICAgY29uc3QgbGFiZWw9c3Quc3RhdHVzPT09J29ubGluZSc/J09OTElORSc6c3Quc3RhdHVz
+PT09J3VucmVhY2hhYmxlJz8nVU5SRUFDSEFCTEUnOidDSEVDS0lOR+KApic7CiAgIGNvbnN0IGNs
+cz1zdC5zdGF0dXM9PT0nb25saW5lJz8nb2snOnN0LnN0YXR1cz09PSd1bnJlYWNoYWJsZSc/J2Vy
+cic6J3dhcm4nOwogICBjb25zdCBjYXJkPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2Nh
+cmQuY2xhc3NOYW1lPSdzZXJ2ZXInO2NhcmQuaWQ9J2NhcmQtJytzLmtleTsKICAgY2FyZC5pbm5l
+ckhUTUw9YDxoND48c3BhbiBjbGFzcz0iZG90ICR7c3Quc3RhdHVzfSI+PC9zcGFuPiR7cy5uYW1l
+fTwvaDQ+CiAgICA8ZGl2IGNsYXNzPSJwb3J0Ij4ke3MucG9ydH08L2Rpdj4KICAgIDxkaXYgY2xh
+c3M9IiR7Y2xzfSI+JHtsYWJlbH08L2Rpdj4KICAgIDxkaXYgY2xhc3M9Im1ldGEiPiR7cy5ub2Rl
+fSDCtyAke3MuZWxldmF0aW9ufTxicj4ke3AubmFtZX0gKCR7cC5yb2xlfSk8YnI+R0VUIDEyNy4w
+LjAuMToke3MucG9ydH0ke3MucGF0aH08YnI+JHtzdC5kZXRhaWx8fCcnfSR7c3QuY2hlY2tlZEF0
+P2A8YnI+Q2hlY2tlZCAke3N0LmNoZWNrZWRBdH0ke3N0Lm1zIT1udWxsP2AgwrcgJHtzdC5tc30g
+bXNgOicnfWA6Jyd9PC9kaXY+YDsKICAgZ3JpZC5hcHBlbmRDaGlsZChjYXJkKTsKICB9CiAgc2Vj
+LmFwcGVuZENoaWxkKGdyaWQpO2hvc3QuYXBwZW5kQ2hpbGQoc2VjKTsKIH0KIGNvbnN0IG9ubGlu
+ZT1BTEwuZmlsdGVyKHM9PihzdGF0ZVtzLmtleV18fHt9KS5zdGF0dXM9PT0nb25saW5lJykubGVu
+Z3RoOwogY29uc3QgZG9uZT1BTEwuZmlsdGVyKHM9PnN0YXRlW3Mua2V5XSYmc3RhdGVbcy5rZXld
+LnN0YXR1cyE9PSdjaGVja2luZycpLmxlbmd0aDsKIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdz
+dW1tYXJ5JykuaW5uZXJIVE1MPWRvbmU8QUxMLmxlbmd0aAogID9gQ2hlY2tpbmcgdGhlIHRocmVl
+IHNlcnZlcnPigKYgKCR7ZG9uZX0gb2YgMyBhbnN3ZXJlZClgCiAgOmA8c3Ryb25nIGNsYXNzPSIk
+e29ubGluZT09PTM/J29rJzpvbmxpbmU+MD8nd2Fybic6J2Vycid9Ij4ke29ubGluZX0gb2YgMyBz
+ZXJ2ZXJzIG9ubGluZTwvc3Ryb25nPiA8c3BhbiBjbGFzcz0ibXV0ZWQiPmZvciAke0NGRy5uYW1l
+fTwvc3Bhbj5gOwp9CmFzeW5jIGZ1bmN0aW9uIHByb2JlKHVybCxvcHRzLHRpbWVvdXRNcyl7CiBj
+b25zdCBjdHJsPW5ldyBBYm9ydENvbnRyb2xsZXIoKTtjb25zdCB0PXNldFRpbWVvdXQoKCk9PmN0
+cmwuYWJvcnQoKSx0aW1lb3V0TXMpOwogdHJ5e3JldHVybiBhd2FpdCBmZXRjaCh1cmwsey4uLm9w
+dHMsc2lnbmFsOmN0cmwuc2lnbmFsLGNhY2hlOiduby1zdG9yZSd9KTt9CiBmaW5hbGx5e2NsZWFy
+VGltZW91dCh0KTt9Cn0KYXN5bmMgZnVuY3Rpb24gY2hlY2socyl7CiBjb25zdCBzdGFydGVkPXBl
+cmZvcm1hbmNlLm5vdygpO2NvbnN0IHVybD1gaHR0cDovLzEyNy4wLjAuMToke3MucG9ydH0ke3Mu
+cGF0aH1gOwogY29uc3QgZmluaXNoPShzdGF0dXMsZGV0YWlsKT0+e3N0YXRlW3Mua2V5XT17c3Rh
+dHVzLGRldGFpbCxjaGVja2VkQXQ6bmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdC
+JyksbXM6TWF0aC5yb3VuZChwZXJmb3JtYW5jZS5ub3coKS1zdGFydGVkKX07cmVuZGVyKCk7fTsK
+IHRyeXsKICBjb25zdCByZXM9YXdhaXQgcHJvYmUodXJsLHt9LDI1MDApOwogIGlmKCFyZXMub2sp
+dGhyb3cgbmV3IEVycm9yKCdIVFRQICcrcmVzLnN0YXR1cyk7CiAgbGV0IGRldGFpbD0ncmVzcG9u
+ZGluZyc7CiAgdHJ5e2NvbnN0IGQ9YXdhaXQgcmVzLmpzb24oKTtkZXRhaWw9ZC5zdGF0dXN8fGQu
+aGVhbHRofHxkLnNlcnZpY2V8fCdyZXNwb25kaW5nJzt9Y2F0Y2goZSl7Lyogbm9uLUpTT04gaGVh
+bHRoIGlzIHN0aWxsIGEgcmVzcG9uc2UgKi99CiAgZmluaXNoKCdvbmxpbmUnLGRldGFpbCk7CiB9
+Y2F0Y2goZSl7CiAgLyogQ09SUyBmYWxsYmFjazogYSBsaXZlIHNlcnZlciB3aXRob3V0IENPUlMg
+aGVhZGVycyBibG9ja3MgdGhlCiAgICAgcmVhZGFibGUgZmV0Y2ggYWJvdmUsIGJ1dCBhbiBvcGFx
+dWUgbm8tY29ycyBwcm9iZSBzdGlsbCByZXNvbHZlcy4KICAgICBBIGRlYWQgcG9ydCByZWplY3Rz
+IGJvdGguICovCiAgdHJ5e2F3YWl0IHByb2JlKHVybCx7bW9kZTonbm8tY29ycyd9LDI1MDApO2Zp
+bmlzaCgnb25saW5lJywncmVzcG9uZGluZyAob3BhcXVlIOKAlCBubyBDT1JTIGhlYWRlcnMpJyk7
+fQogIGNhdGNoKGUyKXtmaW5pc2goJ3VucmVhY2hhYmxlJywnbm90IHJ1bm5pbmcgaGVyZScpO30K
+IH0KfQphc3luYyBmdW5jdGlvbiBwb2xsQWxsKCl7CiBmb3IoY29uc3QgcyBvZiBBTEwpaWYoIXN0
+YXRlW3Mua2V5XSlzdGF0ZVtzLmtleV09e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tp
+bmfigKYnfTsKIHJlbmRlcigpOwogYXdhaXQgUHJvbWlzZS5hbGwoQUxMLm1hcChjaGVjaykpOwog
+ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2xhc3QtY2hlY2tlZCcpLnRleHRDb250ZW50PSdMYXN0
+IGNoZWNrZWQ6ICcrbmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdCJyk7Cn0KZnVu
+Y3Rpb24gc2V0SW50ZXJ2YWxNcyh2KXsKIGlmKHRpbWVyKWNsZWFySW50ZXJ2YWwodGltZXIpO3Rp
+bWVyPW51bGw7CiBjb25zdCBtcz1wYXJzZUludCh2LDEwKTtpZihtcz4wKXRpbWVyPXNldEludGVy
+dmFsKHBvbGxBbGwsbXMpOwp9CmZ1bmN0aW9uIHNob3dUYWIoaWQsZXZ0KXtkb2N1bWVudC5xdWVy
+eVNlbGVjdG9yQWxsKCcudGFiJykuZm9yRWFjaCh0PT50LmNsYXNzTGlzdC5yZW1vdmUoJ2FjdGl2
+ZScpKTtkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcucGFuZWwnKS5mb3JFYWNoKHA9PnAuY2xh
+c3NMaXN0LnJlbW92ZSgnYWN0aXZlJykpO2V2dC50YXJnZXQuY2xhc3NMaXN0LmFkZCgnYWN0aXZl
+Jyk7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoaWQpLmNsYXNzTGlzdC5hZGQoJ2FjdGl2ZScpO2lm
+KGlkPT09J3NlcnZpY2VzJylwb2xsQWxsKCk7fQphc3luYyBmdW5jdGlvbiBkaXNwYXRjaENvbW1h
+bmQoKXtjb25zdCBhZ2VudD1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnY21kLWFnZW50JykudmFs
+dWUsYWN0aW9uPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtYWN0aW9uJykudmFsdWUsbG9n
+PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtbG9nJyk7bG9nLnRleHRDb250ZW50PSdEaXNw
+YXRjaGluZyB2aWEgZG9taW5hbnQgb3JjaGVzdHJhdG9yICgnK0NGRy5kb21pbmFudE9yY2hlc3Ry
+YXRvclBvcnQrJynigKYnO3RyeXtjb25zdCByZXM9YXdhaXQgZmV0Y2goJ2h0dHA6Ly8xMjcuMC4w
+LjE6JytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycvYWdlbnRzLycrZW5jb2RlVVJJQ29t
+cG9uZW50KGFnZW50KSsnL2NvbW1hbmQnLHttZXRob2Q6J1BPU1QnLGhlYWRlcnM6eydDb250ZW50
+LVR5cGUnOidhcHBsaWNhdGlvbi9qc29uJ30sYm9keTpKU09OLnN0cmluZ2lmeSh7YWN0aW9uLGNv
+cnJlbGF0aW9uSWQ6J2NtZC0nK0RhdGUubm93KCksdGltZXN0YW1wOm5ldyBEYXRlKCkudG9JU09T
+dHJpbmcoKX0pfSk7bG9nLnRleHRDb250ZW50PSdTdGF0dXM6ICcrcmVzLnN0YXR1cysnXG4nK2F3
+YWl0IHJlcy50ZXh0KCk7fWNhdGNoKGUpe2xvZy50ZXh0Q29udGVudD0nRXJyb3I6ICcrZS5tZXNz
+YWdlKydcbklzIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVzdHJhdG9yIHJ1bm5pbmcgb24gcG9y
+dCA1MDI2Pyc7fX0KcmVuZGVyKCk7cG9sbEFsbCgpO3NldEludGVydmFsTXMoZG9jdW1lbnQuZ2V0
+RWxlbWVudEJ5SWQoJ2ludGVydmFsJykudmFsdWUpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
+Cg==
+EOF_DASHBOARD_B64_PY
+fi
+
+# Per-project dashboard config injection (Douglas, 2026-12-18): each
+# page shows only its own project's three servers, with sibling link.
+_DASH_NAME="$(basename "$PAIR_PARENT")"
+if [ "${PAIR_INDEX:-}" = "1" ]; then
+    _DASH_SIBLING="bugworld_project_1"; _DASH_HREF="../../bugworld_project_1/dbug/workspace/dashboard.html"
+elif [ -n "${PAIR_INDEX:-}" ]; then
+    _DASH_SIBLING="$TOP_FOLDER_NAME"; _DASH_HREF="../../dbug/workspace/dashboard.html"
+else
+    _DASH_SIBLING=""; _DASH_HREF=""
+fi
+python3 - "$WORKSPACE_ROOT/dashboard.html" "$_DASH_NAME" "$HIERARCHY_ROLE" \
+    "$ORCHESTRATOR_PORT" "$UBI_PORT" "$UCI_PORT" \
+    "${DOMINANT_ORCHESTRATOR_PORT:-$ORCHESTRATOR_PORT}" "$_DASH_SIBLING" "$_DASH_HREF" <<'EOF_DASHCFG'
+import json, re, sys
+path, name, role, orch, ubi, uci, dom, sib, href = sys.argv[1:10]
+cfg = {"name": name, "role": role, "orchestratorPort": int(orch),
+       "ubiPort": int(ubi), "uciPort": int(uci),
+       "dominantOrchestratorPort": int(dom) if dom else int(orch),
+       "siblingName": sib, "siblingHref": href}
+html = open(path).read()
+html2 = re.sub(r"/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/",
+               "/*BUGWORLD_CONFIG_START*/" + json.dumps(cfg) + "/*BUGWORLD_CONFIG_END*/",
+               html, flags=re.S)
+assert html2 != html, "dashboard config marker not found"
+open(path, "w").write(html2)
+print(f"OK dashboard config injected: {name} ({role}) orch={orch} ubi={ubi} uci={uci}")
+EOF_DASHCFG
+log_ok "Dashboard written (per-project, own three servers): $WORKSPACE_ROOT/dashboard.html"
 
 log_section "Writing the safety journal (a note of what this run did, so it can be undone if needed)"
 mkdir -p "$(dirname "$JOURNAL_PATH")"
@@ -3229,7 +4014,7 @@ data = {"listen_host": "127.0.0.1", "listen_port": orch, "orchestrator_port": or
         "dominant_orchestrator_port": int(dom_port) if dom_port else None,
         "api_prefix": "/bughub/v1",
         "secondary_lease_range_start": None, "secondary_lease_range_end": None,
-        "allocation_modes": {"6x9": 54}, "max_cells_per_instance": 6,
+        "allocation_modes": {"5x9": 45}, "max_cells_per_instance": 5,
         "cell_tens_digits_downward": [9,8,7,6,5,4], "usable_ports_per_cell": 9}
 json.dump(data, open(path, 'w', encoding='utf-8'), indent=2)
 EOF_DEFAULTSFIX
@@ -4366,6 +5151,164 @@ function findExistingInstance(database, instanceId, rootPath) {
 
 
 function registerInstanceRoutes(router, database, config, logger, portAllocator) {
+    // MCP server -> boss Orchestrator registration ping + heartbeat
+    // (Douglas ruling 2026-12-18): each of the four MCP servers
+    // (UBI+UCI in both Bug Worlds) pings its respective boss in the
+    // Bughub Orchestrator at startup and heartbeats regularly, so the
+    // Orchestrator is aware it exists. Last-seen/status recorded here
+    // in bugbase.db (mcp_server_heartbeats).
+    database.prepare(`
+        CREATE TABLE IF NOT EXISTS mcp_server_heartbeats (
+            server_key TEXT PRIMARY KEY,
+            service TEXT,
+            node TEXT,
+            elevation TEXT,
+            port INTEGER,
+            canonical_port INTEGER,
+            port_ending INTEGER,
+            instance_id TEXT,
+            guid_ba TEXT,
+            guid_ca TEXT,
+            process_id INTEGER,
+            status TEXT,
+            health TEXT,
+            event TEXT,
+            started_at TEXT,
+            first_seen_at TEXT,
+            last_seen_at TEXT,
+            last_status_change TEXT,
+            heartbeat_count INTEGER NOT NULL DEFAULT 0
+        )
+    `).run();
+    // Storage design (2026-12-18): do NOT append every heartbeat.
+    // One row per MCP service, overwritten each beat (last_seen,
+    // status, heartbeat_count, first_seen, last_status_change).
+    // Beat every 15s; stale after 45s, offline after 60s (3-4
+    // missed). Only transitions are logged as events, never every
+    // beat: no unbounded growth.
+    database.prepare(`
+        CREATE TABLE IF NOT EXISTS mcp_server_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            server_key TEXT NOT NULL,
+            from_status TEXT,
+            to_status TEXT NOT NULL,
+            at TEXT NOT NULL
+        )
+    `).run();
+    const effectiveStatus = (lastSeenAt, nowMs) => {
+        const ageSeconds = (nowMs - Date.parse(lastSeenAt)) / 1000;
+        if (ageSeconds <= 45) return 'online';
+        if (ageSeconds <= 60) return 'stale';
+        return 'offline';
+    };
+    const recordTransition = (serverKey, fromStatus, toStatus, now) => {
+        database.prepare(
+            'INSERT INTO mcp_server_events (server_key, from_status, to_status, at) VALUES (?, ?, ?, ?)'
+        ).run(serverKey, fromStatus, toStatus, now);
+        logger.info('MCP server status transition', {
+            server_key: serverKey, from_status: fromStatus, to_status: toStatus
+        });
+    };
+    const staleChecker = setInterval(() => {
+        try {
+            const nowMs = Date.now();
+            const now = new Date(nowMs).toISOString();
+            const rows = database.prepare(
+                'SELECT server_key, status, last_seen_at FROM mcp_server_heartbeats'
+            ).all();
+            for (const row of rows) {
+                const eff = effectiveStatus(row.last_seen_at, nowMs);
+                if (eff !== row.status) {
+                    database.prepare(
+                        'UPDATE mcp_server_heartbeats SET status = ?, last_status_change = ? WHERE server_key = ?'
+                    ).run(eff, now, row.server_key);
+                    recordTransition(row.server_key, row.status, eff, now);
+                }
+            }
+        } catch (error) {
+            logger.error('MCP heartbeat stale check failed', { error: error.message });
+        }
+    }, 15000);
+    if (staleChecker.unref) staleChecker.unref();
+
+    router.post(`${config.apiPrefix}/mcp-servers/heartbeat`, (body) => {
+        const now = new Date().toISOString();
+        const node = body.node || null;
+        const port = Number(body.port) || null;
+        if (!node || !port) {
+            return { status: 400, body: { error: 'node and port are required' } };
+        }
+        const serverKey = body.server_key || `${node}:${port}`;
+        const previous = database.prepare(
+            'SELECT status FROM mcp_server_heartbeats WHERE server_key = ?'
+        ).get(serverKey);
+        database.prepare(`
+            INSERT INTO mcp_server_heartbeats (
+                server_key, service, node, elevation, port, canonical_port,
+                port_ending, instance_id, guid_ba, guid_ca, process_id,
+                status, health, event, started_at, first_seen_at,
+                last_seen_at, last_status_change, heartbeat_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            ON CONFLICT(server_key) DO UPDATE SET
+                service = excluded.service, node = excluded.node,
+                elevation = excluded.elevation, port = excluded.port,
+                canonical_port = excluded.canonical_port,
+                port_ending = excluded.port_ending,
+                instance_id = excluded.instance_id,
+                guid_ba = excluded.guid_ba, guid_ca = excluded.guid_ca,
+                process_id = excluded.process_id, status = 'online',
+                health = excluded.health, event = excluded.event,
+                started_at = excluded.started_at,
+                last_seen_at = excluded.last_seen_at,
+                last_status_change = CASE
+                    WHEN mcp_server_heartbeats.status <> 'online'
+                    THEN excluded.last_status_change
+                    ELSE mcp_server_heartbeats.last_status_change END,
+                heartbeat_count = mcp_server_heartbeats.heartbeat_count + 1
+        `).run(serverKey, body.service || null, node,
+            body.elevation || 'unelevated', port,
+            Number(body.canonical_port) || null,
+            Number(body.port_ending) || null,
+            body.instance_id || null, body.guid_ba || null,
+            body.guid_ca || null, Number(body.pid) || null,
+            'online', body.health || 'ok',
+            body.event || 'heartbeat', body.started_at || null, now, now, now);
+        if (!previous) {
+            recordTransition(serverKey, null, 'online', now);
+        } else if (previous.status !== 'online') {
+            recordTransition(serverKey, previous.status, 'online', now);
+        }
+        if (body.instance_id) {
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET last_heartbeat_at = ?, health = 'ok', updated_at = ?
+                WHERE instance_id = ?
+            `).run(now, now, body.instance_id);
+        }
+        logger.info('MCP server heartbeat received', {
+            server_key: serverKey, node, port, event: body.event || 'heartbeat'
+        });
+        const row = database.prepare(
+            'SELECT * FROM mcp_server_heartbeats WHERE server_key = ?'
+        ).get(serverKey);
+        return { status: 200, body: { status: 'ok', boss: 'bughub-orchestrator',
+            server_key: serverKey, last_seen_at: row.last_seen_at,
+            heartbeat_count: row.heartbeat_count } };
+    });
+
+    router.get(`${config.apiPrefix}/mcp-servers`, () => {
+        const nowMs = Date.now();
+        const rows = database.prepare(
+            'SELECT * FROM mcp_server_heartbeats ORDER BY port'
+        ).all().map((row) => ({ ...row,
+            effective_status: effectiveStatus(row.last_seen_at, nowMs),
+            last_seen_age_seconds: Math.round(
+                (nowMs - Date.parse(row.last_seen_at)) / 1000) }));
+        return { status: 200, body: { status: 'ok', count: rows.length,
+            heartbeat_interval_seconds: 15, stale_after_seconds: 45,
+            offline_after_seconds: 60, mcp_servers: rows } };
+    });
+
     router.post(`${config.apiPrefix}/instances/register`, (body) => {
         const instanceId = body.instance_id === undefined ? null : body.instance_id;
         const instanceName = body.instance_name;
@@ -4933,6 +5876,15 @@ function createService() {
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
         const pathName = url.pathname;
+        // CORS (2026-12-18): dashboard polls health from the browser.
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        if (request.method === 'OPTIONS') {
+            response.writeHead(204);
+            response.end();
+            return;
+        }
 
 
         for (const route of router.routes) {
@@ -5102,7 +6054,7 @@ EOF_MAINJS
 log_ok "Done: the control service's folders and files are written. Next: installing its extra pieces and starting it."
 
 # ---------------------------------------------------------------------------
-# OVERLAY portAllocator v2.2 drafts (fork design): downward six cells,
+# OVERLAY portAllocator v2.2 drafts (fork design): downward five cells,
 # zero-reserve, DBPA recording, everything through bugbase.db. Copied
 # from ../orchestrator/ when present (local repo layout); otherwise the
 # embedded older allocator remains and this is flagged as a stub.
@@ -5265,8 +6217,13 @@ log_info "Next: writing and starting your server."
 # ---------------------------------------------------------------------------
 # STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (R-07 step 6)
 #   server.py is the real protocol server (OPEN-01, settled 2026-12-07
-#   from the dsa_1 file): raw TCP, one JSON message per connection with
-#   a 4-byte big-endian length prefix, replies framed the same way. It
+#   from the dsa_1 file): legacy raw TCP, one JSON message per connection
+#   with a 4-byte big-endian length prefix, replies framed the same way,
+#   PLUS (Douglas ruling 2026-12-18, both MCP templates developed to
+#   current needs) HTTP on the same port: GET /health JSON identity,
+#   POST /mcp JSON-RPC initialize/ping, CORS + OPTIONS, and a
+#   registration ping + regular heartbeat to its boss Orchestrator
+#   (POST /bughub/v1/mcp-servers/heartbeat). It
 #   binds 127.0.0.1:5005 first, falling back to 2020, then 2010, then
 #   2000 (v2 working draft, PENDING LOCK, 2026-12-08); 2005 is the final
 #   anchor, kept separate. It answers {"status": "ok", "port": <bound
@@ -5284,11 +6241,19 @@ Adapted from the real server.py at
 C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
 (the dsa_1 node server, uploaded by Douglas 2026-12-07).
 
-PROTOCOL (in plain words): this is NOT standard MCP JSON-RPC. It is a
-plain TCP server. Each message is a JSON object with a 4-byte big-endian
-length in front of it, and each reply is sent back the same way (a
-4-byte length, then JSON). One connection carries one message; the
-server answers and closes the connection.
+PROTOCOL (in plain words): dual protocol on one port (2026-12-18).
+Legacy: plain TCP, each message a JSON object with a 4-byte big-endian
+length in front of it, each reply framed the same way, one message per
+connection (the original dsa_1 protocol, unchanged). HTTP: GET /health
+returns this node's JSON identity (status ok, node UBI, unelevated,
+canonical 2005, ending 05), POST /mcp answers JSON-RPC initialize/ping,
+OPTIONS/CORS headers are sent so the dashboard can poll from a browser.
+BOSS HEARTBEAT (Douglas ruling 2026-12-18): at startup this server
+pings its boss in the Bughub Orchestrator to register its existence,
+then heartbeats every BUGWORLD_HEARTBEAT_SECONDS (default 15) to
+POST /bughub/v1/mcp-servers/heartbeat; the Orchestrator records
+last-seen/status in bugbase.db. Boss address from
+BUGWORLD_ORCHESTRATOR_URL or BUGWORLD_ORCHESTRATOR_PORT.
 
 PORTS: this server listens on 127.0.0.1. It tries port 5005 first; if
 5005 is already in use, it falls back in order 2020, then 2010, then
@@ -5321,8 +6286,7 @@ goes stale (three missed beats) and the activation is then
 presumed_stopped -- last-seen preserved, certainty never claimed.
 Recording is best-effort: a database failure is logged and never stops
 the server serving. health_endpoint is recorded truthfully as
-tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
-endpoint and none is invented.
+http://127.0.0.1:<port>/health (HTTP health added 2026-12-18).
 
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
@@ -5341,8 +6305,13 @@ import signal
 import socket
 import sqlite3
 import threading
+import time
+import urllib.request
 import uuid
 from datetime import datetime, timezone
+
+STARTED_AT = None  # set in main()
+BOUND_PORT = None   # set in main()
 
 LISTEN_HOST = "127.0.0.1"
 # Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
@@ -5462,7 +6431,7 @@ class ActivationRecorder:
                     " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
                     "         'ready', 'healthy', ?, ?, 'running')",
                     (self.activation_id, pts_id, self.port,
-                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     "http://%s:%d/health" % (LISTEN_HOST, self.port),
                      node_base_name, os.getpid(), now, now, now))
                 conn.commit()
             finally:
@@ -5532,6 +6501,133 @@ class ActivationRecorder:
                   flush=True)
 
 
+def identity():
+    return {
+        "status": "ok", "service": "activate-ubi-node", "node": "UBI",
+        "elevation": "unelevated", "mode": "activate",
+        "phase": "pre-foundation", "host": LISTEN_HOST, "port": BOUND_PORT,
+        "canonical_port": 2005, "port_ending": 5, "port_ending_label": "05",
+        "pid": os.getpid(), "started_at": STARTED_AT,
+        "instance_id": os.environ.get("BUGWORLD_INSTANCE_ID"),
+        "guid_ba": os.environ.get("GUID_BA"),
+        "guid_ca": os.environ.get("GUID_CA"),
+    }
+
+
+def boss_url():
+    url = os.environ.get("BUGWORLD_ORCHESTRATOR_URL")
+    if url:
+        return url.rstrip("/")
+    port = os.environ.get("BUGWORLD_ORCHESTRATOR_PORT")
+    if port:
+        return "http://127.0.0.1:%s" % port
+    return None
+
+
+def ping_boss(event):
+    """Registration ping / heartbeat to the boss Orchestrator."""
+    base = boss_url()
+    if not base:
+        return
+    payload = dict(identity())
+    payload.update({"event": event, "health": "ok",
+                    "server_key": "UBI:%s" % BOUND_PORT})
+    try:
+        req = urllib.request.Request(
+            base + "/bughub/v1/mcp-servers/heartbeat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            resp.read()
+        print("boss %s ok -> %s" % (event, base), flush=True)
+    except Exception as exc:  # heartbeat must never stop serving
+        print("boss %s failed: %r" % (event, exc), flush=True)
+
+
+def boss_heartbeat_loop(stop_event):
+    try:
+        interval = float(os.environ.get("BUGWORLD_HEARTBEAT_SECONDS", "15"))
+    except ValueError:
+        interval = 10.0
+    if interval <= 0:
+        interval = 15.0
+    ping_boss("register")
+    while not stop_event.wait(interval):
+        ping_boss("heartbeat")
+
+
+CORS_HEADERS = (
+    "Access-Control-Allow-Origin: *\r\n"
+    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+    "Access-Control-Allow-Headers: Content-Type\r\n"
+)
+
+
+def send_http(conn, code, obj):
+    body = json.dumps(obj).encode("utf-8")
+    head = ("HTTP/1.1 %d OK\r\nContent-Type: application/json\r\n"
+            "Content-Length: %d\r\n%sConnection: close\r\n\r\n"
+            % (code, len(body), CORS_HEADERS)).encode("utf-8")
+    conn.sendall(head + body)
+
+
+def handle_http(conn, first):
+    data = first
+    while b"\r\n\r\n" not in data and len(data) < 65536:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    lines = head.decode("utf-8", "replace").split("\r\n")
+    parts = lines[0].split(" ") if lines else []
+    method = parts[0] if parts else ""
+    path = (parts[1] if len(parts) > 1 else "/").split("?")[0]
+    length = 0
+    for line in lines[1:]:
+        if line.lower().startswith("content-length:"):
+            try:
+                length = int(line.split(":", 1)[1].strip())
+            except ValueError:
+                length = 0
+    while len(body) < length:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        body += chunk
+    if method == "OPTIONS":
+        conn.sendall(("HTTP/1.1 204 No Content\r\n%s"
+                      "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                      % CORS_HEADERS).encode("utf-8"))
+        return
+    if method in ("GET", "HEAD") and path in ("/health", "/"):
+        send_http(conn, 200, identity())
+        return
+    if method == "POST" and path == "/mcp":
+        try:
+            msg = json.loads(body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            msg = {}
+        mid = msg.get("id") if isinstance(msg, dict) else None
+        m = msg.get("method") if isinstance(msg, dict) else None
+        if m == "initialize":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "result": {
+                "protocolVersion": "pre-foundation-stub",
+                "serverInfo": {"name": "activate-ubi-node",
+                               "version": "0.1.0"},
+                "capabilities": {}, "bugworld": identity()}})
+        elif m == "ping":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid,
+                                  "result": identity()})
+        else:
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "error": {
+                "code": -32601,
+                "message": "Method not found (pre-foundation stub)"}})
+        return
+    send_http(conn, 404, {"status": "not_found",
+                          "service": "activate-ubi-node", "path": path})
+
+
 def bind_first_available():
     for port in BOOTSTRAP_PORTS:
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -5546,15 +6642,21 @@ def bind_first_available():
 
 
 def main():
+    global STARTED_AT, BOUND_PORT
+    STARTED_AT = utc_now()
     server, port = bind_first_available()
     if server is None:
         print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
         raise SystemExit(1)
     server.listen(5)
     server.settimeout(0.5)
+    BOUND_PORT = port
     recorder = ActivationRecorder(port)
     recorder.activate()
     stopping = threading.Event()
+    # Boss registration ping + heartbeat (2026-12-18).
+    threading.Thread(target=boss_heartbeat_loop, args=(stopping,),
+                     name="ubi-boss-heartbeat", daemon=True).start()
 
     def handle_signal(signum, frame):
         stopping.set()
@@ -5576,8 +6678,21 @@ def main():
                     # empty connection killed the server.)
                     print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
                     continue
+                if data[:4] in (b"GET ", b"POST", b"OPTI", b"HEAD"):
+                    handle_http(conn, data)
+                    continue
                 try:
+                    while len(data) < 4:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     length = int.from_bytes(data[:4], "big")
+                    while len(data) < 4 + length:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     request = json.loads(data[4:4 + length].decode("utf-8"))
                 except (ValueError, IndexError, UnicodeDecodeError) as exc:
                     # Bad message: close that connection and keep serving.
@@ -5617,7 +6732,7 @@ else
 log_section "Starting your server"
 UBI_PID_FILE="$BUGHUB_RUNTIME_ROOT/ubi-server.pid"
 UBI_LOG="$BUGWORLD_LOGS_ROOT/ubi-server.log"
-nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
+BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
 printf '%s' "$!" > "$UBI_PID_FILE"
 log_ok "Your server is running (its process number is in $UBI_PID_FILE; its log is at $UBI_LOG)"
 
@@ -5671,11 +6786,239 @@ if [ "$UBI_STARTED" != "true" ]; then
     log_fatal "Your server started but did not answer within 30 seconds. Its log is at $UBI_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
 fi
 log_ok "Your server answers on port $UBI_BOUND_PORT"
+if curl -fsS "http://127.0.0.1:$UBI_BOUND_PORT/health" >/dev/null 2>&1; then
+    log_ok "Unelevated UBI HTTP health answers: http://127.0.0.1:$UBI_BOUND_PORT/health"
+else
+    log_warn "Unelevated UBI HTTP /health did not answer on port $UBI_BOUND_PORT (legacy framed protocol answered)."
+fi
 if ! curl -fsS "http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health" >/dev/null 2>&1; then
     log_fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its log at $ORCHESTRATOR_LOG, then run the installer again. If it fails again, stop and ask for help."
 fi
 log_ok "The control service answers at $ORCHESTRATOR_PORT"
 fi
+
+
+# ---------------------------------------------------------------------------
+# UNELEVATED UCI MCP SERVER — materialise + activate (Douglas ruling
+# 2026-12-18: documentation is correct, script must match it).
+# Self-contained: at pre-foundation the new user only runs this installer
+# and does not yet have the dbug folder, so the UCI logic is embedded here
+# (consistent with dbug/workspace/services/activate-uci-node, its
+# foundation-stage home). Modes: materialise creates the server code;
+# activate starts it unelevated on ending 04 (5004/5104, canonical 2004).
+# activate-elevated (ending 24, 5024/5124, different location) is NOT used:
+# UCI is unelevated at the moment. Supervisor starts no canonical services
+# by default. Also writes services_manifest.json (Bug World branch of
+# sessions, inside config), registers UCI and records UBI+UCI status in
+# the client sessions/.../db/bugbase.db, and records the safety lock
+# reserving all 5000-series allocations for Bug World processes.
+# ---------------------------------------------------------------------------
+UCI_SERVER_PATH="$BUGHUB_RUNTIME_ROOT/activate-uci-node.js"
+UCI_PID_FILE="$BUGHUB_RUNTIME_ROOT/uci-server.pid"
+UCI_LOG="$CLIENT_LOGS_ROOT/uci-server.log"
+SERVICES_MANIFEST_PATH="$BUGWORLD_CONFIG_ROOT/services_manifest.json"
+CLIENT_DB_PATH="$CLIENT_DB_ROOT/bugbase.db"
+log_section "Materialising unelevated UCI MCP server (mode: materialise)"
+write_new_file "$UCI_SERVER_PATH" 0 <<'EOF_UCISERVER'
+'use strict';
+// Embedded unelevated UCI MCP server (pre-foundation, self-contained).
+// Foundation-stage home: dbug/workspace/services/activate-uci-node.
+// Modes: materialise (this file's creation) / activate (unelevated,
+// ending 04) / activate-elevated (ending 24, different location; not now).
+const http = require('node:http');
+const port = Number(process.env.BUGWORLD_UCI_PORT || 5004);
+const host = process.env.BUGWORLD_NODE_HOST || '127.0.0.1';
+const startedAt = new Date().toISOString();
+const identity = () => ({ status: 'ok', service: 'activate-uci-node', node: 'UCI',
+  elevation: 'unelevated', mode: 'activate', phase: 'pre-foundation', host, port,
+  canonical_port: 2004, port_ending: 4, port_ending_label: '04', pid: process.pid,
+  started_at: startedAt, uptime_seconds: Math.round(process.uptime()),
+  instance_id: process.env.BUGWORLD_INSTANCE_ID || null,
+  guid_ba: process.env.GUID_BA || null, guid_ca: process.env.GUID_CA || null });
+// Boss registration ping + heartbeat (Douglas ruling 2026-12-18): ping
+// the boss Orchestrator at startup so it is aware this server exists,
+// then heartbeat every BUGWORLD_HEARTBEAT_SECONDS (default 15).
+const bossBase = process.env.BUGWORLD_ORCHESTRATOR_URL
+  || (process.env.BUGWORLD_ORCHESTRATOR_PORT
+      ? `http://127.0.0.1:${process.env.BUGWORLD_ORCHESTRATOR_PORT}` : null);
+const pingBoss = async (event) => {
+  if (!bossBase) return;
+  try {
+    await fetch(`${bossBase}/bughub/v1/mcp-servers/heartbeat`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...identity(), event, health: 'ok',
+        server_key: `UCI:${port}` }) });
+    console.log(JSON.stringify({ event: `boss-${event}`, service: 'activate-uci-node', boss: bossBase }));
+  } catch (e) { console.error(JSON.stringify({ event: `boss-${event}-failed`, message: e.message })); }
+};
+const server = http.createServer((req, res) => {
+  const cors = { 'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'Content-Type' };
+  const send = (code, obj) => { const b = JSON.stringify(obj);
+    res.writeHead(code, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(b), ...cors }); res.end(b); };
+  const url = new URL(req.url || '/', `http://${host}:${port}`);
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
+  if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) return send(200, identity());
+  if (req.method === 'POST' && url.pathname === '/mcp') {
+    let data = ''; req.on('data', (c) => { data += c; });
+    req.on('end', () => { let m = {}; try { m = JSON.parse(data || '{}'); } catch {}
+      if (m.method === 'initialize') return send(200, { jsonrpc: '2.0', id: m.id ?? null,
+        result: { protocolVersion: 'pre-foundation-stub', serverInfo: { name: 'activate-uci-node', version: '0.1.0' }, capabilities: {}, bugworld: identity() } });
+      if (m.method === 'ping') return send(200, { jsonrpc: '2.0', id: m.id ?? null, result: identity() });
+      return send(200, { jsonrpc: '2.0', id: m.id ?? null, error: { code: -32601, message: 'Method not found (pre-foundation stub)' } }); });
+    return;
+  }
+  send(404, { status: 'not_found', service: 'activate-uci-node', path: url.pathname });
+});
+server.listen(port, host, () => { console.log(JSON.stringify({ event: 'listening', ...identity() }));
+  pingBoss('register');
+  const hb = Number(process.env.BUGWORLD_HEARTBEAT_SECONDS || 15);
+  setInterval(() => pingBoss('heartbeat'), (hb > 0 ? hb : 15) * 1000).unref(); });
+server.on('error', (e) => { console.error(JSON.stringify({ event: 'error', service: 'activate-uci-node', port, message: e.message })); process.exitCode = 1; });
+const stop = (s) => { console.log(JSON.stringify({ event: 'stopping', service: 'activate-uci-node', signal: s }));
+  server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
+process.on('SIGTERM', () => stop('SIGTERM'));
+process.on('SIGINT', () => stop('SIGINT'));
+EOF_UCISERVER
+node --check "$UCI_SERVER_PATH" || log_fatal "The UCI server file could not be checked. This is a fault in the installer itself."
+log_ok "UCI server materialised: $UCI_SERVER_PATH (mode: materialise, unelevated, ending 04)"
+UCI_STARTED=false
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_section "Quiet tenancy: UCI server NOT started, no port bound"
+else
+    log_section "Activating unelevated UCI MCP server on port $UCI_PORT (mode: activate)"
+    BUGWORLD_UCI_PORT="$UCI_PORT" BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" nohup node "$UCI_SERVER_PATH" > "$UCI_LOG" 2>&1 &
+    printf '%s' "$!" > "$UCI_PID_FILE"
+    for _attempt in $(seq 1 30); do
+        if curl -fsS "http://127.0.0.1:$UCI_PORT/health" >/dev/null 2>&1; then UCI_STARTED=true; break; fi
+        sleep 1
+    done
+    [ "$UCI_STARTED" = "true" ] || log_fatal "The unelevated UCI server did not answer on port $UCI_PORT within 30 seconds. Its log is at $UCI_LOG."
+    log_ok "Unelevated UCI server answers on port $UCI_PORT (pid file $UCI_PID_FILE)"
+fi
+# services_manifest.json + client bugbase.db records + safety lock.
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" "$UCI_PORT" "$UBI_PORT" "$ORCHESTRATOR_PORT" "$UCI_STARTED" "$QUIET_TENANCY" "$GUID_BA" "$GUID_CA" "${PAIR_INDEX:-}" "${HIERARCHY_ROLE:-}" "$(basename "$PAIR_PARENT")" <<'EOF_RECORDS'
+import json, os, sqlite3, sys, datetime
+manifest_path, client_db, uci_port, ubi_port, orch_port, uci_started, quiet, guid_ba, guid_ca = sys.argv[1:10]
+pair_index = int(sys.argv[10]) if len(sys.argv) > 10 and sys.argv[10].isdigit() else None
+hierarchy_role = sys.argv[11] if len(sys.argv) > 11 and sys.argv[11] else None
+project_name = sys.argv[12] if len(sys.argv) > 12 and sys.argv[12] else None
+uci_port, ubi_port, orch_port = int(uci_port), int(ubi_port), int(orch_port)
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+running = (quiet != "true")
+manifest = {
+  "schema_version": 1, "phase": "pre-foundation", "recorded_at": now,
+  "supervisor_default_start_canonical_services": False,
+  "safety_lock": {"enabled": True, "reserved_series": "5000-series",
+                  "reserved_for": "Bug World processes only"},
+  "available_services": [
+    {"service": "activate-uci-node", "node": "UCI", "elevation": "unelevated",
+     "canonical_port": 2004, "port_ending": 4, "port": uci_port,
+     "entry": "workspace/services/activate-uci-node/index.js",
+     "staging": "foundation-stage home; installer embeds logic at pre-foundation",
+     "modes": ["materialise", "activate", "activate-elevated"],
+     "supervisor_default_start": False, "ready": True, "foundation_stage": "pre-foundation"},
+    {"service": "activate-ubi-node", "node": "UBI", "elevation": "unelevated",
+     "canonical_port": 2005, "port_ending": 5, "port": ubi_port,
+     "entry": "workspace/services/activate-ubi-node/index.js",
+     "staging": "foundation-stage home; installer embeds logic at pre-foundation",
+     "modes": ["materialise", "activate", "activate-elevated"],
+     "supervisor_default_start": False, "ready": True, "foundation_stage": "pre-foundation"},
+  ],
+  # Douglas ruling 2026-12-18: record the running servers in the
+  # manifest with timestamp + activated/running status. This child
+  # records its own three; the scenario-two parent then finalises
+  # every instance manifest with ALL running servers (six for two
+  # instances), health-probed at check time. Unelevated UCI/UBI:
+  # no admin roles in pre-foundation.
+  "running_servers": [
+    {"name": "bughub-orchestrator", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "ORCHESTRATOR",
+     "elevation": "unelevated", "port": orch_port,
+     "status": "activated/running" if running else "not_started_quiet_tenancy",
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{orch_port}/bughub/v1/health"},
+    {"name": "activate-uci-node", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "UCI",
+     "elevation": "unelevated", "port": uci_port, "canonical_port": 2004,
+     "status": "activated/running" if running else "not_started_quiet_tenancy",
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{uci_port}/health"},
+    {"name": "activate-ubi-node", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "UBI",
+     "elevation": "unelevated", "port": ubi_port, "canonical_port": 2005,
+     "status": "activated/running" if running else "not_started_quiet_tenancy",
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{ubi_port}/health"},
+  ],
+  "canonical_services": [],  # amendable: add {service, ready, supervisor_default_start, foundation_stage} at first/second foundation
+  "note": "Pre-foundation: canonical services empty, supervisor starts none by default; running_servers records the activated Orchestrator + unelevated UCI/UBI servers with timestamp and status.",
+}
+os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+with open(manifest_path, "w") as f: json.dump(manifest, f, indent=2)
+os.makedirs(os.path.dirname(client_db), exist_ok=True)
+db = sqlite3.connect(client_db)
+db.executescript("""
+CREATE TABLE IF NOT EXISTS node_status (
+  node TEXT PRIMARY KEY, service TEXT, elevation TEXT, port INTEGER,
+  canonical_port INTEGER, port_ending INTEGER, status TEXT,
+  guid_ba TEXT, guid_ca TEXT, recorded_at TEXT);
+CREATE TABLE IF NOT EXISTS safety_lock (
+  id INTEGER PRIMARY KEY CHECK (id = 1), enabled INTEGER,
+  reserved_series TEXT, reserved_for TEXT, recorded_at TEXT);
+CREATE TABLE IF NOT EXISTS services_manifest_record (
+  id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, recorded_at TEXT);
+""")
+status = "running" if running else "not_started_quiet_tenancy"
+for node, service, port, canon, ending in [
+    ("UCI", "activate-uci-node", uci_port, 2004, 4),
+    ("UBI", "activate-ubi-node", ubi_port, 2005, 5)]:
+    db.execute("INSERT OR REPLACE INTO node_status VALUES (?,?,?,?,?,?,?,?,?,?)",
+               (node, service, "unelevated", port, canon, ending, status, guid_ba, guid_ca, now))
+db.execute("INSERT OR REPLACE INTO safety_lock VALUES (1,1,'5000-series','Bug World processes only',?)", (now,))
+db.execute("INSERT OR REPLACE INTO services_manifest_record VALUES (1,?,?)", (manifest_path, now))
+db.commit(); db.close()
+print("records written")
+EOF_RECORDS
+log_ok "services_manifest.json CREATED: $SERVICES_MANIFEST_PATH (Bug World branch of sessions, inside config)"
+# Supervisor/service check: CREATE (above) then CHECK (here), in that
+# order, explicit and logged. Consult the manifest for available
+# services; default is to start NONE of the canonical services; record
+# the outcome in the client bugbase.db. Schema is amendable: later
+# foundation stages add services with ready / supervisor_default_start
+# flags without breaking this pre-foundation check.
+log_section "Supervisor check: reading services_manifest.json"
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" <<'EOF_MANIFESTCHECK'
+import json, sqlite3, sys, datetime
+manifest_path, client_db = sys.argv[1], sys.argv[2]
+manifest = json.load(open(manifest_path))
+available = [s.get("service") for s in manifest.get("available_services", [])]
+canonical = manifest.get("canonical_services", [])
+default_start = manifest.get("supervisor_default_start_canonical_services", False)
+to_start = [s.get("service") for s in canonical
+            if s.get("ready") and s.get("supervisor_default_start")]
+if not default_start:
+    to_start = []
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+running_servers = manifest.get("running_servers", [])
+outcome = {"available_services": available, "canonical_services": canonical,
+           "supervisor_default_start_canonical_services": default_start,
+           "canonical_services_started": to_start, "checked_at": now,
+           "running_servers_recorded": len(running_servers)}
+print("INFO Manifest check: available services: " + (", ".join(available) or "none"))
+print(f"INFO Manifest check: canonical services known: {len(canonical)}; supervisor default start: {default_start}; starting: {to_start or 'none (default: no)'}")
+print(f"INFO Manifest check: running servers recorded: {len(running_servers)} " +
+      ", ".join(f"{r.get('node')}:{r.get('port')} {r.get('status')}" for r in running_servers))
+db = sqlite3.connect(client_db)
+db.execute("CREATE TABLE IF NOT EXISTS services_manifest_check (id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, outcome_json TEXT, checked_at TEXT)")
+db.execute("INSERT OR REPLACE INTO services_manifest_check VALUES (1,?,?,?)",
+           (manifest_path, json.dumps(outcome), now))
+db.commit(); db.close()
+print("OK Manifest check outcome recorded in client bugbase.db")
+EOF_MANIFESTCHECK
+log_ok "services_manifest.json CHECKED: supervisor starts no canonical services by default"
+log_ok "Client bugbase.db (UCI registered, UBI+UCI status, safety lock): $CLIENT_DB_PATH"
 
 # ---------------------------------------------------------------------------
 # COMPLETION
@@ -5692,7 +7035,15 @@ if [ "$QUIET_TENANCY" = "true" ]; then
     log_ok "What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound."
 else
     log_section "DONE - YOUR TENANCY IS READY"
-    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, and your server on port $UBI_BOUND_PORT."
+    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, unelevated UBI on port $UBI_BOUND_PORT and unelevated UCI on port $UCI_PORT."
+fi
+log_ok "Dashboard: $WORKSPACE_ROOT/dashboard.html"
+if [ "$CHILD_TENANCY" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
+    # Scenario one / standalone: runtime index listing the one dashboard.
+    _index_dir="$(dirname "$DBUG_ROOT")"
+    printf '%s\n' "1|$HIERARCHY_ROLE|${SENIORITY_RANK:-0}|$_index_dir|${UBI_BOUND_PORT:-$UBI_PORT}|$ORCHESTRATOR_PORT||$UCI_PORT" \
+        | write_index_page "$_index_dir/index.html" "$TOP_FOLDER_NAME"
+    open_dashboard_pages "$_index_dir/index.html"
 fi
 log_ok "Tenancy folders: $DBUG_ROOT"
 log_ok "Control service folders: $BUGHUB_ROOT"
@@ -5716,6 +7067,7 @@ log_ok "Peer mode: off"
 if [ "$QUIET_TENANCY" != "true" ]; then
 printf '\n%s\n' "To stop the two programs when you are done:"
 printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/ubi-server.pid)   (stops your server)"
+printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/uci-server.pid)   (stops the unelevated UCI server)"
 printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/orchestrator.pid)   (stops the control service)"
 fi
 printf '\n%s\n' "DRAFT v2.2 second draft (pre-foundation, not locked, local only): fork design and open points are in the header."

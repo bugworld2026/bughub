@@ -1,7 +1,7 @@
 {
     "_comment": "DRAFT v2.2 pre-foundation, Bugworld 2026, not locked, hard-lock 2026-12-22. Pair 1 defaults shown; listen_port is derived from pair_index and bugworld_year by config.v2.2-draft.js (Orchestrator ending follows the Bugworld year: 5026 in 2026, 5027 in 2027). The old secondary lease range 5000-5999 is removed: the whole series is reserved for the ten sibling pairs and their downward cells. Hierarchy: root .bughub is most senior dominant, else bugworld_project_0/renamed top folder; subsidiaries defer directly to the dominant, which leases and releases. Declared seniority at install is a FLAGGED design decision (Muse proposal, not confirmed by Dbug), verified by looking up/down.",
     "allocation_modes": {
-        "6x9": 54
+        "5x9": 45
     },
     "api_prefix": "/bughub/v1",
     "bugworld_year": 2026,
