@@ -2249,16 +2249,26 @@ function Invoke-ProjectParent {
         $hierarchyRole = if (($level -eq 0) -and $topIsDominant) { 'dominant' } else { 'subsidiary' }
         $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $Script:ProjectRoot '.bughub' }
         $seniorityRank = $level + $rankOffset
+        # RUN5 fix (PC1 2026-12-20): Windows PowerShell 5.1 drops
+        # empty-string arguments when invoking a native process, so
+        # '-DefersTo', '' collapsed to a bare -DefersTo and the child
+        # died with "Missing an argument for parameter 'DefersTo'"
+        # (scenario two, dominant top pair defers to nobody). Optional
+        # string parameters are therefore appended ONLY when non-empty;
+        # the child defaults them to '' itself. Same guard for every
+        # other optional string value below.
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
             '-ChildTenancy', '-AllowOutsideHome', '-Confirmed',
             '-DbugRoot', (Join-Path $parent 'dbug'),
             '-BugHubRoot', (Join-Path $parent '.bughub'),
             '-PairIndex', "$pair", '-Seniority', "pair_$pair",
             '-HierarchyRole', $hierarchyRole, '-SeniorityRank', "$seniorityRank",
-            '-DefersTo', $defersTo, '-DominantBugHub', $dominantBugHub,
             '-UbiPort', "$ubi", '-OrchestratorPort', "$orch",
-            '-Environment', $Environment, '-UserName', $UserName,
             '-ProtocolVersion', $ProtocolVersion, '-NowUtc', $nowArg)
+        if (-not [string]::IsNullOrWhiteSpace($defersTo)) { $childArgs += @('-DefersTo', $defersTo) }
+        if (-not [string]::IsNullOrWhiteSpace($dominantBugHub)) { $childArgs += @('-DominantBugHub', $dominantBugHub) }
+        if (-not [string]::IsNullOrWhiteSpace($Environment)) { $childArgs += @('-Environment', $Environment) }
+        if (-not [string]::IsNullOrWhiteSpace($UserName)) { $childArgs += @('-UserName', $UserName) }
         if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
         $env:BUGWORLD_SCAN_DONE = '1'
         $env:BUGWORLD_DOMINANCE_REASON = if ($Script:ScanAuthorityReason) { $Script:ScanAuthorityReason } elseif ($topIsDominant) { 'new-install' } else { 'ancestor' }

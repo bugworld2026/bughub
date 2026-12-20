@@ -13,12 +13,15 @@
 #include "scripts.h"
 /* RUN4: unbuffered line read (stdio buffering can swallow input
    meant for the script prompts). */
-static int read_line_raw(char*buf,int size){
+/* final=1: accept CR alone as Enter (child may leave terminal raw,
+   Enter sends only '\r'; PC1 RUN5 Windows equivalent). Initial menu
+   read waits for '\n' so no LF is left for the script's first prompt. */
+static int read_line_raw_final(char*buf,int size,int final){
  int n=0; char ch;
  while(n<size-1){
   ssize_t r=read(0,&ch,1);
   if(r<=0) break;
-  if(ch=='\n') break;
+  if(ch=='\n'||(final&&ch=='\r')) break; if(ch=='\r') continue;
   buf[n++]=ch;
  }
  buf[n]='\0';
@@ -41,7 +44,7 @@ int main(int argc,char**argv){
  }
  if(!mode){
   printf("  [1] Install BUGWORLD (initialize)\n  [2] Delete BUGWORLD project\n  [Q] Quit\nChoice: ");
-  char line[64]; read_line_raw(line,sizeof line);
+  char line[64]; read_line_raw_final(line,sizeof line,0);
   if(line[0]=='2') mode="delete"; else if(line[0]=='1'||line[0]=='\0') mode="install";
   else {printf("Quit.\n");return 0;}
  }
@@ -70,7 +73,7 @@ int main(int argc,char**argv){
   char line[64];
   printf("Press Enter to close...");
   fflush(stdout);
-  read_line_raw(line,sizeof line);
+  read_line_raw_final(line,sizeof line,1);
  }
  return code;
 }

@@ -24,14 +24,22 @@ var deletePS1 []byte
 // buffered reader can read ahead and swallow input meant for the
 // PowerShell script's own prompts; the final Press Enter to
 // close reads one fresh line.
-func readLineRaw() string {
+// final=true: accept CR alone as Enter. After the PowerShell child
+// exits, the Windows console can be left in a mode where Enter sends
+// only '\r' with no '\n' (PC1 RUN5: prompt shown, Enter did nothing,
+// Douglas had to click X). The initial menu read keeps waiting for
+// '\n' so the paired LF is not left for PowerShell's first prompt.
+func readLineRaw(final bool) string {
 	var buf []byte
 	one := make([]byte, 1)
 	for {
 		n, err := os.Stdin.Read(one)
 		if n > 0 {
-			if one[0] == '\n' {
+			if one[0] == '\n' || (final && one[0] == '\r') {
 				break
+			}
+			if one[0] == '\r' {
+				continue
 			}
 			buf = append(buf, one[0])
 		}
@@ -71,7 +79,7 @@ func main() {
 	}
 	if mode == "" {
 		fmt.Print("  [1] Install BUGWORLD (initialize)\n  [2] Delete BUGWORLD project\n  [Q] Quit\nChoice: ")
-		line := readLineRaw()
+		line := readLineRaw(false)
 		switch strings.TrimSpace(line) {
 		case "2":
 			mode = "delete"
@@ -123,7 +131,7 @@ func main() {
 		// Douglas ruling 2026-12-20: Enter closes the terminal, as
 		// it used to. Typing CLOSE then Enter also closes.
 		fmt.Print("Press Enter to close...")
-		readLineRaw()
+		readLineRaw(true)
 	}
 	os.RemoveAll(dir)
 	os.Exit(code)
