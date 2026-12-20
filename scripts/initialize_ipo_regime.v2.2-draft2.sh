@@ -2990,24 +2990,25 @@ a{color:#58a6ff;font-weight:600}.online{color:#3fb950}.offline{color:#f85149}
 footer{color:#8b949e;margin-top:2rem}
 </style></head><body>
 <h1>BUGWORLD Index</h1>
-<p><span id="count">?</span> active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
-<p><a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
-<div id="cards"><p>Loading from runtime config&hellip;</p></div>
+<p><span id="count">1</span> active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
+<p><a href="dashboard.html">Open dashboard</a> &middot; <a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
+<div id="cards"><section class="card"><h2>Dashboard</h2><p><a href="dashboard.html">Open dashboard</a></p></section></div>
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
 <script src="config/bugworld-runtime.js"></script>
 <script>
 // PSP: instances/ports come from config/bugworld-runtime.js at runtime;
 // nothing installation-specific is embedded in this page.
-const INSTANCES = (window.BUGWORLD_RUNTIME && window.BUGWORLD_RUNTIME.instances) || [];
+const _rawInstances = (window.BUGWORLD_RUNTIME && window.BUGWORLD_RUNTIME.instances) || [];
+const INSTANCES = Array.isArray(_rawInstances) ? _rawInstances : [_rawInstances];
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
-document.getElementById("count").textContent = INSTANCES.length;
-document.getElementById("cards").innerHTML = INSTANCES.map(function(i){
+if(INSTANCES.length){document.getElementById("count").textContent = INSTANCES.length;}
+if(INSTANCES.length){document.getElementById("cards").innerHTML = INSTANCES.map(function(i){
   return "<section class=\\"card\\" data-orch=\\""+i.orchestrator_port+"\\" data-ubi=\\""+i.ubi_port+"\\" data-uci=\\""+i.uci_port+"\\">"
     +"<h2>"+esc(i.name)+" <span class=\\"role\\">"+esc(String(i.role).toUpperCase())+"</span></h2>"
     +"<p>Orchestrator "+i.orchestrator_port+" &middot; UBI "+i.ubi_port+" &middot; UCI "+i.uci_port+"</p>"
     +"<p class=\\"status\\">Checking servers&hellip;</p>"
     +"<p><a href=\\""+esc(i.dashboard_href)+"\\">Open dashboard</a></p></section>";
-}).join("") || "<p>No instances in runtime config yet.</p>";
+}).join("");}
 async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
 async function refresh(){
   for(const card of document.querySelectorAll(".card")){
@@ -4311,8 +4312,8 @@ html2 = html2.replace(
   "Is the dominant Bughub Orchestrator running on port 5026?",
   "Is the dominant Bughub Orchestrator running on its runtime-config port?")
 html = html2
-if "tutorials.html" not in html2:
-    html2 = html2.replace("</body>", '<p style="margin:1rem 0"><a href="tutorials.html">BUGWORLD Tutorials</a></p></body>', 1)
+if "index.html" not in html2:
+    html2 = html2.replace("</body>", '<p style="margin:1rem 0"><a href="index.html">BUGWORLD Index</a> &middot; <a href="tutorials.html">BUGWORLD Tutorials</a></p></body>', 1)
 # Grade 0 panel (Dbug 2026-12-19): per unelevated node show grade +
 # running/not running, probed live from /health (answering = Grade 0.2
 # activated; not answering = Grade 0.1 materialised, not running, e.g.
@@ -4336,13 +4337,13 @@ if "grade0-panel" not in html2:
       'Tutorials</a> &mdash; Grade 0 / no Python / opening a terminal &mdash; for '
       'copy-paste next steps.</p>'
       '<script>(function(){'
-      'async function probe(port,path){try{var r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}'
+      'async function probe(port,path){if(!port)return false;try{var r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){try{await fetch("http://127.0.0.1:"+port+path,{mode:"no-cors"});return true;}catch(e2){return false;}}}'
       'async function node(id,port){var el=document.getElementById(id);if(!el)return;'
       'el.textContent=(await probe(port,"/health"))?"Grade 0.2 \u2014 running (activated, health verified)":"Grade 0.1 \u2014 not running (materialised; see tutorials.html)";}'
       'async function svc(id,port){var el=document.getElementById(id);if(!el)return;'
       'el.textContent=(await probe(port,"/bughub/v1/health"))?"running":"not running";}'
       'var R=window.BUGWORLD_RUNTIME||{};'
-      'function refresh(){node("grade0-ubi",R.ubiPort);node("grade0-uci",R.uciPort);svc("grade0-orch",R.orchestratorPort);}'
+      'function refresh(){node("grade0-ubi",R.ubiPort||(R.ports&&R.ports.unelevated_ubi));node("grade0-uci",R.uciPort||(R.ports&&R.ports.unelevated_uci));svc("grade0-orch",R.orchestratorPort||(R.ports&&R.ports.orchestrator)||R.dominantOrchestratorPort||(R.instances&&R.instances[0]&&R.instances[0].orchestrator_port));}'
       'refresh();setInterval(refresh,5000);})();</script></section>')
     html2 = html2.replace("</body>", panel + "</body>", 1)
 open(path, "w").write(html2)
