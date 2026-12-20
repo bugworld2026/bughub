@@ -6,7 +6,6 @@
 package main
 
 import (
-	"bufio"
 	_ "embed"
 	"fmt"
 	"os"
@@ -20,6 +19,33 @@ var initializePS1 []byte
 
 //go:embed delete_ipo_regime.ps1
 var deletePS1 []byte
+
+// readLineRaw reads one line byte-by-byte, unbuffered (RUN4): a
+// buffered reader can read ahead and swallow input meant for the
+// PowerShell script's own prompts, and a stray buffered Enter must
+// never close the terminal before the user has read the result.
+func readLineRaw() string {
+	var buf []byte
+	one := make([]byte, 1)
+	for {
+		n, err := os.Stdin.Read(one)
+		if n > 0 {
+			if one[0] == '\n' {
+				break
+			}
+			buf = append(buf, one[0])
+		}
+		if err != nil {
+			break
+		}
+	}
+	return string(buf)
+}
+
+func stdinIsTerminal() bool {
+	fi, err := os.Stdin.Stat()
+	return err == nil && (fi.Mode()&os.ModeCharDevice) != 0
+}
 
 func main() {
 	fmt.Println("BUGWORLD Installer — Bugs are free !!!")
@@ -43,10 +69,9 @@ func main() {
 			extra = append(extra, a)
 		}
 	}
-	reader := bufio.NewReader(os.Stdin)
 	if mode == "" {
 		fmt.Print("  [1] Install BUGWORLD (initialize)\n  [2] Delete BUGWORLD project\n  [Q] Quit\nChoice: ")
-		line, _ := reader.ReadString('\n')
+		line := readLineRaw()
 		switch strings.TrimSpace(line) {
 		case "2":
 			mode = "delete"
@@ -94,9 +119,17 @@ func main() {
 		}
 	}
 	fmt.Printf("\nBUGWORLD %s finished with exit code %d.\n", mode, code)
-	if len(extra) == 0 {
-		fmt.Print("Press Enter to close...")
-		reader.ReadString('\n')
+	if len(extra) == 0 && stdinIsTerminal() {
+		// RUN4: Enter alone does NOT close the terminal (a stray or
+		// queued Enter from the script prompts used to close it
+		// before the result could be read). Type CLOSE explicitly.
+		for {
+			fmt.Print("Type CLOSE and press Enter to close this window (Enter alone keeps it open): ")
+			if strings.EqualFold(strings.TrimSpace(readLineRaw()), "CLOSE") {
+				break
+			}
+			fmt.Println("Still open. Type CLOSE when you have finished reading.")
+		}
 	}
 	os.RemoveAll(dir)
 	os.Exit(code)

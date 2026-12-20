@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * DRAFT v2.2 — pre-foundation — Bugworld 2026 — NOT LOCKED.
+ * DRAFT v2.2 -- pre-foundation -- Bugworld 2026 -- NOT LOCKED.
  * Hard-lock date: 2026-12-22. Do not deploy over the running
  * .bughub/src/portAllocator.js without Dbug Pro's approval.
  *
@@ -29,7 +29,7 @@
  *   with tens digit 5-9 may be leased (endings 50-99): five cells (Douglas ruling 2026-12-18; ending 49 reserved for Orchestrator year-port to 5049 in 2049)
  *   maximum, because the years 2026-2031 are reserved (the Bugworld
  *   2026...2031 organisations exist; in Bugworld 2027 the ending
- *   becomes 27, not 26 — hence working down, away from the years).
+ *   becomes 27, not 26 -- hence working down, away from the years).
  *   Worked example, pair 2 (5105/5126): cells 5190-5199, 5180-5189,
  *   5170-5179, 5160-5169, 5150-5159, 5140-5149, in that order.
  *   That's it; don't give any more.
@@ -54,7 +54,7 @@
  * hundred-block and nowhere else.
  *
  * Hierarchy (Dbug, 2026-12-16): one central hub manages bindings.
- * A .bughub at the root has priority — top, most senior dominant,
+ * A .bughub at the root has priority -- top, most senior dominant,
  * "number one boss". Otherwise the bugworld_project_0 (or
  * user-renamed top folder) Orchestrator is most senior dominant.
  * Subsidiary, less-dominant Orchestrators defer directly to the dominant: they
@@ -65,7 +65,7 @@
  * bugworld_project_1..9 siblings inside?).
  *
  * Redraft (Dbug, 2026-12-16): scenario two forces a minimum of TWO
- * embedded instances (2-10) — outer folder renameable, inner exactly
+ * embedded instances (2-10) -- outer folder renameable, inner exactly
  * bugworld_project_1, the findable marker. Before install and
  * before delete the scripts scan the whole machine (bounded;
  * system dirs excluded; permission errors tolerated; contents
@@ -355,7 +355,7 @@ async function resolveDbpaPort(port, isAvailable) {
  *     a bugworld_project_0, and the top folder above a subsidiary.
  *   - Look inside: a bugworld_project_1/.bughub inside this
  *     pair folder confirms this folder is the top of a scenario-two
- *     flat layout — which is how a renamed top folder (not literally
+ *     flat layout -- which is how a renamed top folder (not literally
  *     called bugworld_project_0) is recognised as top.
  *
  * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
@@ -664,7 +664,7 @@ function determineHierarchy(options = {}) {
         // dominant either way, but since the 2026-12-16 redraft a
         // scenario-two top MUST embed bugworld_project_1 (minimum
         // two instances), so a lone pair is either the root pair
-        // or a legacy single-instance install — never a verified
+        // or a legacy single-instance install -- never a verified
         // scenario-two top. The machine scan classifies it
         // legacy_single_pair unless it sits at a scan root.
         role = 'dominant';
@@ -1184,7 +1184,7 @@ function createPortAllocator(database, config, logger) {
      * this is a legacy/standalone allocator and leases locally as
      * before. Declared seniority (config.seniority /
      * config.hierarchyDeclaration) is a claim verified by
-     * look-up/down — flagged design decision, not confirmed by Dbug.
+     * look-up/down -- flagged design decision, not confirmed by Dbug.
      */
     const hierarchy = config && config.hierarchy
         ? config.hierarchy

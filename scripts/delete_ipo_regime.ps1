@@ -333,6 +333,34 @@ def verified_pair(folder):
     ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
         is_dir(os.path.join(ten, t)) for t in node_types)
     return hub_ok and ten_ok
+def canon(p):
+    return os.path.normcase(os.path.abspath(p))
+system_root = os.path.abspath(os.environ.get("BUGWORLD_SYSTEM_ROOT") or (os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"))
+home_root = os.path.abspath(os.environ.get("BUGWORLD_HOME_ROOT") or os.path.expanduser("~"))
+def pair_state(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if verified_pair(folder):
+        return "authentic"
+    if is_dir(hub) or is_dir(ten):
+        return "incomplete"
+    return "absent"
+# Position checks FIRST (RUN4): system root and canonical home root
+# are checked and reported before the deep whole-machine walk, so the
+# dominant-by-position pair (if any) is known immediately and a slow
+# or truncated deep scan can never hide it.
+for _pos_kind, _pos_path in (("root_pair", system_root), ("home_root", home_root),
+                             ("home_root", os.path.join(home_root, "bugworld_project_0"))):
+    _state = pair_state(_pos_path)
+    print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
+    if _state == "authentic" and all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+        candidates.append((_pos_kind, _pos_path))
+        print("  position check: authentic Bug World pair at %s (%s) - dominant by position." % (_pos_path, _pos_kind), flush=True)
+    elif _state == "incomplete":
+        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path), flush=True)
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance; explicit repair/overwrite is required if installing there." % _pos_path, flush=True)
+print("Deep whole-machine scan now starting (bound %ss / %d entries / depth %d; progress every 20000 entries or 5s)..."
+      % (max_seconds, max_entries, max_depth), flush=True)
+_last_progress = time.monotonic()
 for root in roots:
     root = os.path.abspath(root)
     print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
@@ -344,6 +372,10 @@ for root in roots:
             break
         folder, depth, suppressed = stack.pop()
         visited += 1
+        if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
+            _last_progress = time.monotonic()
+            print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
+                  % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
         if verified_pair(folder):
             inner = os.path.join(folder, "bugworld_project_1")
             if folder == root:
@@ -383,9 +415,13 @@ candidates = uniq
 for kind, path in candidates:
     print("SCAN_CANDIDATE=%s %s" % (kind, path))
 roots_found = [p for k, p in candidates if k == "root_pair"]
+home_found = [p for k, p in candidates if k == "home_root"]
 outers = [p for k, p in candidates if k == "scenario_two_outer"]
 if roots_found:
     top_kind, top_path = "root_pair", roots_found[0]
+elif home_found:
+    _home_choice = [p for p in home_found if os.path.basename(p) == "bugworld_project_0"] or home_found
+    top_kind, top_path = "home_root", _home_choice[0]
 elif len(outers) == 1:
     top_kind, top_path = "scenario_two_outer", outers[0]
 elif len(outers) > 1:
@@ -400,8 +436,8 @@ if truncated:
 print("SCAN_TOP_KIND=%s" % top_kind)
 print("SCAN_TOP_PATH=%s" % top_path)
 '@
-    $scanOut = $scanCode | & $pythonCmd -
-    foreach ($line in $scanOut) {
+    $scanCode | & $pythonCmd -u - | ForEach-Object {
+        $line = $_
         Write-Host $line
         if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
         if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
@@ -603,7 +639,7 @@ function Stop-ServiceByPidFile {
         return
     }
 
-    $pidText = (Get-Content -LiteralPath $PidFile -Raw -ErrorAction SilentlyContinue).Trim()
+    $pidText = (Get-Content -LiteralPath $PidFile -Raw -ErrorAction SilentlyContinue).Trim().Trim([char]0xFEFF).Trim()  # tolerate a BOM in older pid files (RUN4)
     if ([string]::IsNullOrWhiteSpace($pidText)) {
         Write-Info "No process number recorded for $Label."
         return

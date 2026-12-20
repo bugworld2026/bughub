@@ -270,7 +270,7 @@ hierarchy_report() {
 # SCAN_CANDIDATE=/SCAN_STATS= machine lines for the caller.
 # ---------------------------------------------------------------------------
 machine_scan() {
-    python3 - <<'EOF_MACHINE_SCAN'
+    python3 -u - <<'EOF_MACHINE_SCAN'
 import os, sys, time
 roots = [r for r in os.environ.get("BUGWORLD_SCAN_ROOTS", "/").split(":") if r]
 max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
@@ -314,6 +314,34 @@ def classify(folder, is_scan_root):
         return "root_pair"
     return "legacy_single_pair"
 
+def canon(p):
+    return os.path.normcase(os.path.abspath(p))
+system_root = os.path.abspath(os.environ.get("BUGWORLD_SYSTEM_ROOT") or (os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"))
+home_root = os.path.abspath(os.environ.get("BUGWORLD_HOME_ROOT") or os.path.expanduser("~"))
+def pair_state(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if verified_pair(folder):
+        return "authentic"
+    if is_dir(hub) or is_dir(ten):
+        return "incomplete"
+    return "absent"
+# Position checks FIRST (RUN4): system root and canonical home root
+# are checked and reported before the deep whole-machine walk, so the
+# dominant-by-position pair (if any) is known immediately and a slow
+# or truncated deep scan can never hide it.
+for _pos_kind, _pos_path in (("root_pair", system_root), ("home_root", home_root),
+                             ("home_root", os.path.join(home_root, "bugworld_project_0"))):
+    _state = pair_state(_pos_path)
+    print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
+    if _state == "authentic" and all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+        candidates.append((_pos_kind, _pos_path))
+        print("  position check: authentic Bug World pair at %s (%s) - dominant by position." % (_pos_path, _pos_kind), flush=True)
+    elif _state == "incomplete":
+        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path), flush=True)
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance; explicit repair/overwrite is required if installing there." % _pos_path, flush=True)
+print("Deep whole-machine scan now starting (bound %ss / %d entries / depth %d; progress every 20000 entries or 5s)..."
+      % (max_seconds, max_entries, max_depth), flush=True)
+_last_progress = time.monotonic()
 for root in roots:
     root = os.path.abspath(root)
     print("Machine scan root: %s (bound %ss / %d entries / depth %d; "
@@ -326,6 +354,10 @@ for root in roots:
             break
         folder, depth, suppressed = stack.pop()
         visited += 1
+        if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
+            _last_progress = time.monotonic()
+            print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
+                  % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
         kind = classify(folder, folder == root)
         if kind and not suppressed:
             candidates.append((kind, folder))
@@ -371,6 +403,7 @@ for kind, path in candidates:
         seen.add(path); uniq.append((kind, path))
 candidates = uniq
 roots_found = [p for k, p in candidates if k == "root_pair"]
+home_found = [p for k, p in candidates if k == "home_root"]
 outers = [p for k, p in candidates if k == "scenario_two_outer"]
 legacy = [p for k, p in candidates if k == "legacy_single_pair"]
 for kind, path in candidates:
@@ -389,6 +422,9 @@ for kind, path in candidates:
               "not a scenario-two top)." % path)
 if roots_found:
     top_kind, top_path = "root_pair", roots_found[0]
+elif home_found:
+    _home_choice = [p for p in home_found if os.path.basename(p) == "bugworld_project_0"] or home_found
+    top_kind, top_path = "home_root", _home_choice[0]
 elif len(outers) == 1:
     top_kind, top_path = "scenario_two_outer", outers[0]
 elif len(outers) > 1:
@@ -420,8 +456,11 @@ run_machine_scan() {
     echo ""
     echo "WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY (before delete)"
     local _scan_out
-    _scan_out="$(machine_scan)"
-    printf '%s\n' "$_scan_out"
+    local _scan_file
+    _scan_file="$(mktemp)"
+    machine_scan | tee "$_scan_file"
+    _scan_out="$(cat "$_scan_file")"
+    rm -f "$_scan_file"  # output already streamed live by tee (RUN4)
     SCAN_TOP_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_KIND=//p' | tail -1)"
     SCAN_TOP_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_PATH=//p' | tail -1)"
     case "$SCAN_TOP_KIND" in
@@ -676,7 +715,7 @@ stop_by_pid_file() {
         return 0
     fi
     local _pid
-    _pid="$(tr -d '[:space:]' < "$_pid_file")"
+    _pid="$(tr -d '[:space:]' < "$_pid_file" | sed 's/^\xef\xbb\xbf//')"  # tolerate BOM (RUN4)
     if [ -z "$_pid" ]; then echo "No process number recorded for $_label."; return 0; fi
     if ! kill -0 "$_pid" 2>/dev/null; then
         echo "$_label is already stopped (process $_pid is not running)."

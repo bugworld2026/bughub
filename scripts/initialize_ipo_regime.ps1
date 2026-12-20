@@ -35,8 +35,8 @@
 # and UCI GUID_CA: dbug\<type>\<base>\<ENV>\<char-dirs>\<derived>\mcp\
 # server.py. Classification NEVER blocks (OPEN-V22-5 closed): uppercase
 # superid; all digits id; lowercase/dash+digit openid; lowercase/dash
-# alias; agent is PARAM/admin-side. Enter defaults: this .ps1 scenario
-# ONE on Enter; .sh scenario two. Core three auto-start default yes;
+# alias; agent is PARAM/admin-side. Enter default (Douglas ruling): scenario
+# two in both .ps1 and .sh; root is explicit only (type ROOT or YES). Core three auto-start default yes;
 # optional/canonical services default no.
 # Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC1,
 # Windows 11). Scenario one = sibling pair .bughub+dbug at root (dominant
@@ -86,14 +86,15 @@
 # chosen location 7 (fork, username, ENV, location, project name,
 # instances, confirmation). Options supplied are not asked; child
 # tenancy runs ask nothing. Existence tests run before creating:
-# root pair both present = report + health-check + change nothing;
+# root pair both present + stopped = offer start/repair/overwrite/
+# delete-and-reinstall (see Resolve-Fork);
 # one present = rebuild missing half; project folder present = stop.
 # GUID_A/B/C per tenancy; GUID_AA completely secret, GUID_BA/GUID_CA
 # public only, secret halves never printed (GUID_AB treated secret,
 # still open). Username display-only, open characters, never in a path.
 # OVERLAY: ..\orchestrator\*.v2.2-draft.js beside this script's
-# folder are copied into each pair; without them the embedded older
-# allocator remains - STUB fallback for standalone use, flagged.
+# folder are copied into each pair; without them the real v2.2
+# portAllocator embedded in this script is used (no stub).
 # HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
 # .bughub at the root (C:\.bughub) is the top / most senior dominant
 # Orchestrator, the "number one boss". Otherwise the Orchestrator in
@@ -296,6 +297,7 @@ param(
     [switch]$AllowOutsideHome,
     [switch]$Confirmed,
     [switch]$NoOpen,
+    [string]$ExistingRootAction = '',
     [switch]$MachineScan,
     [string[]]$ScanRoot = @(),
     [switch]$Help
@@ -325,6 +327,8 @@ $Script:NextTransition = ''
 $Script:ForkMode = ''
 $Script:ProjectRoot = ''
 $Script:AlreadyInstalled = $false
+$Script:OverwriteGenerated = $false
+$Script:ExistingRootStartFailed = $false
 $Script:ProjectParentDone = $false
 $Script:ServiceBasePort = 2000
 # Canonical service map (Dbug 2026-12-16), root allocations. Scenario
@@ -459,7 +463,7 @@ function Show-Usage {
     Write-Host 'Whole-machine scan runs before install (-MachineScan reports only;'
     Write-Host '-ScanRoot is a test hook). WINDOWS UNTESTED.'
     Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
-    Write-Host 'Enter at the fork defaults to scenario ONE in this .ps1 (the .sh defaults to scenario two); type NO for a chosen location.'
+    Write-Host 'Enter at the fork defaults to scenario two (chosen location) in both scripts; type ROOT or YES explicitly for scenario one at the root.'
     Write-Host 'Grade 0 (pre-foundation, unelevated = not admin_role): UBI/UCI Grade 0 registered, 0.1 materialised, 0.2 verified running; Grades 1/2/3 admin_role only; services not graded.'
     Write-Host 'BUGWORLD_SIMULATE_NO_PYTHON=1 simulates no Python for activation: Grade 0.1, servers not started, installer still succeeds.'
     Write-Host 'Core three (Orchestrator, unelevated UBI, unelevated UCI) auto-start by default yes.'
@@ -721,7 +725,7 @@ function Resolve-Hierarchy {
     if (($Script:ForkMode -eq 'root') -or ($script:BugHubRoot -ieq $Script:DefaultBugHubRoot)) {
         # Scenario one: the root .bughub is the number one boss.
         $Script:HierarchyRole = 'dominant'
-        $Script:SeniorityRank = 1
+        $Script:SeniorityRank = 0
         $Script:DefersTo = ''
         $Script:DominantBugHub = $script:BugHubRoot
         return
@@ -731,12 +735,12 @@ function Resolve-Hierarchy {
         $Script:HierarchyRole = 'subsidiary'
         $Script:DefersTo = $ancestor
         $Script:DominantBugHub = $ancestor
-        $Script:SeniorityRank = if ($PairIndex -gt 0) { $PairIndex + 1 } else { 2 }
+        $Script:SeniorityRank = if ($PairIndex -gt 0) { $PairIndex } else { 1 }
     } else {
         # No root pair and no ancestor pair above: this top folder
         # (bugworld_project_0 or renamed) holds the dominant.
         $Script:HierarchyRole = 'dominant'
-        $Script:SeniorityRank = 1
+        $Script:SeniorityRank = 0
         $Script:DefersTo = ''
         $Script:DominantBugHub = $script:BugHubRoot
     }
@@ -833,6 +837,8 @@ roots = [r for r in raw.split(";") if r]
 if not roots:
     roots = [d + ":\\" for d in string.ascii_uppercase
              if os.path.isdir(d + ":\\")] or [os.path.abspath(os.sep)]
+    _sys_drive = (os.environ.get("SystemDrive", "C:") + "\\")
+    roots.sort(key=lambda r: 0 if r.lower() == _sys_drive.lower() else 1)
 max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
 max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
 max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
@@ -878,6 +884,23 @@ def pair_state(folder):
     if is_dir(hub) or is_dir(ten):
         return "incomplete"
     return "absent"
+# Position checks FIRST (RUN4): system root and canonical home root
+# are checked and reported before the deep whole-machine walk, so the
+# dominant-by-position pair (if any) is known immediately and a slow
+# or truncated deep scan can never hide it.
+for _pos_kind, _pos_path in (("root_pair", system_root), ("home_root", home_root),
+                             ("home_root", os.path.join(home_root, "bugworld_project_0"))):
+    _state = pair_state(_pos_path)
+    print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
+    if _state == "authentic" and all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+        candidates.append((_pos_kind, _pos_path))
+        print("  position check: authentic Bug World pair at %s (%s) - dominant by position." % (_pos_path, _pos_kind), flush=True)
+    elif _state == "incomplete":
+        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path), flush=True)
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance; explicit repair/overwrite is required if installing there." % _pos_path, flush=True)
+print("Deep whole-machine scan now starting (bound %ss / %d entries / depth %d; progress every 20000 entries or 5s)..."
+      % (max_seconds, max_entries, max_depth), flush=True)
+_last_progress = time.monotonic()
 for root in roots:
     root = os.path.abspath(root)
     print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
@@ -889,6 +912,10 @@ for root in roots:
             break
         folder, depth, suppressed = stack.pop()
         visited += 1
+        if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
+            _last_progress = time.monotonic()
+            print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
+                  % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
         if verified_pair(folder):
             inner = os.path.join(folder, "bugworld_project_1")
             if is_system_root(folder):
@@ -928,15 +955,6 @@ for kind, path in candidates:
         seen.add(path); uniq.append((kind, path))
 candidates = uniq
 
-# Explicit position checks (also when scan roots are bounded/simulated).
-for _pos_kind, _pos_path in (("root_pair", system_root), ("home_root", home_root),
-                             ("home_root", os.path.join(home_root, "bugworld_project_0"))):
-    _state = pair_state(_pos_path)
-    if _state == "authentic" and all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
-        candidates.append((_pos_kind, _pos_path))
-    elif _state == "incomplete":
-        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path))
-        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance; explicit repair/overwrite is required if installing there." % _pos_path)
 candidates.sort(key=lambda kp: (canon(kp[1]), kp[0]))
 for kind, path in candidates:
     print("SCAN_CANDIDATE=%s %s" % (kind, path))
@@ -1045,8 +1063,10 @@ for kind, path in candidates:
     if kind in ("scenario_two_outer", "legacy_single_pair") and (kind, path) not in healthy:
         print("SCAN_STALE_CANDIDATE=%s|%s" % (kind, path))
 '@
-    $scanOut = $scanCode | & $pythonCmd -
-    foreach ($line in $scanOut) {
+    # Streamed (RUN4): scan progress/position lines appear live, not
+    # only after the whole walk finishes. Python -u = unbuffered.
+    $scanCode | & $pythonCmd -u - | ForEach-Object {
+        $line = $_
         Write-Host $line
         if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
         if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
@@ -1103,6 +1123,258 @@ function Invoke-OfferDeleteStaleFolders {
     $env:BUGWORLD_STALE_FOLDER_DECISIONS = ($Script:StaleFolderDecisions -join "`n")
 }
 
+# ---------------------------------------------------------------------------
+# EXISTING ROOT PAIR (RUN4, Douglas 2026-12-20): dbug + .bughub already
+# at the root with services stopped must not exit 0 doing nothing.
+# Interactive menu, safest default first:
+#   [1] Start services (Enter default; changes no files except logs/pids)
+#   [2] Repair (fresh tenancy codes; missing files created, existing
+#       files preserved, then the normal install flow starts services)
+#   [3] Overwrite (as repair, plus generated code/config/pages are
+#       refreshed; .secrets and databases are never overwritten)
+#   [4] Delete-and-reinstall (interactive only, explicit typed phrase;
+#       never available non-interactively or by parameter/env)
+#   [Q] Quit, change nothing
+# Non-interactive runs default to start-services, or the action named
+# by -ExistingRootAction / BUGWORLD_EXISTING_ROOT_ACTION
+# (start|repair|overwrite only; delete is refused there).
+# ---------------------------------------------------------------------------
+function Test-HealthUrl {
+    param([string]$Url)
+    try {
+        $null = Invoke-RestMethod -Uri $Url -UseBasicParsing -Method Get -TimeoutSec 2 -ErrorAction Stop
+        return $true
+    } catch { return $false }
+}
+function Get-ExistingRootInfo {
+    param([string]$RootParent)
+    $info = [ordered]@{
+        OrchestratorPort = [int]$Script:BugworldYear; UbiPort = 2005; UciPort = 2004
+        UbiPts = ''; UciPts = ''; GuidBA = ''; GuidCA = ''
+    }
+    $runtimePath = Join-Path $RootParent 'dbug\workspace\config\bugworld-runtime.json'
+    if (Test-Path -LiteralPath $runtimePath) {
+        try {
+            $runtime = Get-Content -LiteralPath $runtimePath -Raw | ConvertFrom-Json
+            if ($runtime.ports) {
+                if ($runtime.ports.orchestrator) { $info.OrchestratorPort = [int]$runtime.ports.orchestrator }
+                if ($runtime.ports.unelevated_ubi) { $info.UbiPort = [int]$runtime.ports.unelevated_ubi }
+                if ($runtime.ports.unelevated_uci) { $info.UciPort = [int]$runtime.ports.unelevated_uci }
+            }
+            if ($runtime.guid_ba) { $info.GuidBA = [string]$runtime.guid_ba }
+            if ($runtime.guid_ca) { $info.GuidCA = [string]$runtime.guid_ca }
+            if ($runtime.nodes) {
+                if ($runtime.nodes.unelevated_ubi -and $runtime.nodes.unelevated_ubi.pts_relative) {
+                    $info.UbiPts = Join-Path $RootParent ($runtime.nodes.unelevated_ubi.pts_relative -replace '/', '\')
+                }
+                if ($runtime.nodes.unelevated_uci -and $runtime.nodes.unelevated_uci.pts_relative) {
+                    $info.UciPts = Join-Path $RootParent ($runtime.nodes.unelevated_uci.pts_relative -replace '/', '\')
+                }
+            }
+        } catch { Write-Warn "Existing runtime config could not be read ($runtimePath); using canonical root ports 2026/2005/2004." }
+    }
+    if ([string]::IsNullOrWhiteSpace($info.UbiPts) -or [string]::IsNullOrWhiteSpace($info.UciPts)) {
+        $sessionsRoot = Join-Path $RootParent 'dbug\workspace\sessions'
+        if (Test-Path -LiteralPath $sessionsRoot) {
+            Get-ChildItem -LiteralPath $sessionsRoot -Recurse -Filter 'services_manifest.json' -ErrorAction SilentlyContinue | ForEach-Object {
+                try {
+                    $manifest = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+                    foreach ($srv in @($manifest.running_servers)) {
+                        if ($srv.node -eq 'UBI' -and $srv.pts_path -and [string]::IsNullOrWhiteSpace($info.UbiPts)) { $info.UbiPts = [string]$srv.pts_path }
+                        if ($srv.node -eq 'UCI' -and $srv.pts_path -and [string]::IsNullOrWhiteSpace($info.UciPts)) { $info.UciPts = [string]$srv.pts_path }
+                    }
+                } catch { }
+            }
+        }
+    }
+    return $info
+}
+function Invoke-StartExistingRootServices {
+    param([string]$RootParent, $Info)
+    $bugHubRoot = Join-Path $RootParent '.bughub'
+    $logsRoot = Join-Path $bugHubRoot 'logs'
+    $runtimeRoot = Join-Path $bugHubRoot 'runtime'
+    New-Item -ItemType Directory -Force -Path $logsRoot | Out-Null
+    New-Item -ItemType Directory -Force -Path $runtimeRoot | Out-Null
+    $allOk = $true
+    # Orchestrator first (boss), then UBI, then UCI.
+    $orchUrl = "http://127.0.0.1:$($Info.OrchestratorPort)/bughub/v1/health"
+    if (Test-HealthUrl $orchUrl) {
+        Write-Ok "Orchestrator already answers on $($Info.OrchestratorPort)."
+    } else {
+        $mainJs = Join-Path $bugHubRoot 'src\main.js'
+        if (-not (Test-Path -LiteralPath $mainJs)) {
+            Write-Warn "Cannot start Orchestrator: $mainJs is missing. Choose Repair to create missing files."
+            $allOk = $false
+        } else {
+            $savedRoot = $env:BUGHUB_ROOT
+            $env:BUGHUB_ROOT = $bugHubRoot
+            try {
+                $proc = Start-Process -FilePath 'node' -ArgumentList 'main.js' -WorkingDirectory (Join-Path $bugHubRoot 'src') -RedirectStandardOutput (Join-Path $logsRoot 'orchestrator.log') -RedirectStandardError (Join-Path $logsRoot 'orchestrator-error.log') -WindowStyle Hidden -PassThru
+            } finally { $env:BUGHUB_ROOT = $savedRoot }
+            [System.IO.File]::WriteAllText((Join-Path $runtimeRoot 'orchestrator.pid'), "$($proc.Id)", (New-Object System.Text.UTF8Encoding($false)))
+            $started = $false
+            for ($attempt = 1; $attempt -le 30; $attempt++) {
+                if (Test-HealthUrl $orchUrl) { $started = $true; break }
+                Start-Sleep -Seconds 1
+            }
+            if ($started) { Write-Ok "Orchestrator started and answers on $($Info.OrchestratorPort) (pid $($proc.Id))." }
+            else { Write-Warn "Orchestrator did not answer on $($Info.OrchestratorPort) within 30 seconds; see $logsRoot\orchestrator-error.log."; $allOk = $false }
+        }
+    }
+    foreach ($node in @(
+        @{ Label = 'UBI'; Role = 'UBI'; Port = [int]$Info.UbiPort; Pts = $Info.UbiPts; EnvName = 'BUGWORLD_UBI_PORT'; PidName = 'ubi-server.pid'; LogName = 'ubi-server.log' },
+        @{ Label = 'UCI'; Role = 'UCI'; Port = [int]$Info.UciPort; Pts = $Info.UciPts; EnvName = 'BUGWORLD_UCI_PORT'; PidName = 'uci-server.pid'; LogName = 'uci-server.log' }
+    )) {
+        if (Test-HealthUrl "http://127.0.0.1:$($node.Port)/health") {
+            Write-Ok "Unelevated $($node.Label) already answers HTTP /health on $($node.Port)."
+            continue
+        }
+        if ([string]::IsNullOrWhiteSpace($node.Pts) -or -not (Test-Path -LiteralPath $node.Pts)) {
+            Write-Warn "Cannot start unelevated $($node.Label): its server.py was not found from the runtime config/manifest. Choose Repair to materialise it."
+            $allOk = $false
+            continue
+        }
+        if (-not $Script:PythonCmd) {
+            Write-Warn "Cannot start unelevated $($node.Label): Python was not found."
+            $allOk = $false
+            continue
+        }
+        $logPath = Join-Path $logsRoot $node.LogName
+        $errorLogPath = Join-Path $logsRoot ($node.LogName -replace '\.log$', '-error.log')
+        $savedEnv = @{}
+        foreach ($envName in @($node.EnvName, 'BUGWORLD_ORCHESTRATOR_PORT', 'GUID_BA', 'GUID_CA', 'BUGWORLD_HEARTBEAT_SECONDS', 'BUGWORLD_NODE_ROLE')) { $savedEnv[$envName] = [Environment]::GetEnvironmentVariable($envName) }
+        [Environment]::SetEnvironmentVariable($node.EnvName, "$($node.Port)")
+        $env:BUGWORLD_NODE_ROLE = $node.Role
+        $env:BUGWORLD_ORCHESTRATOR_PORT = "$($Info.OrchestratorPort)"
+        if ($Info.GuidBA) { $env:GUID_BA = $Info.GuidBA }
+        if ($Info.GuidCA) { $env:GUID_CA = $Info.GuidCA }
+        if ([string]::IsNullOrWhiteSpace($env:BUGWORLD_HEARTBEAT_SECONDS)) { $env:BUGWORLD_HEARTBEAT_SECONDS = '15' }
+        try {
+            $proc = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $node.Pts -RedirectStandardOutput $logPath -RedirectStandardError $errorLogPath -WindowStyle Hidden -PassThru
+        } finally {
+            foreach ($envName in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($envName, $savedEnv[$envName]) }
+        }
+        [System.IO.File]::WriteAllText((Join-Path $runtimeRoot $node.PidName), "$($proc.Id)", (New-Object System.Text.UTF8Encoding($false)))
+        $boundPort = ''
+        for ($attempt = 1; $attempt -le 30; $attempt++) {
+            if (Test-Path -LiteralPath $logPath) {
+                $match = Select-String -LiteralPath $logPath -Pattern 'listening on 127.0.0.1:([0-9]+)' | Select-Object -First 1
+                if ($match) { $boundPort = $match.Matches.Groups[1].Value; break }
+            }
+            Start-Sleep -Seconds 1
+        }
+        if ([string]::IsNullOrWhiteSpace($boundPort)) { $boundPort = "$($node.Port)" }
+        $started = $false
+        for ($attempt = 1; $attempt -le 30; $attempt++) {
+            if (Test-HealthUrl "http://127.0.0.1:$boundPort/health") { $started = $true; break }
+            Start-Sleep -Seconds 1
+        }
+        if ($started) { Write-Ok "Unelevated $($node.Label) started and answers HTTP /health on bound port $boundPort (pid $($proc.Id))." }
+        else { Write-Warn "Unelevated $($node.Label) did not answer HTTP /health on bound port $boundPort within 30 seconds; see $logPath and $errorLogPath. (An older framed-TCP-only server.py cannot answer /health; choose Repair or Overwrite.)"; $allOk = $false }
+    }
+    return $allOk
+}
+function Resolve-ExistingRootPair {
+    param([string]$RootParent)
+    $info = Get-ExistingRootInfo -RootParent $RootParent
+    $orchOk = Test-HealthUrl "http://127.0.0.1:$($info.OrchestratorPort)/bughub/v1/health"
+    $ubiOk = Test-HealthUrl "http://127.0.0.1:$($info.UbiPort)/health"
+    $uciOk = Test-HealthUrl "http://127.0.0.1:$($info.UciPort)/health"
+    Write-Info "Existing root pair health: Orchestrator $($info.OrchestratorPort) $(if ($orchOk) { 'answering' } else { 'not answering' }); unelevated UBI $($info.UbiPort) $(if ($ubiOk) { 'answering' } else { 'not answering' }); unelevated UCI $($info.UciPort) $(if ($uciOk) { 'answering' } else { 'not answering' })."
+    if ($orchOk -and $ubiOk -and $uciOk) {
+        Write-Ok 'All three root services are already running. Nothing will be changed.'
+        return 'done'
+    }
+    $forcedAction = ''
+    if (-not [string]::IsNullOrWhiteSpace($ExistingRootAction)) { $forcedAction = $ExistingRootAction.Trim().ToLower() }
+    elseif (-not [string]::IsNullOrWhiteSpace($env:BUGWORLD_EXISTING_ROOT_ACTION)) { $forcedAction = $env:BUGWORLD_EXISTING_ROOT_ACTION.Trim().ToLower() }
+    if ($forcedAction -and $forcedAction -notin @('start', 'repair', 'overwrite')) {
+        Write-Fatal "Existing-root action '$forcedAction' is not allowed by parameter/environment (start, repair or overwrite only; delete-and-reinstall is interactive typed-phrase only). Nothing has been changed."
+    }
+    $interactive = (-not [Console]::IsInputRedirected) -and ($env:BUGWORLD_NONINTERACTIVE -ne '1')
+    while ($true) {
+        $action = $forcedAction
+        if ([string]::IsNullOrWhiteSpace($action)) {
+            if (-not $interactive) {
+                $action = 'start'
+                Write-Info 'Non-interactive run: defaulting to the safest option, start services (delete is never offered non-interactively).'
+            } else {
+                Write-Section 'EXISTING ROOT PAIR - WHAT WOULD YOU LIKE TO DO?'
+                Write-Host '  [1] Start services (safest; Enter default - changes no files except logs/pid files)'
+                Write-Host '  [2] Repair (fresh tenancy codes; missing files created, existing files preserved)'
+                Write-Host '  [3] Overwrite (as repair, plus generated code/config/pages refreshed; secrets and databases preserved)'
+                Write-Host '  [4] Delete-and-reinstall (deletes dbug and .bughub at the root; typed phrase required)'
+                Write-Host '  [Q] Quit, change nothing'
+                $choice = (Read-Host 'Choice (press Enter for 1, start services)').Trim()
+                switch ($choice) {
+                    '' { $action = 'start' }
+                    '1' { $action = 'start' }
+                    '2' { $action = 'repair' }
+                    '3' { $action = 'overwrite' }
+                    '4' { $action = 'delete' }
+                    { $_ -in @('Q', 'q') } { $action = 'quit' }
+                    default { Write-Warn 'Please choose 1, 2, 3, 4 or Q.'; continue }
+                }
+            }
+        }
+        if ($action -eq 'quit') {
+            Write-Info 'Nothing has been changed.'
+            return 'done'
+        }
+        if ($action -eq 'start') {
+            if (Invoke-StartExistingRootServices -RootParent $RootParent -Info $info) {
+                Write-Ok 'Existing root services are running. Nothing else has been changed.'
+                return 'done'
+            }
+            Write-Warn 'Start services did not bring all three services up.'
+            if ($interactive -and [string]::IsNullOrWhiteSpace($forcedAction)) { continue }
+            $Script:ExistingRootStartFailed = $true
+            return 'done'
+        }
+        # repair / overwrite / delete need the services stopped, so the
+        # install flow binds the canonical ports itself.
+        $orchOk = Test-HealthUrl "http://127.0.0.1:$($info.OrchestratorPort)/bughub/v1/health"
+        $ubiOk = Test-HealthUrl "http://127.0.0.1:$($info.UbiPort)/health"
+        $uciOk = Test-HealthUrl "http://127.0.0.1:$($info.UciPort)/health"
+        if ($orchOk -or $ubiOk -or $uciOk) {
+            Write-Warn 'Some root services are answering. Stop them first (installer menu [2] Delete stops recorded services, or stop the pid files under .bughub\runtime), then run Install again for repair/overwrite/delete-and-reinstall.'
+            if ($interactive -and [string]::IsNullOrWhiteSpace($forcedAction)) { continue }
+            Write-Fatal 'Refusing repair/overwrite/delete while root services are answering. Nothing has been changed.'
+        }
+        if ($action -eq 'repair') {
+            Write-Ok 'Repair chosen: existing files will be preserved, missing files created, fresh tenancy codes generated.'
+            return 'proceed'
+        }
+        if ($action -eq 'overwrite') {
+            $Script:OverwriteGenerated = $true
+            Write-Ok 'Overwrite chosen: generated code/config/pages will be refreshed; .secrets and databases will not be overwritten.'
+            return 'proceed'
+        }
+        if ($action -eq 'delete') {
+            if (-not $interactive) { Write-Fatal 'Delete-and-reinstall is interactive only. Nothing has been changed.' }
+            $dbugPath = Join-Path $RootParent 'dbug'
+            $bugHubPath = Join-Path $RootParent '.bughub'
+            Write-Warn "This will permanently delete exactly these two folders and everything in them:"
+            Write-Host "    $dbugPath"
+            Write-Host "    $bugHubPath"
+            $phrase = (Read-Host 'Type DELETE ROOT PAIR AND REINSTALL to delete and reinstall, or press Enter to go back').Trim()
+            if ($phrase -ne 'DELETE ROOT PAIR AND REINSTALL') {
+                Write-Info 'Typed phrase did not match; nothing has been deleted.'
+                $forcedAction = ''
+                continue
+            }
+            Remove-Item -LiteralPath $dbugPath -Recurse -Force
+            Remove-Item -LiteralPath $bugHubPath -Recurse -Force
+            if ((Test-Path -LiteralPath $dbugPath) -or (Test-Path -LiteralPath $bugHubPath)) {
+                Write-Fatal 'The root pair folders could not be fully deleted. Stop and look before reinstalling.'
+            }
+            Write-Ok 'Root pair deleted. A fresh scenario-one install will now proceed.'
+            return 'proceed'
+        }
+    }
+}
+
 function Resolve-Fork {
     Resolve-BugworldYear
     if (-not $ChildTenancy) {
@@ -1152,10 +1424,11 @@ function Resolve-Fork {
         Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
         Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
         Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports.'
-        $answer = (Read-Host 'Install at the root (scenario one, the .ps1 Enter default)? Press Enter for yes, or type NO for scenario two at a chosen location').Trim()
-        if ($answer -eq '' -or $answer -in @('YES','yes','Y','y')) { $Script:ForkMode = 'root' }
-        elseif ($answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
-        else { Write-Fatal 'Please answer Enter (scenario one, root) or NO (scenario two, chosen location). Nothing has been changed.' }
+        Write-Info 'Enter defaults to scenario two (chosen location). The root is an explicit choice only: type ROOT or YES for scenario one at the root.'
+        $answer = (Read-Host 'Install at a chosen location (scenario two, the Enter default)? Press Enter for yes, or type ROOT (or YES) for scenario one at the root').Trim()
+        if ($answer -eq '' -or $answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
+        elseif ($answer -in @('ROOT','root','YES','yes','Y','y')) { $Script:ForkMode = 'root' }
+        else { Write-Fatal 'Please answer Enter (scenario two, chosen location) or ROOT/YES (scenario one, root - explicit choice only). Nothing has been changed.' }
     }
     if ($Script:ForkMode -eq 'root') {
         $rootParent = $RootParent.TrimEnd('\')
@@ -1169,17 +1442,13 @@ function Resolve-Fork {
         if ((Test-Path -LiteralPath $script:DbugRoot) -and (Test-Path -LiteralPath $script:BugHubRoot)) {
             Write-Section 'ALREADY INSTALLED AT THE ROOT'
             Write-Info "dbug and .bughub already exist at $rootParent - scenario one is already in place."
-            Write-Info 'Nothing will be changed. Health check:'
-            try {
-                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:BugworldYear)/bughub/v1/health" -UseBasicParsing -Method Get -TimeoutSec 5 -ErrorAction Stop
-                Write-Ok "Orchestrator answers on $($Script:BugworldYear)."
-            } catch {
-                Write-Warn "Orchestrator does not answer on $($Script:BugworldYear) (services may be stopped)."
+            $existingOutcome = Resolve-ExistingRootPair -RootParent $rootParent
+            if ($existingOutcome -eq 'done') {
+                $Script:AlreadyInstalled = $true
+                return
             }
-            $Script:AlreadyInstalled = $true
-            return
-        }
-        if ((Test-Path -LiteralPath $script:DbugRoot) -or (Test-Path -LiteralPath $script:BugHubRoot)) {
+            Write-Info 'Continuing with the scenario-one install flow at the root.'
+        } elseif ((Test-Path -LiteralPath $script:DbugRoot) -or (Test-Path -LiteralPath $script:BugHubRoot)) {
             Write-Warn "Only half of the root pair exists at $rootParent; the missing half will be rebuilt."
         }
         $Script:OrchestratorPort = Resolve-DbpaPort -Port $Script:BugworldYear -Label 'Bughub Orchestrator'
@@ -1193,6 +1462,7 @@ function Resolve-Fork {
     # is: fork, username, ENV, location, project name, count, phrase.
 }
 Resolve-Fork
+if ($Script:ExistingRootStartFailed) { throw 'Existing root services could not all be started. Nothing else was changed; run Install interactively and choose Repair or Overwrite, or check the logs under .bughub\logs.' }
 if ($Script:AlreadyInstalled) { return }
 
 # ---------------------------------------------------------------------------
@@ -1465,18 +1735,20 @@ def resolve(start=None):
     secrets_present = os.path.isfile(secrets)  # presence only, never read
     runtime = _read_json(os.path.join(
         workspace, "config", "bugworld-runtime.json")) or {}
-    # Cascade step 3: Bugworld config guid_ca.json under sessions/.
-    ba = env = ca = None
-    for pointer in sorted(glob.glob(os.path.join(
-            workspace, "sessions", "*", "*", "config", "guid_ca.json"))):
-        data = _read_json(pointer) or {}
-        if data.get("GUID_CA"):
-            parts = pointer.split(os.sep)
-            ba, env, ca = parts[-4], parts[-3], data["GUID_CA"]
-            break
-    if not ca:  # fall back to runtime config public values
-        ba = runtime.get("guid_ba"); ca = runtime.get("guid_ca")
-        env = runtime.get("env")
+    # Cascade step 3: current runtime config first (RUN4 repair fix:
+    # older sessions from a previous install remain under sessions/,
+    # so the first guid_ca.json found may be stale); guid_ca.json
+    # under sessions/ is the fallback when runtime values are absent.
+    ba = runtime.get("guid_ba"); ca = runtime.get("guid_ca")
+    env = runtime.get("env")
+    if not ca:
+        for pointer in sorted(glob.glob(os.path.join(
+                workspace, "sessions", "*", "*", "config", "guid_ca.json"))):
+            data = _read_json(pointer) or {}
+            if data.get("GUID_CA"):
+                parts = pointer.split(os.sep)
+                ba, env, ca = parts[-4], parts[-3], data["GUID_CA"]
+                break
     if not (ba and ca and env is not None):
         raise SystemExit("PSP cascade: could not derive GUID_BA/ENV/GUID_CA")
     env = str(env)
@@ -1559,9 +1831,10 @@ function resolveCascade(start) {
   const workspace = path.join(pair, 'dbug', 'workspace');
   const secretsPresent = fs.existsSync(path.join(workspace, '.secrets', 'bugworld_session_vault.json'));
   const runtime = readJson(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
-  let ba = null, env = null, ca = null;
+  // Runtime config first (RUN4 repair fix: stale sessions may remain).
+  let ba = runtime.guid_ba || null, env = runtime.env || null, ca = runtime.guid_ca || null;
   const sessions = path.join(workspace, 'sessions');
-  if (fs.existsSync(sessions)) {
+  if (!ca && fs.existsSync(sessions)) {
     outer: for (const b of fs.readdirSync(sessions).sort()) {
       const bDir = path.join(sessions, b);
       if (!fs.statSync(bDir).isDirectory()) continue;
@@ -1974,7 +2247,7 @@ function Invoke-ProjectParent {
         $nowArg = if ([string]::IsNullOrWhiteSpace($NowUtc)) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') } else { $NowUtc }
         $hierarchyRole = if (($level -eq 0) -and $topIsDominant) { 'dominant' } else { 'subsidiary' }
         $defersTo = if ($level -eq 0) { $aboveBugHub } else { Join-Path $Script:ProjectRoot '.bughub' }
-        $seniorityRank = $pair + $rankOffset
+        $seniorityRank = $level + $rankOffset
         $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
             '-ChildTenancy', '-AllowOutsideHome', '-Confirmed',
             '-DbugRoot', (Join-Path $parent 'dbug'),
@@ -2216,6 +2489,14 @@ function Write-NewFile {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
     if (Test-Path -LiteralPath $Path) {
+        # Explicit overwrite choice (existing root pair menu [3]):
+        # refresh generated code/config/pages, never secrets/databases.
+        if ($Script:OverwriteGenerated -and $Path -notmatch '\\.secrets\\' -and $Path -notmatch '\\db\\[^\\]*\.db$') {
+            [System.IO.File]::WriteAllText($Path, $Content, (New-Object System.Text.UTF8Encoding($false)))
+            if ($Restricted) { Set-RestrictedAcl -Path $Path }
+            Write-Ok "Overwritten (explicit overwrite choice): $Path"
+            return
+        }
         Write-Warn "File already exists and was not overwritten: $Path"
         return
     }
@@ -2254,10 +2535,28 @@ function Record-Grade0 {
     $gradeJs = @'
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs'); const crypto = require('node:crypto');
-const [clientDb, pairDb, instanceId, node, role, base, type, pts, grade, evidence] = process.argv.slice(2);
+const [clientDb, pairDb, instanceId, node, role, base, type, pts, grade, evidence, rootPath] = process.argv.slice(2);
 if (!['0','0.1','0.2'].includes(grade)) { console.error('FATAL Grade 0 family only (0, 0.1, 0.2); got '+grade); process.exit(1); }
 const mat = grade === '0' ? 'not_materialized' : 'materialized';
 const now = new Date().toISOString();
+function resolveInstanceId(db) {
+  // Repair/overwrite (RUN4): the seed reuses the existing instance row
+  // by root_path, while this run generated a fresh instanceId. The
+  // pair bugbase node_pts FK would reject the fresh id, so resolve to
+  // the existing row (by root_path when given, else the pair's row).
+  try {
+    const cols = db.prepare('PRAGMA table_info(bugworld_instances)').all();
+    if (!cols.length) return instanceId;
+    if (db.prepare('SELECT instance_id FROM bugworld_instances WHERE instance_id=?').get(instanceId)) return instanceId;
+    if (rootPath) {
+      const byRoot = db.prepare('SELECT instance_id FROM bugworld_instances WHERE root_path=?').get(rootPath);
+      if (byRoot) return byRoot.instance_id;
+    }
+    const any = db.prepare('SELECT instance_id FROM bugworld_instances ORDER BY created_at LIMIT 1').get();
+    if (any) return any.instance_id;
+  } catch (e) { }
+  return instanceId;
+}
 function upsert(path, createTable) {
   const db = new DatabaseSync(path);
   if (createTable) db.exec(`CREATE TABLE IF NOT EXISTS node_pts (
@@ -2280,7 +2579,7 @@ function upsert(path, createTable) {
   else db.prepare(`INSERT INTO node_pts (pts_id,instance_id,node_base_name,node_classification,pts_type,pts_path,
       materialization_state,materialized_at,grade,node_role,elevation,grade_checked_at,grade_evidence,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(crypto.randomUUID(),instanceId,base,type,node,pts,mat,mat==='materialized'?now:null,grade,role,'unelevated',now,evidence,now,now);
+    .run(crypto.randomUUID(),resolveInstanceId(db),base,type,node,pts,mat,mat==='materialized'?now:null,grade,role,'unelevated',now,evidence,now,now);
   db.close(); return true;
 }
 upsert(clientDb, true);
@@ -2289,7 +2588,7 @@ try { if (fs.existsSync(pairDb)) mirrored = upsert(pairDb, false); } catch (e) {
 console.log(`OK Grade 0 recorded: ${role} grade ${grade} (${evidence}) client=${clientDb}${mirrored?' mirrored=pair-bugbase':''}`);
 '@
     [System.IO.File]::WriteAllText($gradeJsPath, $gradeJs, (New-Object System.Text.UTF8Encoding($false)))
-    & node $gradeJsPath $ClientDbPath $BugHubDbPath $InstanceId $Node $role $base $type $pts $Grade $Evidence
+    & node $gradeJsPath $ClientDbPath $BugHubDbPath $InstanceId $Node $role $base $type $pts $Grade $Evidence $DbugRoot
     if ($LASTEXITCODE -ne 0) { Write-Fatal "Grade 0 recording failed for $role grade $Grade." }
 }
 
@@ -2981,7 +3280,7 @@ $BugHubJson = @"
     "orchestrator_port": $($Script:OrchestratorPort),
     "unelevated_ubi_port": $($Script:UbiPort),
     "dbpa_bump": 10000, "bugworld_year": $($Script:BugworldYear), "orchestrator_year_ending": $($Script:OrchYearEnding),
-    "cells": {"direction": "downward", "max_cells": 6, "tens_digits": [9,8,7,6,5,4], "zero_port_reserved": true},
+    "cells": {"direction": "downward", "max_cells": 5, "tens_digits": [9,8,7,6,5], "zero_port_reserved": true},
     "secondary_lease_range_start": null,
     "secondary_lease_range_end": null,
     "unpromoted_uci_port": 2004,
@@ -3413,24 +3712,39 @@ ensureColumn(database, 'bugworld_instances', 'registered_at', 'TEXT');
 ensureColumn(database, 'bugworld_instances', 'last_heartbeat_at', 'TEXT');
 ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
 
-const existing = database.prepare(`
-    SELECT allocation_id, block_id
-    FROM port_allocations
-    WHERE port = ?
-      AND lease_state = 'active'
-`).get(config.ubiPort);
-
-if (existing) {
-    console.log('WARN Port ' + config.ubiPort + ' already has an active lease (block ' + existing.block_id + '); leaving it alone.');
+// RUN4 (2026-12-20): seed BOTH bootstrap leases - unelevated UBI
+// (canonical 2005 / ending 05) and unelevated UCI (canonical 2004 /
+// ending 04, config.uciPort, default ubiPort-1) - in the same cell
+// block. Idempotent per port: an existing active lease is left alone
+// and only the missing port is seeded.
+const seedPorts = [
+    { port: Number(config.ubiPort), service: 'ubi-bootstrap', label: 'UBI' },
+    { port: Number(config.uciPort || (Number(config.ubiPort) - 1)), service: 'uci-bootstrap', label: 'UCI' }
+].filter((entry, index, all) => entry.port > 0 && all.findIndex(e => e.port === entry.port) === index);
+const existingByPort = new Map();
+for (const entry of seedPorts) {
+    const row = database.prepare(`
+        SELECT allocation_id, block_id
+        FROM port_allocations
+        WHERE port = ?
+          AND lease_state = 'active'
+    `).get(entry.port);
+    if (row) {
+        existingByPort.set(entry.port, row);
+        console.log('WARN Port ' + entry.port + ' (' + entry.label + ') already has an active lease (block ' + row.block_id + '); leaving it alone.');
+    }
+}
+const missingPorts = seedPorts.filter(entry => !existingByPort.has(entry.port));
+if (!missingPorts.length) {
     database.close();
     process.exit(0);
 }
-
 const now = new Date().toISOString();
-const blockId = crypto.randomUUID();
-
+let blockId = null;
+for (const row of existingByPort.values()) { if (row.block_id) { blockId = row.block_id; break; } }
+const reuseBlock = Boolean(blockId);
+if (!blockId) blockId = crypto.randomUUID();
 database.exec('BEGIN');
-
 try {
     database.prepare(`
         INSERT OR IGNORE INTO bugworld_instances (
@@ -3440,63 +3754,53 @@ try {
             created_at, updated_at, registered_at, last_heartbeat_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'registered', 'unknown', ?, ?, ?, ?)
     `).run(
-        config.instanceId,
-        config.instanceName,
-        config.rootPath,
-        config.workspaceRoot,
-        config.guidBa,
-        config.guidCa,
-        config.protocolVersion,
-        now, now, now, now
+        config.instanceId, config.instanceName, config.rootPath,
+        config.workspaceRoot, config.guidBa, config.guidCa,
+        config.protocolVersion, now, now, now, now
     );
-
-    // Reuse the existing row if this root path was already registered
-    // (a re-run, or a database from an earlier install).
     const instanceRow = database.prepare(`
-        SELECT instance_id
-        FROM bugworld_instances
-        WHERE root_path = ?
+        SELECT instance_id FROM bugworld_instances WHERE root_path = ?
     `).get(config.rootPath);
-
     const instanceId = instanceRow.instance_id;
-
-    database.prepare(`
-        INSERT INTO port_allocation_blocks (
-            block_id, instance_id, start_port, end_port,
-            service_count, allocation_mode, lease_state, allocated_at
-        ) VALUES (?, ?, ?, ?, 1, 'ipo_bootstrap', 'active', ?)
-    `).run(blockId, instanceId, Math.floor(config.ubiPort/10)*10, Math.floor(config.ubiPort/10)*10+9, now);
-
-    database.prepare(`
-        INSERT INTO port_allocations (
-            allocation_id, instance_id, service_name, port, protocol,
-            allocation_mode, lease_state, allocated_at, block_id
-        ) VALUES (?, ?, 'ubi-bootstrap', ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
-    `).run(crypto.randomUUID(), instanceId, config.ubiPort, now, blockId);
-
+    if (!reuseBlock) {
+        const cellStart = Math.floor(seedPorts[0].port / 10) * 10;
+        database.prepare(`
+            INSERT INTO port_allocation_blocks (
+                block_id, instance_id, start_port, end_port,
+                service_count, allocation_mode, lease_state, allocated_at
+            ) VALUES (?, ?, ?, ?, ?, 'ipo_bootstrap', 'active', ?)
+        `).run(blockId, instanceId, cellStart, cellStart + 9, seedPorts.length, now);
+    }
+    for (const entry of missingPorts) {
+        database.prepare(`
+            INSERT INTO port_allocations (
+                allocation_id, instance_id, service_name, port, protocol,
+                allocation_mode, lease_state, allocated_at, block_id
+            ) VALUES (?, ?, ?, ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
+        `).run(crypto.randomUUID(), instanceId, entry.service, entry.port, now, blockId);
+    }
     database.prepare(`
         INSERT INTO lifecycle_events (
             event_id, instance_id, event_type, event_status, payload_json, created_at
         ) VALUES (?, ?, 'ipo_bootstrap_lease_seeded', 'recorded', ?, ?)
     `).run(
-        crypto.randomUUID(),
-        instanceId,
-        JSON.stringify({ block_id: blockId, port: config.ubiPort, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
+        crypto.randomUUID(), instanceId,
+        JSON.stringify({ block_id: blockId, ports: missingPorts.map(e => e.port), ubi_port: seedPorts[0].port, uci_port: seedPorts.length > 1 ? seedPorts[1].port : null, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
         now
     );
-
     database.exec('COMMIT');
 }
 catch (error) {
     database.exec('ROLLBACK');
     fail(error.message);
 }
-
-ok('IPO bootstrap lease seeded for port ' + config.ubiPort + ' (block ' + blockId + ').');
-info('Port ' + config.ubiPort + ' is held for the UBI server.');
+for (const entry of missingPorts) {
+    ok('IPO bootstrap lease seeded for ' + entry.label + ' port ' + entry.port + ' (block ' + blockId + ').');
+    info('Port ' + entry.port + ' is held for the unelevated ' + entry.label + ' server.');
+}
 database.close();
 '@
-Write-NewFile -Path $SeedScriptPath -Content $SeedJs
+Write-TextFile -Path $SeedScriptPath -Content $SeedJs
 
 # runtime/record-pts.js - NEW in v2 (OPEN-15, partial). Records the
 # materialized PTS in node_pts.
@@ -3534,6 +3838,18 @@ const cols = db.prepare("PRAGMA table_info(node_pts)").all().map(r=>r.name);
 for (const [name,def] of [['grade',"TEXT NOT NULL DEFAULT '0'"],['node_role','TEXT'],
     ['elevation',"TEXT NOT NULL DEFAULT 'unelevated'"],['grade_checked_at','TEXT'],['grade_evidence','TEXT']])
   if (!cols.includes(name)) db.exec(`ALTER TABLE node_pts ADD COLUMN ${name} ${def}`);
+// Repair/overwrite (RUN4): resolve fresh run instanceId to the
+// existing instance row reused by root_path (seed), else node_pts FK fails.
+let resolvedInstanceId = config.instanceId;
+try {
+  const instCols = db.prepare('PRAGMA table_info(bugworld_instances)').all();
+  if (instCols.length && !db.prepare('SELECT instance_id FROM bugworld_instances WHERE instance_id=?').get(config.instanceId)) {
+    let row = null;
+    if (config.rootPath) row = db.prepare('SELECT instance_id FROM bugworld_instances WHERE root_path=?').get(config.rootPath);
+    if (!row) row = db.prepare('SELECT instance_id FROM bugworld_instances ORDER BY created_at LIMIT 1').get();
+    if (row) resolvedInstanceId = row.instance_id;
+  }
+} catch (e) { }
 const existing = db.prepare('SELECT pts_id FROM node_pts WHERE pts_path = ?').get(config.ptsPath);
 if (existing) {
   db.prepare(`UPDATE node_pts SET grade=?, node_role=?, elevation='unelevated',
@@ -3546,14 +3862,14 @@ if (existing) {
       pts_type, pts_path, materialization_state, materialized_at, grade, node_role,
       elevation, grade_checked_at, grade_evidence, created_at, updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(crypto.randomUUID(), config.instanceId, config.nodeBaseName, config.nodeClassification,
+    .run(crypto.randomUUID(), resolvedInstanceId, config.nodeBaseName, config.nodeClassification,
       ptsType, config.ptsPath, matState, matState==='materialized'?now:null, grade,
       config.nodeRole||null, 'unelevated', now, config.gradeEvidence||null, now, now);
   console.log(`OK PTS recorded: ${ptsType} grade ${grade} ${config.ptsPath}`);
 }
 db.close();
 '@
-Write-NewFile -Path $RecordPtsScriptPath -Content $RecordPtsJs
+Write-TextFile -Path $RecordPtsScriptPath -Content $RecordPtsJs
 
 Write-Section "Setting up the control service's database"
 if (-not (Test-Path -LiteralPath $BugHubDbPath)) {
@@ -3565,7 +3881,7 @@ if (-not (Test-Path -LiteralPath $BugHubDbPath)) {
     Write-Warn "Database already exists: $BugHubDbPath"
 }
 
-Write-Section "Recording the bootstrap lease for port $($Script:UbiPort)"
+Write-Section "Recording the bootstrap leases for UBI port $($Script:UbiPort) and UCI port $($Script:UbiPort - 1) (canonical 2004)"
 # The prior lease agreement for the UBI bootstrap port, hard-coded into
 # the machine database from the beginning (Douglas's ruling 2026-12-07
 # ~21:22 GMT; v2 working draft: "UBI on the leased 5005"). The seed
@@ -3582,6 +3898,7 @@ $SeedJson = @"
   "guidCa": "$GuidCA",
   "protocolVersion": "$ProtocolVersion",
   "ubiPort": $($Script:UbiPort),
+  "uciPort": $($Script:UbiPort - 1),
   "pairIndex": $PairIndexJson,
   "forkMode": "$($Script:ForkMode)"
 }
@@ -3589,7 +3906,7 @@ $SeedJson = @"
 Write-TextFile -Path $SeedConfigPath -Content $SeedJson -Restricted
 & node $SeedScriptPath $SeedConfigPath
 if ($LASTEXITCODE -ne 0) { Write-Fatal "The bootstrap lease for port $($Script:UbiPort) could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help." }
-Write-Ok "Bootstrap lease recorded for port $($Script:UbiPort)."
+Write-Ok "Bootstrap leases recorded for UBI port $($Script:UbiPort) and UCI port $($Script:UbiPort - 1)."
 
 # Session bugbase.db (scaffold: BA session db/ holds bugbase.db; OPEN-02).
 # Created with the same schema, WITHOUT a machine_registry row: this is a
@@ -3667,9 +3984,9 @@ $DefaultsJson = @'
   "api_prefix": "/bughub/v1",
   "secondary_lease_range_start": null,
   "secondary_lease_range_end": null,
-  "allocation_modes": { "6x9": 54 },
-  "max_cells_per_instance": 6,
-  "cell_tens_digits_downward": [9,8,7,6,5,4],
+  "allocation_modes": { "5x9": 45 },
+  "max_cells_per_instance": 5,
+  "cell_tens_digits_downward": [9,8,7,6,5],
   "usable_ports_per_cell": 9
 }
 '@
@@ -3716,9 +4033,10 @@ function pspCascade(bughubRoot) {
         workspace, '.secrets', 'bugworld_session_vault.json'));
     const runtime = readJsonFile(path.join(
         workspace, 'config', 'bugworld-runtime.json')) || {};
-    let guidBa = null, env = null, guidCa = null;
+    // Runtime config first (RUN4 repair fix: stale sessions may remain).
+    let guidBa = runtime.guid_ba || null, env = runtime.env || null, guidCa = runtime.guid_ca || null;
     const sessions = path.join(workspace, 'sessions');
-    if (fs.existsSync(sessions)) {
+    if (!guidCa && fs.existsSync(sessions)) {
         outer: for (const b of fs.readdirSync(sessions).sort()) {
             const bDir = path.join(sessions, b);
             if (!fs.statSync(bDir).isDirectory()) continue;
@@ -3878,10 +4196,1161 @@ Write-Section "Writing the control service's port-handling file"
 $AllocatorJs = @'
 'use strict';
 
+/*
+ * DRAFT v2.2 -- pre-foundation -- Bugworld 2026 -- NOT LOCKED.
+ * Hard-lock date: 2026-12-22. Do not deploy over the running
+ * .bughub/src/portAllocator.js without Dbug Pro's approval.
+ *
+ * Design settled by Dbug on 2026-12-16:
+ *
+ * - At most ten sibling pairs on a machine, in the 5000 series.
+ *   Pair n (1-10) binds unelevated UBI 5005+(n-1)*100 and the
+ *   Bughub Orchestrator 5026+(n-1)*100:
+ *   pair 1: 5005/5026, pair 2: 5105/5126, ... pair 10: 5905/5926.
+ * - Those sibling-pair ports are RESERVED. This allocator no longer
+ *   has the right to allocate any port in 5000-5999 freely; the old
+ *   whole-range (5000-5999) allocation is deprecated.
+ * - If a pair's bound ports are occupied, apply the DBPA strategy
+ *   (Deterministic Bump Port Allocation): bump by 10,000
+ *   (5005 -> 15005 -> 25005), within the real TCP range.
+ * - Further allocations to an instance come only through its Bughub
+ *   Orchestrator (its immediate neighbour, or deferring to a more
+ *   senior Orchestrator; the root/home pair has top seniority), as
+ *   leases under that jurisdiction. A lease is a better chance of
+ *   no collision, not an absolute guarantee; if a collision still
+ *   happens, DBPA applies.
+ * - Cells are reused, working DOWN. A cell is 10 ports, tens-aligned,
+ *   and the 0-ending port is held in reserve for emergencies and is
+ *   never allocated. Within an instance's hundred-block only cells
+ *   with tens digit 5-9 may be leased (endings 50-99): five cells (Douglas ruling 2026-12-18; ending 49 reserved for Orchestrator year-port to 5049 in 2049)
+ *   maximum, because the years 2026-2031 are reserved (the Bugworld
+ *   2026...2031 organisations exist; in Bugworld 2027 the ending
+ *   becomes 27, not 26 -- hence working down, away from the years).
+ *   Worked example, pair 2 (5105/5126): cells 5190-5199, 5180-5189,
+ *   5170-5179, 5160-5169, 5150-5159, 5140-5149, in that order.
+ *   That's it; don't give any more.
+ * - Five cells = 50 ports, 45 usable once the five reserved
+ *   0-ending ports are excluded.
+ *
+ * Everything goes through the Bughub DB, bugbase.db: leases in
+ * port_allocation_blocks/port_allocations, reservations in
+ * port_reservations, sibling pairs in sibling_pairs, DBPA bumps in
+ * port_bumps, and an audit trail in lifecycle_events. Schema
+ * additions are drafted in bugbase-schema.v2.2-draft.sql and are
+ * also ensured idempotently here so the draft can run against a
+ * throwaway copy of the current database.
+ *
+ * Interface: createPortAllocator(database, config, logger) and the
+ * five lease methods keep their original names and response shape
+ * ({ status, body }). Changes are listed in
+ * portAllocator-v2.2-draft-notes.md; the headline one is that a
+ * lease request must now resolve to a pair index (options.pair_index,
+ * bugworld_instances.pair_index if that column exists, or
+ * config.pairIndex), because cells are leased inside one pair's
+ * hundred-block and nowhere else.
+ *
+ * Hierarchy (Dbug, 2026-12-16): one central hub manages bindings.
+ * A .bughub at the root has priority -- top, most senior dominant,
+ * "number one boss". Otherwise the bugworld_project_0 (or
+ * user-renamed top folder) Orchestrator is most senior dominant.
+ * Subsidiary, less-dominant Orchestrators defer directly to the dominant: they
+ * answer their own allocations but check up the line, and the
+ * dominant leases ports and releases them to avoid collision. A
+ * renamed top folder is determined by looking UP (is there a root
+ * .bughub / parent pair above?) and INSIDE (are flat
+ * bugworld_project_1..9 siblings inside?).
+ *
+ * Redraft (Dbug, 2026-12-16): scenario two forces a minimum of TWO
+ * embedded instances (2-10) -- outer folder renameable, inner exactly
+ * bugworld_project_1, the findable marker. Before install and
+ * before delete the scripts scan the whole machine (bounded;
+ * system dirs excluded; permission errors tolerated; contents
+ * verified, never outer name) for the top / port-leasing authority:
+ * verified root pair outranks, else the verified scenario-two
+ * outer. scanMachineHierarchy below is the same scan for the
+ * Orchestrator; it is NOT run on every startup (install/delete run
+ * it), so a running Orchestrator never rescans the machine.
+ *
+ * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ * declared at install (config/bughub.json port_doctrine, mirrored
+ * in bugbase.db) was Muse's proposal. This draft implements it as
+ * a declaration that is VERIFIED by the look-up/down filesystem
+ * check; the filesystem wins. On a declared-vs-verified mismatch
+ * the allocator fails closed (409, no lease) and records the
+ * mismatch in bugbase.db, rather than self-promoting to dominant
+ * or leasing under a stale declaration. A subsidiary whose
+ * dominant is unreachable also fails closed (503, no local lease).
+ * Both behaviours need Dbug's ruling before lock.
+ */
+
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
+const path = require('node:path');
 
 const CELL_SIZE = 10;
+const USABLE_PORTS_PER_CELL = 9; // the 0-ending port is emergency reserve
+const MAX_PAIRS = 10;
+const SCENARIO_TWO_MIN_INSTANCES = 2; // outer + bugworld_project_1 marker
+const SCENARIO_TWO_MAX_INSTANCES = 10;
+const SERIES_START = 5000;
+const SERIES_END = 5999;
+const UBI_BASE_PORT = 5005;
+const ORCHESTRATOR_BASE_PORT = 5026;
+const PAIR_STEP = 100;
+const CELL_TENS_DIGITS_DOWNWARD = [9, 8, 7, 6, 5]; // five cells, endings 90-99 down to 50-59
+const MAX_CELLS_PER_INSTANCE = CELL_TENS_DIGITS_DOWNWARD.length; // five
+const MAX_SERVICES_PER_INSTANCE = MAX_CELLS_PER_INSTANCE * USABLE_PORTS_PER_CELL; // 45
+const DBPA_BUMP = 10000;
+const MAX_TCP_PORT = 65535;
+const ALLOCATION_STRATEGY = 'sibling_pair_cellular_downward_v2_2';
+const ALLOCATION_MODE = '5x9';
+// Bugworld year drives the Orchestrator port ending (5026 in 2026,
+// 5027 in 2027, ...). It is NOT derived from the calendar date:
+// Bugworld years turn at the Chinese New Year new moon, so the
+// year is declared in config (port_doctrine.bugworld_year).
+const DEFAULT_BUGWORLD_YEAR = 2026;
+
+/*
+ * Canonical root services (Dbug, 2026-12-16). 2000/2010/2020 are
+ * emergency-reserved. The Orchestrator port follows the Bugworld
+ * year (2026, then 2027, ...); every other allocation is fixed.
+ * Scenario-two instances mirror the same offsets in their pair
+ * hundred-block (5000-5040, 5100-5140, ... 5900-5940), so e.g.
+ * tiangan-core is 5001 in pair 1 and 5101 in pair 2, UBI is
+ * 5005/5105, and the Orchestrator is 5026/5126 in Bugworld 2026.
+ */
+const CANONICAL_SERVICES = [
+    { name: 'emergency-reserve-2000', root_port: 2000, emergency_reserve: true },
+    { name: 'tiangan-core', root_port: 2001 },
+    { name: 'agent-dashboard', root_port: 2002 },
+    { name: 'alias-monitor', root_port: 2003 },
+    { name: 'uci', root_port: 2004 },
+    { name: 'ubi', root_port: 2005 },
+    { name: 'script-writer', root_port: 2006 },
+    { name: 'peer-api', root_port: 2007 },
+    { name: 'bug-switch-control', root_port: 2008 },
+    { name: 'first-foundation', root_port: 2009 },
+    { name: 'emergency-reserve-2010', root_port: 2010, emergency_reserve: true },
+    { name: 'theia-blueprint', root_port: 2011 },
+    { name: 'gaia-machine', root_port: 2012 },
+    { name: 'operations-report', root_port: 2013 },
+    { name: 'encoder-model', root_port: 2014 },
+    { name: 'secret-moon', root_port: 2015 },
+    { name: 'bbc-book-editor', root_port: 2016 },
+    { name: 'multiplayer-api', root_port: 2017 },
+    { name: 'bank-account-manager', root_port: 2018 },
+    { name: 'second-foundation', root_port: 2019 },
+    { name: 'emergency-reserve-2020', root_port: 2020, emergency_reserve: true },
+    { name: 'dsa1', root_port: 2021 },
+    { name: 'bughub-orchestrator', root_port: 2026, follows_bugworld_year: true }
+];
+
+function orchestratorEndingForYear(bugworldYear) {
+    const year = bugworldYear === undefined || bugworldYear === null
+        ? DEFAULT_BUGWORLD_YEAR
+        : bugworldYear;
+
+    if (!Number.isInteger(year) || year < 2026 || year > 2031) {
+        throw new RangeError(
+            `bugworld_year must be an integer between 2026 and 2031: ${year}`
+        );
+    }
+
+    return year % 100;
+}
+
+function canonicalRootServices(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const ending = orchestratorEndingForYear(bugworldYear);
+
+    return CANONICAL_SERVICES.map(service => ({
+        name: service.name,
+        port: service.follows_bugworld_year ? 2000 + ending : service.root_port,
+        emergency_reserve: service.emergency_reserve === true,
+        follows_bugworld_year: service.follows_bugworld_year === true
+    }));
+}
+
+function canonicalServicesForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const pair = siblingPairPorts(pairIndex, bugworldYear);
+
+    return canonicalRootServices(bugworldYear).map(service => ({
+        name: service.name,
+        // Mirror the root offset (2001 -> +1) into the pair block
+        // (5001, 5101, ...). The Orchestrator offset is the year
+        // ending, which siblingPairPorts already applied.
+        port: pair.block_start + (service.port - 2000),
+        emergency_reserve: service.emergency_reserve,
+        follows_bugworld_year: service.follows_bugworld_year
+    }));
+}
+
+function isValidPairIndex(pairIndex) {
+    return Number.isInteger(pairIndex) && pairIndex >= 1 && pairIndex <= MAX_PAIRS;
+}
+
+function siblingPairPorts(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!isValidPairIndex(pairIndex)) {
+        throw new RangeError(`pair_index must be an integer between 1 and ${MAX_PAIRS}`);
+    }
+
+    const offset = (pairIndex - 1) * PAIR_STEP;
+    const blockStart = SERIES_START + offset;
+
+    return {
+        pair_index: pairIndex,
+        bugworld_year: bugworldYear,
+        block_start: blockStart,
+        block_end: blockStart + 99,
+        unelevated_ubi_port: UBI_BASE_PORT + offset,
+        // Orchestrator ending follows the Bugworld year:
+        // 5026/5126/.../5926 in 2026, 5027/5127/... in 2027.
+        orchestrator_port: blockStart + orchestratorEndingForYear(bugworldYear)
+    };
+}
+
+function siblingPairTable(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const table = [];
+
+    for (let pairIndex = 1; pairIndex <= MAX_PAIRS; pairIndex++) {
+        table.push(siblingPairPorts(pairIndex, bugworldYear));
+    }
+
+    return table;
+}
+
+function reservedSiblingPorts(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const ports = [];
+
+    for (const pair of siblingPairTable(bugworldYear)) {
+        ports.push(pair.unelevated_ubi_port, pair.orchestrator_port);
+    }
+
+    return ports.sort((a, b) => a - b);
+}
+
+function isReservedSiblingPort(port, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    return reservedSiblingPorts(bugworldYear).includes(port);
+}
+
+function isEmergencyReservePort(port) {
+    return Number.isInteger(port) && port % CELL_SIZE === 0;
+}
+
+/*
+ * The six leasable cells of a pair's hundred-block, in lease order:
+ * working down from the top, tens digit 9 first, 4 last. Cells with
+ * tens digit 0-3 are never leased; the year endings 26-31 live there.
+ */
+function cellsForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const pair = siblingPairPorts(pairIndex, bugworldYear);
+
+    return CELL_TENS_DIGITS_DOWNWARD.map(tensDigit => {
+        const cellStart = pair.block_start + tensDigit * CELL_SIZE;
+
+        return {
+            cell_start: cellStart,
+            cell_end: cellStart + CELL_SIZE - 1,
+            emergency_reserve_port: cellStart,
+            usable_ports: usablePortsInCell(cellStart)
+        };
+    });
+}
+
+/*
+ * Usable ports of a cell, in allocation order: working down from the
+ * top of the cell (for example 5199 down to 5191), never touching
+ * the 0-ending emergency reserve port (5190).
+ */
+function usablePortsInCell(cellStart) {
+    const ports = [];
+
+    for (let port = cellStart + CELL_SIZE - 1; port > cellStart; port--) {
+        ports.push(port);
+    }
+
+    return ports;
+}
+
+function isLeasableCellPort(pairIndex, port, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!isValidPairIndex(pairIndex) || !Number.isInteger(port)) {
+        return false;
+    }
+
+    if (isEmergencyReservePort(port) || isReservedSiblingPort(port, bugworldYear)) {
+        return false;
+    }
+
+    return cellsForPair(pairIndex, bugworldYear).some(cell =>
+        port >= cell.cell_start && port <= cell.cell_end
+    );
+}
+
+/*
+ * DBPA strategy: bump by 10,000 until the port is free or the TCP
+ * range runs out. Pure sequence first, then the checked resolver.
+ */
+function dbpaSequence(port, maxBumps = 6) {
+    const sequence = [port];
+
+    for (let bump = 1; bump <= maxBumps; bump++) {
+        const bumped = port + bump * DBPA_BUMP;
+
+        if (bumped > MAX_TCP_PORT) {
+            break;
+        }
+
+        sequence.push(bumped);
+    }
+
+    return sequence;
+}
+
+async function resolveDbpaPort(port, isAvailable) {
+    for (const candidate of dbpaSequence(port)) {
+        if (await isAvailable(candidate)) {
+            return {
+                requested_port: port,
+                bound_port: candidate,
+                bumps: (candidate - port) / DBPA_BUMP,
+                dbpa_applied: candidate !== port
+            };
+        }
+    }
+
+    return {
+        requested_port: port,
+        bound_port: null,
+        bumps: null,
+        dbpa_applied: true,
+        error: `No DBPA bump of port ${port} is available within ${MAX_TCP_PORT}`
+    };
+}
+
+
+/*
+ * ------------------------------------------------------------------
+ * Port-allocation hierarchy determination (Dbug, 2026-12-16).
+ *
+ * One central hub manages bindings. Dominance, most senior first:
+ *   1. a .bughub at the root ("number one boss");
+ *   2. otherwise the bugworld_project_0 Orchestrator, or the
+ *      user-renamed top folder's Orchestrator;
+ *   3. subsidiary Orchestrators flat inside the top folder
+ *      (bugworld_project_1 .. bugworld_project_9 side by side, NOT
+ *      nested inside each other), each deferring directly to the
+ *      dominant.
+ *
+ * Determination is by looking UP and DOWN the filesystem from this
+ * pair's .bughub directory. Only directory existence is checked;
+ * no ancestor config, database or vault contents are read.
+ *   - Look up: every ancestor folder that itself contains a
+ *     .bughub is a senior pair folder. The nearest is the parent,
+ *     the topmost is the dominant. This finds a root .bughub above
+ *     a bugworld_project_0, and the top folder above a subsidiary.
+ *   - Look inside: a bugworld_project_1/.bughub inside this
+ *     pair folder confirms this folder is the top of a scenario-two
+ *     flat layout -- which is how a renamed top folder (not literally
+ *     called bugworld_project_0) is recognised as top.
+ *
+ * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ * declared at install in config/bughub.json port_doctrine (and
+ * mirrored in bugbase.db) was Muse's proposal. Here the
+ * declaration is treated as a claim to be verified by look-up/down;
+ * the filesystem wins, and a mismatch is reported (and, in the
+ * allocator, fails closed) instead of being silently obeyed.
+ * ------------------------------------------------------------------
+ */
+
+const PROJECT_FOLDER_PATTERN = /^bugworld_project_([0-9])$/;
+
+function projectIndexForFolderName(folderName) {
+    const match = PROJECT_FOLDER_PATTERN.exec(folderName || '');
+
+    return match ? Number(match[1]) : null;
+}
+
+function normalizeDeclaredHierarchy(declared) {
+    if (!declared) {
+        return null;
+    }
+
+    if (typeof declared === 'string') {
+        return { seniority: declared };
+    }
+
+    return {
+        role: declared.role || null,
+        seniority: declared.seniority === undefined ? null : declared.seniority,
+        depth: declared.depth === undefined ? null : declared.depth,
+        pair_index: declared.pair_index === undefined ? null : declared.pair_index,
+        parent_bughub_root: declared.parent_bughub_root || null,
+        dominant_bughub_root: declared.dominant_bughub_root || null
+    };
+}
+
+function declaredDominanceClaim(declared) {
+    if (!declared) {
+        return null;
+    }
+
+    const words = [declared.role, declared.seniority]
+        .filter(value => typeof value === 'string')
+        .map(value => value.toLowerCase());
+
+    if (words.some(word =>
+        ['dominant', 'root', 'top', 'most_senior', 'number_one_boss'].includes(word))) {
+        return 'dominant';
+    }
+
+    if (words.some(word =>
+        ['subsidiary', 'junior', 'less_dominant', 'deferring'].includes(word))) {
+        return 'subsidiary';
+    }
+
+    // Legacy labels such as 'pair-2' name a pair, not a dominance
+    // claim, so they neither confirm nor contradict verification.
+    return null;
+}
+
+
+/*
+ * Whole-machine scan (Dbug, 2026-12-16), mirroring machine_scan in
+ * the install/delete shell drafts exactly in semantics:
+ *   1. verified root pair at a scan root outranks everything;
+ *   2. else verified scenario-two outer (any name; contents prove
+ *      it: .bughub + dbug markers AND child exactly
+ *      bugworld_project_1 holding its own verified pair);
+ *   3. a pair without the bugworld_project_1 marker is a legacy
+ *      single pair (pre-minimum-two), never a scenario-two top.
+ * Bounded: roots (default ['/']; BUGWORLD_SCAN_ROOTS colon-list or
+ * options.roots for tests), maxSeconds 30, maxEntries 200000,
+ * maxDepth 12. Excluded: /proc /sys /dev /run /usr /bin /sbin /lib
+ * /lib64 /etc /snap /boot, any node_modules/.git/target/.cache/
+ * __pycache__/.secrets (secret vault never read or descended into),
+ * symlinks not followed, verified pair interiors not descended
+ * into. Permission errors counted and tolerated. Truncation is
+ * reported, never silently treated as absence.
+ */
+const SCAN_EXCLUDED_ABS = new Set(['/proc', '/sys', '/dev', '/run',
+    '/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc', '/snap', '/boot']);
+const SCAN_EXCLUDED_NAMES = new Set(['node_modules', '.git', 'target',
+    '.cache', '__pycache__', '.secrets', '.bughub', 'dbug']);
+const SCAN_NODE_TYPES = ['agent', 'alias', 'id', 'openid', 'superid'];
+
+function scanIsDir(candidate) {
+    try {
+        return fs.lstatSync(candidate).isDirectory();
+    } catch {
+        return false;
+    }
+}
+
+function verifiedPair(folder) {
+    const hub = path.join(folder, '.bughub');
+    const tenancy = path.join(folder, 'dbug');
+    if (!scanIsDir(hub) || !scanIsDir(tenancy)) return false;
+    const hubOk = ['config/bughub.json', 'config.json',
+        'db/bugbase.db', 'src/main.js']
+        .some(marker => fs.existsSync(path.join(hub, marker)));
+    const tenancyOk = scanIsDir(path.join(tenancy, 'workspace'))
+        || SCAN_NODE_TYPES.some(t => scanIsDir(path.join(tenancy, t)));
+    return hubOk && tenancyOk;
+}
+
+function scanMachineHierarchy(options = {}) {
+    const roots = (options.roots
+        || (process.env.BUGWORLD_SCAN_ROOTS
+            ? process.env.BUGWORLD_SCAN_ROOTS.split(':').filter(Boolean)
+            : ['/'])).map(r => path.resolve(r));
+    const maxSeconds = options.maxSeconds ?? 30;
+    const maxEntries = options.maxEntries ?? 200000;
+    const maxDepth = options.maxDepth ?? 12;
+    const started = Date.now();
+    let visited = 0;
+    let permissionErrors = 0;
+    let excluded = 0;
+    let truncated = false;
+    const candidates = [];
+
+    for (const root of roots) {
+        const stack = [[root, 0, false]];
+        while (stack.length > 0) {
+            if (visited >= maxEntries
+                || (Date.now() - started) / 1000 > maxSeconds) {
+                truncated = true;
+                break;
+            }
+            let [folder, depth, suppressed] = stack.pop();
+            visited += 1;
+            if (verifiedPair(folder)) {
+                const inner = path.join(folder, 'bugworld_project_1');
+                const hasMarker = scanIsDir(inner) && verifiedPair(inner);
+                const kind = folder === root
+                    ? 'root_pair'
+                    : hasMarker ? 'scenario_two_outer' : 'legacy_single_pair';
+                if (!suppressed) candidates.push({ kind, path: folder });
+                // Pair interiors never scanned (.bughub/dbug
+                // excluded below); outer descendants are the
+                // subsidiary chain, root descendants still count.
+                if (kind !== 'root_pair') suppressed = true;
+            }
+            if (depth >= maxDepth) continue;
+            let entries;
+            try {
+                entries = fs.readdirSync(folder, { withFileTypes: true });
+            } catch {
+                permissionErrors += 1;
+                continue;
+            }
+            for (const entry of entries) {
+                if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+                const child = path.join(folder, entry.name);
+                if (SCAN_EXCLUDED_ABS.has(child)
+                    || SCAN_EXCLUDED_NAMES.has(entry.name)) {
+                    excluded += 1;
+                    continue;
+                }
+                stack.push([child, depth + 1, suppressed]);
+            }
+        }
+    }
+
+    const unique = [...new Map(candidates.map(c => [c.path, c])).values()];
+    const rootPairs = unique.filter(c => c.kind === 'root_pair');
+    const outers = unique.filter(c => c.kind === 'scenario_two_outer');
+    let topKind = 'none';
+    let topPath = null;
+    if (rootPairs.length > 0) {
+        topKind = 'root_pair'; topPath = rootPairs[0].path;
+    } else if (outers.length === 1) {
+        topKind = 'scenario_two_outer'; topPath = outers[0].path;
+    } else if (outers.length > 1) {
+        topKind = 'ambiguous_multiple';
+    }
+    return {
+        top_kind: topKind,
+        top_path: topPath,
+        candidates: unique,
+        stats: {
+            visited,
+            permission_errors: permissionErrors,
+            excluded,
+            truncated,
+            elapsed_seconds: (Date.now() - started) / 1000,
+            roots,
+            bounds: { max_seconds: maxSeconds, max_entries: maxEntries,
+                max_depth: maxDepth }
+        },
+        scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
+        scenario_two_max_instances: SCENARIO_TWO_MAX_INSTANCES
+    };
+}
+
+function isValidScenarioTwoInstanceCount(count) {
+    return Number.isInteger(count)
+        && count >= SCENARIO_TWO_MIN_INSTANCES
+        && count <= SCENARIO_TWO_MAX_INSTANCES;
+}
+
+function determineHierarchy(options = {}) {
+    const exists = options.existsSync || fs.existsSync;
+    const declared = normalizeDeclaredHierarchy(options.declared);
+
+    if (!options.bughubRoot) {
+        return {
+            determined: false,
+            verification: 'unverified_no_bughub_root',
+            role: null,
+            is_dominant: null,
+            depth: null,
+            declared,
+            mismatch: null,
+            evidence: {}
+        };
+    }
+
+    const bughubRoot = path.resolve(options.bughubRoot);
+
+    if (path.basename(bughubRoot) !== '.bughub') {
+        // BUGHUB_ROOT is expected to be the .bughub directory
+        // itself. Anything else (e.g. a test boot root mimicking
+        // .bughub contents) cannot be placed in the hierarchy by
+        // look-up/down, so say so rather than guessing dominance.
+        return {
+            determined: false,
+            verification: 'unverified_bughub_root_not_dot_bughub',
+            bughub_root: bughubRoot,
+            role: null,
+            is_dominant: null,
+            depth: null,
+            declared,
+            mismatch: null,
+            evidence: { bughub_root_basename: path.basename(bughubRoot) }
+        };
+    }
+
+    const pairFolder = path.dirname(bughubRoot);
+    const pairFolderName = path.basename(pairFolder);
+    const projectIndex = projectIndexForFolderName(pairFolderName);
+
+    // Flat layout (corrected 2026-12-17): bugworld_project_1..9 are
+    // siblings inside the top folder, NOT nested inside each other.
+    // Look inside: a top folder holds bugworld_project_1; a subsidiary
+    // bugworld_project_N looks sideways for bugworld_project_{N+1}
+    // beside it in the same top folder.
+    const nestedProject1 = exists(path.join(pairFolder, 'bugworld_project_1', '.bughub'));
+    const nestedNextProject = projectIndex === null || projectIndex === 0
+        ? nestedProject1
+        : exists(path.join(
+            path.dirname(pairFolder),
+            `bugworld_project_${projectIndex + 1}`, '.bughub'));
+    const siblingDbug = exists(path.join(pairFolder, 'dbug'));
+
+    // Look up: senior pair folders above us, nearest first. An
+    // ancestor containing a .bughub is a senior pair; the topmost
+    // such ancestor is the dominant (root .bughub if there is one,
+    // otherwise the top project folder).
+    const seniorAncestors = [];
+    let ancestor = path.dirname(pairFolder);
+
+    while (true) {
+        if (exists(path.join(ancestor, '.bughub'))) {
+            seniorAncestors.push({
+                pair_folder: ancestor,
+                bughub_root: path.join(ancestor, '.bughub'),
+                folder_name: path.basename(ancestor),
+                project_index: projectIndexForFolderName(path.basename(ancestor))
+            });
+        }
+
+        const parent = path.dirname(ancestor);
+
+        if (parent === ancestor) {
+            break;
+        }
+
+        ancestor = parent;
+    }
+
+    const depth = seniorAncestors.length;
+    const isDominant = depth === 0;
+    const parentNode = seniorAncestors[0] || null;
+    const dominantNode = seniorAncestors[seniorAncestors.length - 1] || null;
+
+    let role;
+    let dominantKind = null;
+
+    if (!isDominant) {
+        role = 'subsidiary';
+    } else if (projectIndex === 0) {
+        role = 'dominant';
+        dominantKind = 'bugworld_project_0_top';
+    } else if (projectIndex !== null) {
+        // Named bugworld_project_N (N>=1) but no senior ancestor:
+        // the top folder above is missing (moved/orphaned install).
+        role = 'dominant';
+        dominantKind = 'orphaned_project_top';
+    } else if (nestedProject1) {
+        role = 'dominant';
+        dominantKind = 'renamed_top_folder';
+    } else {
+        // A lone .bughub+dbug pair with nothing nested below is
+        // dominant either way, but since the 2026-12-16 redraft a
+        // scenario-two top MUST embed bugworld_project_1 (minimum
+        // two instances), so a lone pair is either the root pair
+        // or a legacy single-instance install -- never a verified
+        // scenario-two top. The machine scan classifies it
+        // legacy_single_pair unless it sits at a scan root.
+        role = 'dominant';
+        dominantKind = 'root_or_standalone_top';
+    }
+
+    if (!isDominant) {
+        const dominantProjectIndex = dominantNode.project_index;
+
+        dominantKind = dominantProjectIndex === 0
+            ? 'bugworld_project_0_top'
+            : dominantProjectIndex !== null
+                ? 'project_top'
+                : exists(path.join(dominantNode.pair_folder, 'bugworld_project_1', '.bughub'))
+                    ? 'renamed_top_folder'
+                    : 'root';
+    }
+
+    // Pair index inferred from position: project_N is pair N+1;
+    // a renamed/standalone top is pair 1; a root .bughub is the
+    // canonical root pair and is not assigned a 5000-series pair
+    // index here (open question for Dbug when root and
+    // bugworld_project_0 coexist).
+    const inferredPairIndex = projectIndex !== null
+        ? projectIndex + 1
+        : dominantKind === 'renamed_top_folder'
+            ? 1
+            : null;
+
+    const verification = !isDominant || projectIndex === 0 || nestedProject1
+        ? 'verified_look_up_down'
+        : dominantKind === 'orphaned_project_top'
+            ? 'partially_verified_orphaned_project'
+            : 'partially_verified_no_nested_project_1';
+
+    const hierarchy = {
+        determined: true,
+        verification,
+        bughub_root: bughubRoot,
+        pair_folder: pairFolder,
+        pair_folder_name: pairFolderName,
+        project_index: projectIndex,
+        inferred_pair_index: inferredPairIndex,
+        role,
+        is_dominant: isDominant,
+        dominant_kind: dominantKind,
+        depth,
+        parent_bughub_root: parentNode ? parentNode.bughub_root : null,
+        parent_pair_folder: parentNode ? parentNode.pair_folder : null,
+        dominant_bughub_root: isDominant ? bughubRoot : dominantNode.bughub_root,
+        dominant_pair_folder: isDominant ? pairFolder : dominantNode.pair_folder,
+        chain_bughub_roots: [
+            ...seniorAncestors.map(node => node.bughub_root).reverse(),
+            bughubRoot
+        ],
+        declared,
+        mismatch: null,
+        evidence: {
+            look_up_senior_ancestors: seniorAncestors.map(node => node.bughub_root),
+            look_down_nested_bugworld_project_1: nestedProject1,
+            bugworld_project_1_marker_present: nestedProject1,
+            look_inside_flat_bugworld_project_1: nestedProject1,
+            scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
+            scenario_two_minimum_met: nestedProject1,
+            look_down_nested_next_project: nestedNextProject,
+            sibling_dbug_present: siblingDbug
+        }
+    };
+
+    hierarchy.mismatch = hierarchyMismatch(hierarchy, declared);
+
+    return hierarchy;
+}
+
+function hierarchyMismatch(hierarchy, declared) {
+    if (!declared || !hierarchy.determined) {
+        return null;
+    }
+
+    const reasons = [];
+    const claim = declaredDominanceClaim(declared);
+
+    if (claim === 'dominant' && !hierarchy.is_dominant) {
+        reasons.push('declared_dominant_but_senior_orchestrator_exists_above');
+    }
+
+    if (claim === 'subsidiary' && hierarchy.is_dominant) {
+        reasons.push('declared_subsidiary_but_verified_dominant');
+    }
+
+    if (declared.depth !== null && declared.depth !== hierarchy.depth) {
+        reasons.push(
+            `declared_depth_${declared.depth}_but_verified_depth_${hierarchy.depth}`);
+    }
+
+    if (declared.pair_index !== null
+        && hierarchy.inferred_pair_index !== null
+        && declared.pair_index !== hierarchy.inferred_pair_index) {
+        reasons.push(
+            `declared_pair_index_${declared.pair_index}_but_inferred_${hierarchy.inferred_pair_index}`);
+    }
+
+    for (const [field, verified] of [
+        ['parent_bughub_root', hierarchy.parent_bughub_root],
+        ['dominant_bughub_root', hierarchy.dominant_bughub_root]
+    ]) {
+        if (declared[field]
+            && path.resolve(declared[field]) !== (verified ? path.resolve(verified) : null)) {
+            reasons.push(`declared_${field}_does_not_match_verified`);
+        }
+    }
+
+    return reasons.length === 0 ? null : { reasons, declared };
+}
+
+function tableExists(database, tableName) {
+    return database.prepare(`
+        SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?
+    `).get(tableName) !== undefined;
+}
+
+function ensureColumn(database, tableName, columnName, columnDefinition) {
+    if (!tableExists(database, tableName)) {
+        return;
+    }
+
+    const columns = database.prepare(`
+        PRAGMA table_info(${tableName})
+    `).all().map(column => column.name);
+
+    if (!columns.includes(columnName)) {
+        database.exec(`
+            ALTER TABLE ${tableName}
+            ADD COLUMN ${columnName} ${columnDefinition}
+        `);
+    }
+}
+
+/*
+ * v2.2 schema additions, ensured idempotently. The same DDL is
+ * drafted for review in bugbase-schema.v2.2-draft.sql. Existing
+ * tables already carry leases (port_allocation_blocks,
+ * port_allocations), reservations (port_reservations) and audit
+ * events (lifecycle_events); what they cannot yet say is pair
+ * index, seniority, cell direction, the zero-reserve, or a DBPA
+ * bump. Those are the additions below.
+ */
+function ensureV22Schema(database) {
+    ensureColumn(database, 'bugworld_instances', 'pair_index', 'INTEGER');
+    ensureColumn(database, 'bugworld_instances', 'seniority', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'parent_bughub_root', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'dominant_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'pair_index', 'INTEGER');
+    ensureColumn(database, 'port_allocation_blocks', 'cell_direction', "TEXT DEFAULT 'downward'");
+    ensureColumn(database, 'port_allocation_blocks', 'jurisdiction_authority', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'seniority', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'dominant_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'deferred_from_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocations', 'pair_index', 'INTEGER');
+    ensureColumn(database, 'port_allocations', 'cell_start', 'INTEGER');
+
+    database.exec(`
+        CREATE TABLE IF NOT EXISTS sibling_pairs (
+            pair_index INTEGER PRIMARY KEY CHECK (pair_index BETWEEN 1 AND 10),
+            block_start INTEGER NOT NULL,
+            block_end INTEGER NOT NULL,
+            unelevated_ubi_port INTEGER NOT NULL UNIQUE,
+            orchestrator_port INTEGER NOT NULL UNIQUE,
+            seniority TEXT,
+            instance_id TEXT,
+            reserved_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS port_bumps (
+            bump_id TEXT PRIMARY KEY,
+            instance_id TEXT,
+            pair_index INTEGER,
+            service_name TEXT,
+            requested_port INTEGER NOT NULL,
+            bound_port INTEGER,
+            bumps INTEGER,
+            reason TEXT,
+            recorded_at TEXT NOT NULL,
+            FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_sibling_pairs_instance
+            ON sibling_pairs (instance_id);
+        CREATE INDEX IF NOT EXISTS idx_port_bumps_instance
+            ON port_bumps (instance_id);
+        CREATE INDEX IF NOT EXISTS idx_port_allocations_pair
+            ON port_allocations (pair_index, cell_start);
+
+        -- Central-hub hierarchy registry: every Orchestrator this
+        -- hub knows about, its verified role/depth, its parent and
+        -- its dominant. The dominant's bugbase.db is the record
+        -- subsidiaries defer to; a subsidiary mirrors its own chain
+        -- here so its deferral is auditable locally too.
+        CREATE TABLE IF NOT EXISTS orchestrator_hierarchy (
+            bughub_root TEXT PRIMARY KEY,
+            pair_folder TEXT,
+            role TEXT,
+            dominant_kind TEXT,
+            depth INTEGER,
+            pair_index INTEGER,
+            parent_bughub_root TEXT,
+            dominant_bughub_root TEXT,
+            declared_seniority TEXT,
+            verification TEXT,
+            mismatch_json TEXT,
+            updated_at TEXT NOT NULL
+        );
+    `);
+
+    ensureColumn(database, 'sibling_pairs', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'sibling_pairs', 'dominant_bughub_root', 'TEXT');
+}
+
+/*
+ * Seed the reservations that make the design durable in bugbase.db:
+ * ten sibling-pair hundred-blocks, and the emergency zero-reserve
+ * port of every leasable cell. The old free secondary lease pool
+ * reservation over 5000-5999 is marked released (deprecated), not
+ * deleted, so the history stays readable.
+ */
+function seedReservations(database, now, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!tableExists(database, 'port_reservations')) {
+        return;
+    }
+
+    const insertReservation = database.prepare(`
+        INSERT OR IGNORE INTO port_reservations (
+            reservation_id, range_start, range_end, scope, owner,
+            authority, reason, reserved_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const pair of siblingPairTable(bugworldYear)) {
+        database.prepare(`
+            INSERT INTO sibling_pairs (
+                pair_index, block_start, block_end, unelevated_ubi_port,
+                orchestrator_port, reserved_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(pair_index) DO UPDATE SET
+                block_start = excluded.block_start,
+                block_end = excluded.block_end,
+                unelevated_ubi_port = excluded.unelevated_ubi_port,
+                orchestrator_port = excluded.orchestrator_port,
+                updated_at = excluded.updated_at
+        `).run(
+            pair.pair_index, pair.block_start, pair.block_end,
+            pair.unelevated_ubi_port, pair.orchestrator_port, now, now
+        );
+
+        insertReservation.run(
+            `sibling-pair-${pair.pair_index}`,
+            pair.block_start,
+            pair.block_end,
+            'sibling_pair_reserved',
+            `Sibling pair ${pair.pair_index} (UBI ${pair.unelevated_ubi_port}, Orchestrator ${pair.orchestrator_port})`,
+            'BUGHUB',
+            'Reserved hundred-block: sibling-pair ports plus downward cells ending 50-99 only; years 2026-2031 reserved. No free allocation in 5000-5999.',
+            now
+        );
+
+        for (const cell of cellsForPair(pair.pair_index, bugworldYear)) {
+            insertReservation.run(
+                `emergency-zero-pair-${pair.pair_index}-cell-${cell.cell_start}`,
+                cell.emergency_reserve_port,
+                cell.emergency_reserve_port,
+                'emergency_zero_reserve',
+                `Sibling pair ${pair.pair_index} cell ${cell.cell_start}-${cell.cell_end}`,
+                'BUGHUB',
+                '0-ending port of a leasable cell, held in reserve for emergencies; never allocated.',
+                now
+            );
+        }
+    }
+
+    database.prepare(`
+        UPDATE port_reservations
+        SET released_at = COALESCE(released_at, ?)
+        WHERE reservation_id = 'bughub-secondary-lease-pool'
+    `).run(now);
+}
+
+function recordLifecycleEvent(database, instanceId, eventType, payload, now) {
+    if (!tableExists(database, 'lifecycle_events')) {
+        return null;
+    }
+
+    const eventId = crypto.randomUUID();
+
+    database.prepare(`
+        INSERT INTO lifecycle_events (
+            event_id, instance_id, event_type, event_status,
+            payload_json, created_at
+        ) VALUES (?, ?, ?, 'recorded', ?, ?)
+    `).run(eventId, instanceId || null, eventType, JSON.stringify(payload || {}), now);
+
+    return eventId;
+}
+
+function recordDbpaBump(database, bump, now) {
+    const bumpId = crypto.randomUUID();
+
+    database.prepare(`
+        INSERT INTO port_bumps (
+            bump_id, instance_id, pair_index, service_name,
+            requested_port, bound_port, bumps, reason, recorded_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+        bumpId,
+        bump.instance_id || null,
+        bump.pair_index === undefined ? null : bump.pair_index,
+        bump.service_name || null,
+        bump.requested_port,
+        bump.bound_port === undefined ? null : bump.bound_port,
+        bump.bumps === undefined ? null : bump.bumps,
+        bump.reason || null,
+        now
+    );
+
+    recordLifecycleEvent(database, bump.instance_id, 'dbpa_bump_recorded', {
+        bump_id: bumpId,
+        pair_index: bump.pair_index === undefined ? null : bump.pair_index,
+        service_name: bump.service_name || null,
+        requested_port: bump.requested_port,
+        bound_port: bump.bound_port === undefined ? null : bump.bound_port,
+        bumps: bump.bumps === undefined ? null : bump.bumps,
+        reason: bump.reason || null
+    }, now);
+
+    return bumpId;
+}
+
+/*
+ * Record a determined hierarchy in bugbase.db: this Orchestrator,
+ * its parent and its dominant in orchestrator_hierarchy, plus a
+ * lifecycle audit event. Everything through the database.
+ */
+function recordHierarchy(database, hierarchy, now) {
+    if (!hierarchy || !hierarchy.determined
+        || !tableExists(database, 'orchestrator_hierarchy')) {
+        return;
+    }
+
+    const upsert = database.prepare(`
+        INSERT INTO orchestrator_hierarchy (
+            bughub_root, pair_folder, role, dominant_kind, depth,
+            pair_index, parent_bughub_root, dominant_bughub_root,
+            declared_seniority, verification, mismatch_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(bughub_root) DO UPDATE SET
+            pair_folder = excluded.pair_folder,
+            role = excluded.role,
+            dominant_kind = excluded.dominant_kind,
+            depth = excluded.depth,
+            pair_index = excluded.pair_index,
+            parent_bughub_root = excluded.parent_bughub_root,
+            dominant_bughub_root = excluded.dominant_bughub_root,
+            declared_seniority = excluded.declared_seniority,
+            verification = excluded.verification,
+            mismatch_json = excluded.mismatch_json,
+            updated_at = excluded.updated_at
+    `);
+
+    const declaredSeniority = hierarchy.declared
+        ? (hierarchy.declared.role || hierarchy.declared.seniority || null)
+        : null;
+
+    upsert.run(
+        hierarchy.bughub_root,
+        hierarchy.pair_folder,
+        hierarchy.role,
+        hierarchy.dominant_kind,
+        hierarchy.depth,
+        hierarchy.inferred_pair_index,
+        hierarchy.parent_bughub_root,
+        hierarchy.dominant_bughub_root,
+        declaredSeniority === null ? null : String(declaredSeniority),
+        hierarchy.verification,
+        hierarchy.mismatch ? JSON.stringify(hierarchy.mismatch) : null,
+        now
+    );
+
+    // Parent and dominant stubs, so the chain is readable from any
+    // one bugbase.db. Their own rows are completed when they run.
+    for (const [bughubRoot, role] of [
+        [hierarchy.parent_bughub_root, 'parent'],
+        [hierarchy.dominant_bughub_root, 'dominant']
+    ]) {
+        if (bughubRoot && bughubRoot !== hierarchy.bughub_root) {
+            database.prepare(`
+                INSERT OR IGNORE INTO orchestrator_hierarchy (
+                    bughub_root, pair_folder, role, updated_at
+                ) VALUES (?, ?, ?, ?)
+            `).run(bughubRoot, path.dirname(bughubRoot), role, now);
+        }
+    }
+
+    recordLifecycleEvent(
+        database,
+        null,
+        hierarchy.mismatch ? 'hierarchy_mismatch_detected' : 'hierarchy_determined',
+        {
+            bughub_root: hierarchy.bughub_root,
+            role: hierarchy.role,
+            dominant_kind: hierarchy.dominant_kind,
+            depth: hierarchy.depth,
+            parent_bughub_root: hierarchy.parent_bughub_root,
+            dominant_bughub_root: hierarchy.dominant_bughub_root,
+            verification: hierarchy.verification,
+            mismatch: hierarchy.mismatch
+        },
+        now
+    );
+}
+
+/*
+ * Default deferral transport: HTTP to the dominant Orchestrator's
+ * lease endpoints. Tests inject an in-process client instead, so
+ * no real port is bound or contacted. The dominant is the central
+ * hub: it leases and releases, the subsidiary only forwards.
+ */
+function createHttpDominantClient(options = {}) {
+    const baseUrl = (options.baseUrl || '').replace(/\/$/, '');
+    const apiPrefix = options.apiPrefix || '/bughub/v1';
+    const timeoutMs = options.timeoutMs || 5000;
+
+    function call(method, route, body) {
+        return new Promise((resolve, reject) => {
+            const url = new URL(`${baseUrl}${apiPrefix}${route}`);
+            const transport = url.protocol === 'https:' ? https : http;
+            const payload = body === undefined ? null : JSON.stringify(body);
+
+            const request = transport.request(url, {
+                method,
+                timeout: timeoutMs,
+                headers: payload
+                    ? {
+                        'Content-Type': 'application/json',
+                        'Content-Length': Buffer.byteLength(payload)
+                    }
+                    : {}
+            }, response => {
+                let raw = '';
+
+                response.on('data', chunk => { raw += chunk; });
+                response.on('end', () => {
+                    try {
+                        resolve({
+                            status: response.statusCode,
+                            body: raw ? JSON.parse(raw) : {}
+                        });
+                    } catch (error) {
+                        reject(new Error(
+                            `Dominant Orchestrator returned non-JSON: ${error.message}`));
+                    }
+                });
+            });
+
+            request.on('timeout', () => {
+                request.destroy(new Error(
+                    `Dominant Orchestrator at ${baseUrl} timed out after ${timeoutMs}ms`));
+            });
+            request.on('error', reject);
+
+            if (payload) {
+                request.write(payload);
+            }
+
+            request.end();
+        });
+    }
+
+    return {
+        requestLease: payload => call('POST', '/port-leases/request', payload),
+        releaseLease: blockId => call(
+            'POST', `/port-leases/${encodeURIComponent(blockId)}/release`, {}),
+        getLease: blockId => call(
+            'GET', `/port-leases/${encodeURIComponent(blockId)}`),
+        verifyLease: blockId => call(
+            'POST', `/port-leases/${encodeURIComponent(blockId)}/verify`, {})
+    };
+}
 
 function createPortAllocator(database, config, logger) {
     function ensureAllocationSchema() {
@@ -3897,25 +5366,81 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
+    const bugworldYear = config && config.bugworldYear !== undefined
+        ? config.bugworldYear
+        : DEFAULT_BUGWORLD_YEAR;
+
+    // Throws on an out-of-range declared year rather than leasing
+    // under a wrong Orchestrator ending.
+    orchestratorEndingForYear(bugworldYear);
+
+    /*
+     * Hierarchy: supplied by config (config.v2.2-draft.js determines
+     * it), or determined here from config.bughubRoot. With neither,
+     * this is a legacy/standalone allocator and leases locally as
+     * before. Declared seniority (config.seniority /
+     * config.hierarchyDeclaration) is a claim verified by
+     * look-up/down -- flagged design decision, not confirmed by Dbug.
+     */
+    const hierarchy = config && config.hierarchy
+        ? config.hierarchy
+        : config && config.bughubRoot
+            ? determineHierarchy({
+                bughubRoot: config.bughubRoot,
+                declared: config.hierarchyDeclaration
+                    || (config.seniority !== undefined
+                        ? { seniority: config.seniority, pair_index: config.pairIndex }
+                        : null)
+            })
+            : null;
+
+    const isSubsidiary = Boolean(
+        hierarchy && hierarchy.determined && hierarchy.is_dominant === false);
+    const hierarchyMismatchDetected = Boolean(hierarchy && hierarchy.mismatch);
+
+    /*
+     * Deferral transport to the dominant. An injected client wins
+     * (tests); otherwise an HTTP client to the configured dominant
+     * URL. config.dominantClient === null disables deferral, in
+     * which case a subsidiary fails closed instead of leasing
+     * locally behind the dominant's back.
+     */
+    const dominantClient = config && config.dominantClient !== undefined
+        ? config.dominantClient
+        : config && config.dominantOrchestratorUrl
+            ? createHttpDominantClient({
+                baseUrl: config.dominantOrchestratorUrl,
+                apiPrefix: config.apiPrefix
+            })
+            : null;
+
     ensureAllocationSchema();
+    ensureV22Schema(database);
+    seedReservations(database, new Date().toISOString(), bugworldYear);
+    recordHierarchy(database, hierarchy, new Date().toISOString());
 
-    function getAllocationMode(serviceCount) {
-        if (serviceCount <= 10) {
-            return '100x10';
-        }
-
-        if (serviceCount <= 100) {
-            return '10x100';
-        }
-
-        if (serviceCount <= 1000) {
-            return '1x1000';
-        }
-
-        return null;
+    if (hierarchyMismatchDetected && logger && logger.warn) {
+        logger.warn('Declared seniority does not match verified hierarchy', {
+            bughub_root: hierarchy.bughub_root,
+            role: hierarchy.role,
+            mismatch: hierarchy.mismatch
+        });
     }
 
-    function isPortAvailable(port) {
+    function instanceHasPairIndexColumn() {
+        return database.prepare(`
+            PRAGMA table_info(bugworld_instances)
+        `).all().map(column => column.name).includes('pair_index');
+    }
+
+    async function isPortAvailable(port) {
+        // Injectable checker (tests simulate occupation without
+        // binding any real port). Production behaviour is the
+        // bind-probe below.
+        if (config && typeof config.isPortAvailable === 'function') {
+            return Boolean(await config.isPortAvailable(port));
+        }
+
         return new Promise(resolve => {
             const server = http.createServer();
 
@@ -3987,11 +5512,16 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    async function isCellBindable(cellStart) {
-        const cellEnd = cellStart + CELL_SIZE - 1;
+    /*
+     * A cell is bindable when every usable port is free. The reserved
+     * 0-ending port is observed and reported, but its occupation does
+     * not block the lease: it only means the emergency reserve for
+     * that cell is already compromised.
+     */
+    async function isCellBindable(cell) {
         const conflicts = [];
 
-        for (let port = cellStart; port <= cellEnd; port++) {
+        for (const port of cell.usable_ports) {
             const available = await isPortAvailable(port);
 
             if (!available) {
@@ -3999,68 +5529,101 @@ function createPortAllocator(database, config, logger) {
             }
         }
 
+        const reserveAvailable = await isPortAvailable(cell.emergency_reserve_port);
+
         return {
             bindable: conflicts.length === 0,
-            conflicts
+            conflicts,
+            emergency_reserve: {
+                port: cell.emergency_reserve_port,
+                state: reserveAvailable ? 'held_in_reserve' : 'occupied_externally'
+            }
         };
     }
 
-    function isCellDatabaseAvailable(cellStart) {
-        const cellEnd = cellStart + CELL_SIZE - 1;
-
+    function isCellDatabaseAvailable(cell) {
         const activeCount = database.prepare(`
             SELECT COUNT(*) AS count
             FROM port_allocations
             WHERE port BETWEEN ? AND ?
               AND lease_state = 'active'
-        `).get(cellStart, cellEnd).count;
+        `).get(cell.cell_start, cell.cell_end).count;
 
         return activeCount === 0;
     }
 
-    async function allocateCells(serviceCount) {
-        const poolStart = config.secondaryLeaseRangeStart;
-        const poolEnd = config.secondaryLeaseRangeEnd;
+    function activeCellsForInstance(instanceId) {
+        const allocations = database.prepare(`
+            SELECT port
+            FROM port_allocations
+            WHERE instance_id = ?
+              AND lease_state = 'active'
+        `).all(instanceId);
 
-        const cellsRequired = Math.ceil(serviceCount / CELL_SIZE);
+        const cellStarts = new Set(
+            allocations.map(allocation =>
+                Math.floor(allocation.port / CELL_SIZE) * CELL_SIZE
+            )
+        );
+
+        return [...cellStarts].sort((a, b) => b - a);
+    }
+
+    /*
+     * Select cells for one pair only, working down. There is no pool
+     * beyond the pair's own five cells: if they are gone, the answer
+     * is no, not a wander into another pair's hundred-block.
+     */
+    async function allocateCells(pairIndex, serviceCount, alreadyHeldCellStarts) {
+        const cellsRequired = Math.ceil(serviceCount / USABLE_PORTS_PER_CELL);
         const selectedCells = [];
         const rejectedCells = [];
 
-        for (
-            let cellStart = poolStart;
-            cellStart + CELL_SIZE - 1 <= poolEnd;
-            cellStart += CELL_SIZE
-        ) {
+        for (const cell of cellsForPair(pairIndex, bugworldYear)) {
             if (selectedCells.length >= cellsRequired) {
                 break;
             }
 
-            if (!isCellDatabaseAvailable(cellStart)) {
+            if (alreadyHeldCellStarts.includes(cell.cell_start)) {
                 rejectedCells.push({
-                    cell_start: cellStart,
-                    cell_end: cellStart + CELL_SIZE - 1,
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
+                    reason: 'already_leased_to_this_instance'
+                });
+
+                continue;
+            }
+
+            if (!isCellDatabaseAvailable(cell)) {
+                rejectedCells.push({
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
                     reason: 'active_bughub_lease'
                 });
 
                 continue;
             }
 
-            const bindCheck = await isCellBindable(cellStart);
+            const bindCheck = await isCellBindable(cell);
 
             if (!bindCheck.bindable) {
                 rejectedCells.push({
-                    cell_start: cellStart,
-                    cell_end: cellStart + CELL_SIZE - 1,
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
                     reason: 'external_or_bind_conflict',
-                    conflicts: bindCheck.conflicts
+                    conflicts: bindCheck.conflicts,
+                    emergency_reserve: bindCheck.emergency_reserve
                 });
 
                 continue;
             }
 
             selectedCells.push({
-                cell_start: cellStart,
-                cell_end: cellStart + CELL_SIZE - 1
+                cell_start: cell.cell_start,
+                cell_end: cell.cell_end,
+                emergency_reserve_port: cell.emergency_reserve_port,
+                emergency_reserve_state: bindCheck.emergency_reserve.state,
+                usable_ports: cell.usable_ports
             });
         }
 
@@ -4068,6 +5631,209 @@ function createPortAllocator(database, config, logger) {
             selectedCells,
             rejectedCells,
             cellsRequired
+        };
+    }
+
+    function resolvePairIndex(instance, options) {
+        if (options && options.pair_index !== undefined) {
+            return options.pair_index;
+        }
+
+        if (instance && instance.pair_index !== undefined && instance.pair_index !== null) {
+            return instance.pair_index;
+        }
+
+        if (config && config.pairIndex !== undefined) {
+            return config.pairIndex;
+        }
+
+        return null;
+    }
+
+    function hierarchySummary() {
+        if (!hierarchy) {
+            return null;
+        }
+
+        return {
+            determined: hierarchy.determined,
+            verification: hierarchy.verification,
+            role: hierarchy.role,
+            is_dominant: hierarchy.is_dominant,
+            dominant_kind: hierarchy.dominant_kind || null,
+            depth: hierarchy.depth,
+            bughub_root: hierarchy.bughub_root || null,
+            parent_bughub_root: hierarchy.parent_bughub_root || null,
+            dominant_bughub_root: hierarchy.dominant_bughub_root || null,
+            mismatch: hierarchy.mismatch || null
+        };
+    }
+
+    function jurisdiction() {
+        return {
+            authority: isSubsidiary
+                ? 'dominant_bughub_orchestrator_via_deferral'
+                : 'bughub_orchestrator',
+            seniority: hierarchy && hierarchy.determined
+                ? hierarchy.role
+                : config && config.seniority !== undefined ? config.seniority : null,
+            hierarchy: hierarchySummary(),
+            guarantee: 'better_chance_not_absolute',
+            on_collision: 'apply_dbpa_strategy_bump_by_10000'
+        };
+    }
+
+    function describeHierarchy() {
+        return {
+            status: 200,
+            body: {
+                bugworld_year: bugworldYear,
+                hierarchy: hierarchySummary(),
+                chain_bughub_roots: hierarchy && hierarchy.chain_bughub_roots
+                    ? hierarchy.chain_bughub_roots
+                    : null,
+                evidence: hierarchy ? hierarchy.evidence : null,
+                deferral: {
+                    required: isSubsidiary,
+                    transport_configured: dominantClient !== null,
+                    dominant_bughub_root: hierarchy
+                        ? hierarchy.dominant_bughub_root || null
+                        : null
+                },
+                canonical_root_services: canonicalRootServices(bugworldYear)
+            }
+        };
+    }
+
+    /*
+     * Declared-vs-verified mismatch: fail closed. Leasing under a
+     * stale declaration (e.g. still claiming dominant after a root
+     * .bughub appeared above, or after the folder was moved) is
+     * exactly how two hubs end up managing the same bindings.
+     * FLAGGED design decision for Dbug's ruling.
+     */
+    function hierarchyMismatchRefusal(action) {
+        recordLifecycleEvent(database, null, 'port_lease_refused', {
+            reason: 'hierarchy_mismatch',
+            action,
+            mismatch: hierarchy.mismatch,
+            verified_role: hierarchy.role,
+            dominant_bughub_root: hierarchy.dominant_bughub_root
+        }, new Date().toISOString());
+
+        return {
+            status: 409,
+            body: {
+                error: 'Declared seniority does not match verified hierarchy',
+                hierarchy: hierarchySummary(),
+                mismatch: hierarchy.mismatch,
+                policy: 'Seniority declared at install is verified by looking up (root .bughub / parent) and down (flat bugworld_project_1); the filesystem wins and no lease is granted under a mismatched declaration.',
+                workaround: 'Correct port_doctrine seniority/hierarchy in config/bughub.json to match the verified hierarchy, or move the install back, then retry.'
+            }
+        };
+    }
+
+    function dominantUnreachableRefusal(action, error) {
+        recordLifecycleEvent(database, null, 'hierarchy_deferral_failed', {
+            action,
+            dominant_bughub_root: hierarchy.dominant_bughub_root,
+            error: error ? error.message : 'no dominant transport configured'
+        }, new Date().toISOString());
+
+        return {
+            status: 503,
+            body: {
+                error: 'Dominant Orchestrator unreachable; subsidiary will not lease locally',
+                hierarchy: hierarchySummary(),
+                detail: error ? error.message : 'No dominant transport configured',
+                policy: 'A subsidiary Orchestrator defers directly to the dominant; the dominant leases and releases ports to avoid collision. If the dominant cannot be reached, the request fails closed rather than leasing behind its back.',
+                workaround: 'Start the dominant Orchestrator (or fix dominant_orchestrator_url in config/bughub.json), then retry.'
+            }
+        };
+    }
+
+    async function deferToDominant(action, payload, invoke) {
+        if (!dominantClient || typeof dominantClient[action] !== 'function') {
+            return dominantUnreachableRefusal(action, null);
+        }
+
+        let result;
+
+        try {
+            result = await invoke(dominantClient);
+        } catch (error) {
+            return dominantUnreachableRefusal(action, error);
+        }
+
+        recordLifecycleEvent(database, payload.instance_id || null,
+            'hierarchy_deferred_to_dominant', {
+                action,
+                dominant_bughub_root: hierarchy.dominant_bughub_root,
+                dominant_status: result.status,
+                block_id: result.body ? result.body.block_id || null : null
+            }, new Date().toISOString());
+
+        return {
+            status: result.status,
+            body: {
+                ...result.body,
+                deferred: true,
+                answered_by: 'dominant_bughub_orchestrator',
+                deferred_from_bughub_root: hierarchy.bughub_root,
+                hierarchy: hierarchySummary()
+            }
+        };
+    }
+
+    /*
+     * Where this pair would actually bind today: its reserved ports,
+     * or their DBPA bumps if occupied. Observes only; binds nothing
+     * permanently and records nothing (recording is an open question).
+     */
+    async function describePair(pairIndex, options = {}) {
+        const pair = siblingPairPorts(pairIndex, bugworldYear);
+        const ubi = await resolveDbpaPort(pair.unelevated_ubi_port, isPortAvailable);
+        const orchestrator = await resolveDbpaPort(pair.orchestrator_port, isPortAvailable);
+
+        if (options.record !== false) {
+            const now = new Date().toISOString();
+
+            for (const [serviceName, resolution] of [
+                ['unelevated_ubi', ubi],
+                ['bughub_orchestrator', orchestrator]
+            ]) {
+                if (resolution.dbpa_applied) {
+                    recordDbpaBump(database, {
+                        instance_id: options.instance_id || null,
+                        pair_index: pairIndex,
+                        service_name: serviceName,
+                        requested_port: resolution.requested_port,
+                        bound_port: resolution.bound_port,
+                        bumps: resolution.bumps,
+                        reason: 'sibling_pair_port_occupied'
+                    }, now);
+                }
+            }
+
+            recordLifecycleEvent(database, options.instance_id, 'sibling_pair_described', {
+                pair_index: pairIndex,
+                unelevated_ubi: ubi,
+                orchestrator
+            }, now);
+        }
+
+        return {
+            ...pair,
+            reserved: true,
+            unelevated_ubi: ubi,
+            orchestrator,
+            leasable_cells: cellsForPair(pairIndex, bugworldYear).map(cell => ({
+                cell_start: cell.cell_start,
+                cell_end: cell.cell_end,
+                emergency_reserve_port: cell.emergency_reserve_port
+            })),
+            max_cells: MAX_CELLS_PER_INSTANCE,
+            max_services: MAX_SERVICES_PER_INSTANCE
         };
     }
 
@@ -4084,7 +5850,7 @@ function createPortAllocator(database, config, logger) {
                 released_at
             FROM port_allocations
             WHERE block_id = ?
-            ORDER BY port ASC
+            ORDER BY port DESC
         `).all(blockId);
     }
 
@@ -4108,8 +5874,13 @@ function createPortAllocator(database, config, logger) {
             status: 200,
             body: {
                 lease_count: blocks.length,
-                allocation_strategy: 'cellular_non_contiguous',
+                allocation_strategy: ALLOCATION_STRATEGY,
                 cell_size: CELL_SIZE,
+                usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                max_pairs: MAX_PAIRS,
+                max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                bugworld_year: bugworldYear,
+                jurisdiction: jurisdiction(),
                 leases: blocks.map(block => ({
                     ...block,
                     allocation_count: getLeaseAllocations(block.block_id).length
@@ -4118,7 +5889,7 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    function getLease(blockId) {
+    function getLeaseLocally(blockId) {
         if (!blockId) {
             return {
                 status: 400,
@@ -4164,7 +5935,8 @@ function createPortAllocator(database, config, logger) {
             if (!currentCell || currentCell.cell_start !== cellStart) {
                 currentCell = {
                     cell_start: cellStart,
-                    cell_end: cellEnd
+                    cell_end: cellEnd,
+                    emergency_reserve_port: cellStart
                 };
 
                 cells.push(currentCell);
@@ -4175,13 +5947,31 @@ function createPortAllocator(database, config, logger) {
             status: 200,
             body: {
                 ...block,
-                allocation_strategy: 'cellular_non_contiguous',
+                allocation_strategy: ALLOCATION_STRATEGY,
                 cell_size: CELL_SIZE,
+                usable_ports_per_cell: USABLE_PORTS_PER_CELL,
                 cells,
                 allocation_count: allocations.length,
                 allocations
             }
         };
+    }
+
+    /*
+     * A subsidiary answers its own allocations, but the lease rows
+     * live in the dominant's bugbase.db: a local miss defers up.
+     * Returns a plain result locally (legacy shape), or a Promise
+     * when deferring; route handlers already await results.
+     */
+    function getLease(blockId) {
+        const local = getLeaseLocally(blockId);
+
+        if (!isSubsidiary || local.status !== 404) {
+            return local;
+        }
+
+        return deferToDominant('getLease', {},
+            client => client.getLease(blockId));
     }
 
     async function verifyLease(blockId) {
@@ -4192,6 +5982,11 @@ function createPortAllocator(database, config, logger) {
                     error: 'block_id is required'
                 }
             };
+        }
+
+        if (isSubsidiary && getLeaseLocally(blockId).status === 404) {
+            return deferToDominant('verifyLease', {},
+                client => client.verifyLease(blockId));
         }
 
         const block = database.prepare(`
@@ -4268,7 +6063,8 @@ function createPortAllocator(database, config, logger) {
                 allocation_id: allocation.allocation_id,
                 service_name: allocation.service_name,
                 message: conflict.message,
-                workaround: conflict.workaround
+                workaround: conflict.workaround,
+                dbpa_suggestion: dbpaSequence(allocation.port).slice(1)
             });
         }
 
@@ -4277,7 +6073,15 @@ function createPortAllocator(database, config, logger) {
             ? 'verified'
             : 'degraded';
 
-        logger.warn('Cellular port lease verification completed', {
+        recordLifecycleEvent(database, block.instance_id, 'port_lease_verified', {
+            block_id: blockId,
+            verification_state: verificationState,
+            port_count: allocations.length,
+            verified_count: verifiedCount,
+            conflict_count: conflictCount
+        }, verificationCompletedAt);
+
+        logger.warn('Sibling-pair cell lease verification completed', {
             block_id: blockId,
             instance_id: block.instance_id,
             verification_state: verificationState,
@@ -4292,8 +6096,10 @@ function createPortAllocator(database, config, logger) {
                 block_id: block.block_id,
                 instance_id: block.instance_id,
                 lease_state: block.lease_state,
-                allocation_strategy: 'cellular_non_contiguous',
+                allocation_strategy: ALLOCATION_STRATEGY,
                 cell_size: CELL_SIZE,
+                usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                jurisdiction: jurisdiction(),
                 verification_state: verificationState,
                 verification_started_at: verificationStartedAt,
                 verification_completed_at: verificationCompletedAt,
@@ -4307,7 +6113,7 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    async function requestLease(instanceId, serviceCount, contiguous = false) {
+    async function requestLease(instanceId, serviceCount, contiguous = false, options = {}) {
         if (!instanceId) {
             return {
                 status: 400,
@@ -4317,20 +6123,128 @@ function createPortAllocator(database, config, logger) {
             };
         }
 
-        if (!Number.isInteger(serviceCount) || serviceCount < 1 || serviceCount > 1000) {
+        if (!Number.isInteger(serviceCount) || serviceCount < 1) {
             return {
                 status: 400,
                 body: {
-                    error: 'service_count must be an integer between 1 and 1000'
+                    error: 'service_count must be a positive integer'
                 }
             };
         }
 
-        const instance = database.prepare(`
-            SELECT instance_id
+        if (serviceCount > MAX_SERVICES_PER_INSTANCE) {
+            return {
+                status: 400,
+                body: {
+                    error: `service_count ${serviceCount} exceeds the maximum of ${MAX_SERVICES_PER_INSTANCE} usable ports per instance (five cells of nine usable ports; the 0-ending port of each cell is emergency reserve)`,
+                    max_services_per_instance: MAX_SERVICES_PER_INSTANCE,
+                    max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                    workaround: 'Request at most 45 services for one instance, or use another sibling pair.'
+                }
+            };
+        }
+
+        if (hierarchyMismatchDetected) {
+            return hierarchyMismatchRefusal('request_lease');
+        }
+
+        /*
+         * Subsidiary: defer directly to the dominant. The dominant (central
+         * hub) leases the ports in its bugbase.db; this Orchestrator
+         * answers its own allocation request only by forwarding it
+         * and relaying the dominant's answer. No local lease rows
+         * are written here, only the deferral audit event.
+         */
+        if (isSubsidiary) {
+            const deferredPairIndex = options.pair_index !== undefined
+                ? options.pair_index
+                : config && config.pairIndex !== undefined
+                    ? config.pairIndex
+                    : hierarchy.inferred_pair_index;
+            const payload = {
+                instance_id: instanceId,
+                service_count: serviceCount,
+                contiguous: contiguous === true,
+                pair_index: deferredPairIndex,
+                deferred_from: options.deferred_from || {
+                    bughub_root: hierarchy.bughub_root,
+                    pair_folder: hierarchy.pair_folder,
+                    pair_index: deferredPairIndex,
+                    role: hierarchy.role,
+                    depth: hierarchy.depth
+                }
+            };
+
+            return deferToDominant('requestLease', payload,
+                client => client.requestLease(payload));
+        }
+
+        const pairIndexColumn = instanceHasPairIndexColumn()
+            ? ', pair_index'
+            : '';
+
+        let instance = database.prepare(`
+            SELECT instance_id${pairIndexColumn}
             FROM bugworld_instances
             WHERE instance_id = ?
         `).get(instanceId);
+
+        if (!instance && options.deferred_from && options.deferred_from.bughub_root) {
+            /*
+             * Central hub: a subsidiary instance deferring its first
+             * lease is registered in the dominant's bugbase.db, so
+             * the dominant's record of bindings is complete.
+             * FLAGGED design decision: whether registration must
+             * instead happen centrally before any lease is an open
+             * question for Dbug (instanceRoutes is outside this
+             * strand). Only the deferred-from path is recorded; no
+             * config/vault contents are read.
+             */
+            const registeredAt = new Date().toISOString();
+            const deferredPairIndex = isValidPairIndex(options.pair_index)
+                ? options.pair_index
+                : options.deferred_from.pair_index;
+
+            try {
+                database.prepare(`
+                    INSERT INTO bugworld_instances (
+                        instance_id, instance_name, root_path,
+                        created_at, updated_at, pair_index, seniority,
+                        hierarchy_role, parent_bughub_root,
+                        dominant_bughub_root
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'subsidiary', 'subsidiary', ?, ?)
+                `).run(
+                    instanceId,
+                    instanceId,
+                    options.deferred_from.pair_folder
+                        || path.dirname(options.deferred_from.bughub_root),
+                    registeredAt,
+                    registeredAt,
+                    isValidPairIndex(deferredPairIndex) ? deferredPairIndex : null,
+                    hierarchy && hierarchy.determined ? hierarchy.bughub_root : null,
+                    hierarchy && hierarchy.determined ? hierarchy.dominant_bughub_root : null
+                );
+            } catch (error) {
+                return {
+                    status: 409,
+                    body: {
+                        error: `Could not register deferred instance in dominant bugbase.db: ${error.message}`,
+                        instance_id: instanceId
+                    }
+                };
+            }
+
+            recordLifecycleEvent(database, instanceId,
+                'hierarchy_deferred_instance_registered', {
+                    deferred_from: options.deferred_from
+                }, registeredAt);
+
+            instance = database.prepare(`
+                SELECT instance_id${pairIndexColumn}
+                FROM bugworld_instances
+                WHERE instance_id = ?
+            `).get(instanceId);
+        }
 
         if (!instance) {
             return {
@@ -4341,13 +6255,14 @@ function createPortAllocator(database, config, logger) {
             };
         }
 
-        const allocationMode = getAllocationMode(serviceCount);
+        const pairIndex = resolvePairIndex(instance, options);
 
-        if (!allocationMode) {
+        if (!isValidPairIndex(pairIndex)) {
             return {
                 status: 400,
                 body: {
-                    error: `service_count ${serviceCount} exceeds the supported maximum of 1000`
+                    error: `pair_index is required and must be an integer between 1 and ${MAX_PAIRS}; cells are leased only inside that pair's hundred-block`,
+                    workaround: 'Pass pair_index in the lease request, record it on the instance, or set config.pairIndex for this Orchestrator.'
                 }
             };
         }
@@ -4357,17 +6272,55 @@ function createPortAllocator(database, config, logger) {
                 status: 400,
                 body: {
                     error: 'Contiguous allocation is not supported by the cellular allocator',
-                    policy: 'BUGHUB uses non-contiguous 10-port cells so isolated external listeners do not invalidate large leases.',
+                    policy: 'BUGHUB leases downward 10-port cells inside the pair hundred-block, with the 0-ending port of each cell held in reserve for emergencies.',
                     workaround: 'Submit the request without contiguous=true.'
                 }
             };
         }
 
-        const allocation = await allocateCells(serviceCount);
+        const heldCellStarts = activeCellsForInstance(instanceId);
+        const cellsRequired = Math.ceil(serviceCount / USABLE_PORTS_PER_CELL);
+
+        if (heldCellStarts.length + cellsRequired > MAX_CELLS_PER_INSTANCE) {
+            recordLifecycleEvent(database, instanceId, 'port_lease_refused', {
+                reason: 'instance_cell_limit_reached',
+                pair_index: pairIndex,
+                service_count: serviceCount,
+                cells_already_held: heldCellStarts.length,
+                cells_required: cellsRequired,
+                max_cells_per_instance: MAX_CELLS_PER_INSTANCE
+            }, new Date().toISOString());
+
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance cell limit reached',
+                    instance_id: instanceId,
+                    pair_index: pairIndex,
+                    cells_already_held: heldCellStarts.length,
+                    cells_required: cellsRequired,
+                    max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                    policy: 'At most five cells (endings 50-99) may be leased to one instance; the years 2026-2031 are reserved. That is it; do not give any more.',
+                    workaround: 'Release an existing lease, request fewer services, or use another sibling pair.'
+                }
+            };
+        }
+
+        const allocation = await allocateCells(pairIndex, serviceCount, heldCellStarts);
 
         if (allocation.selectedCells.length < allocation.cellsRequired) {
-            logger.warn('Cellular port allocation incomplete', {
+            recordLifecycleEvent(database, instanceId, 'port_lease_refused', {
+                reason: 'insufficient_bindable_cells_in_pair_block',
+                pair_index: pairIndex,
+                service_count: serviceCount,
+                cells_required: allocation.cellsRequired,
+                cells_available: allocation.selectedCells.length,
+                rejected_cells: allocation.rejectedCells
+            }, new Date().toISOString());
+
+            logger.warn('Sibling-pair cell allocation incomplete', {
                 instance_id: instanceId,
+                pair_index: pairIndex,
                 service_count: serviceCount,
                 cells_required: allocation.cellsRequired,
                 cells_selected: allocation.selectedCells.length,
@@ -4377,25 +6330,38 @@ function createPortAllocator(database, config, logger) {
             return {
                 status: 409,
                 body: {
-                    error: 'Insufficient bindable port cells available',
+                    error: 'Insufficient bindable port cells available in this pair hundred-block',
+                    instance_id: instanceId,
+                    pair_index: pairIndex,
                     requested_service_count: serviceCount,
                     cells_required: allocation.cellsRequired,
                     cells_available: allocation.selectedCells.length,
                     cell_size: CELL_SIZE,
-                    allocation_strategy: 'cellular_non_contiguous',
-                    port_range: {
-                        start: config.secondaryLeaseRangeStart,
-                        end: config.secondaryLeaseRangeEnd
-                    },
+                    usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                    allocation_strategy: ALLOCATION_STRATEGY,
+                    pair: siblingPairPorts(pairIndex, bugworldYear),
                     rejected_cells: allocation.rejectedCells,
-                    policy: 'BUGHUB does not terminate unrelated processes automatically.',
-                    workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, or request fewer services.'
+                    policy: 'BUGHUB does not terminate unrelated processes automatically, and does not lease outside the pair hundred-block.',
+                    workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, request fewer services, or apply the DBPA strategy to a colliding service port.'
                 }
             };
         }
 
         const blockId = crypto.randomUUID();
         const now = new Date().toISOString();
+        const cellStarts = allocation.selectedCells.map(cell => cell.cell_start);
+        const cellEnds = allocation.selectedCells.map(cell => cell.cell_end);
+        const deferredFrom = options.deferred_from || null;
+        const recordedSeniority = deferredFrom
+            ? 'subsidiary'
+            : hierarchy && hierarchy.determined
+                ? hierarchy.role
+                : config && config.seniority !== undefined
+                    ? String(config.seniority)
+                    : null;
+        const dominantBughubRoot = hierarchy && hierarchy.determined
+            ? hierarchy.dominant_bughub_root
+            : null;
 
         database.exec('BEGIN');
 
@@ -4409,28 +6375,77 @@ function createPortAllocator(database, config, logger) {
                     service_count,
                     allocation_mode,
                     lease_state,
-                    allocated_at
+                    allocated_at,
+                    pair_index,
+                    cell_direction,
+                    jurisdiction_authority,
+                    seniority,
+                    hierarchy_role,
+                    dominant_bughub_root,
+                    deferred_from_bughub_root
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+                VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, 'downward', ?, ?, ?, ?, ?)
             `).run(
                 blockId,
                 instanceId,
-                allocation.selectedCells[0].cell_start,
-                allocation.selectedCells[allocation.selectedCells.length - 1].cell_end,
+                Math.min(...cellStarts),
+                Math.max(...cellEnds),
                 serviceCount,
-                allocationMode,
-                now
+                ALLOCATION_MODE,
+                now,
+                pairIndex,
+                deferredFrom
+                    ? 'dominant_bughub_orchestrator'
+                    : 'bughub_orchestrator',
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                deferredFrom ? deferredFrom.bughub_root || null : null
+            );
+
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET pair_index = ?,
+                    seniority = COALESCE(seniority, ?),
+                    hierarchy_role = COALESCE(hierarchy_role, ?),
+                    dominant_bughub_root = COALESCE(dominant_bughub_root, ?),
+                    updated_at = ?
+                WHERE instance_id = ?
+            `).run(
+                pairIndex,
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                now,
+                instanceId
+            );
+
+            database.prepare(`
+                UPDATE sibling_pairs
+                SET instance_id = ?,
+                    seniority = COALESCE(seniority, ?),
+                    hierarchy_role = COALESCE(hierarchy_role, ?),
+                    dominant_bughub_root = COALESCE(dominant_bughub_root, ?),
+                    updated_at = ?
+                WHERE pair_index = ?
+            `).run(
+                instanceId,
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                now,
+                pairIndex
             );
 
             const allocations = [];
             let serviceIndex = 0;
 
             for (const selectedCell of allocation.selectedCells) {
-                for (
-                    let port = selectedCell.cell_start;
-                    port <= selectedCell.cell_end && serviceIndex < serviceCount;
-                    port++
-                ) {
+                for (const port of selectedCell.usable_ports) {
+                    if (serviceIndex >= serviceCount) {
+                        break;
+                    }
+
                     const serviceName = `service_${serviceIndex + 1}`;
 
                     const existing = database.prepare(`
@@ -4452,14 +6467,18 @@ function createPortAllocator(database, config, logger) {
                                 lease_state = 'active',
                                 allocated_at = ?,
                                 released_at = NULL,
-                                block_id = ?
+                                block_id = ?,
+                                pair_index = ?,
+                                cell_start = ?
                             WHERE allocation_id = ?
                         `).run(
                             instanceId,
                             serviceName,
-                            allocationMode,
+                            ALLOCATION_MODE,
                             now,
                             blockId,
+                            pairIndex,
+                            selectedCell.cell_start,
                             allocationId
                         );
                     }
@@ -4476,17 +6495,21 @@ function createPortAllocator(database, config, logger) {
                                 allocation_mode,
                                 lease_state,
                                 allocated_at,
-                                block_id
+                                block_id,
+                                pair_index,
+                                cell_start
                             )
-                            VALUES (?, ?, ?, ?, 'tcp', ?, 'active', ?, ?)
+                            VALUES (?, ?, ?, ?, 'tcp', ?, 'active', ?, ?, ?, ?)
                         `).run(
                             allocationId,
                             instanceId,
                             serviceName,
                             port,
-                            allocationMode,
+                            ALLOCATION_MODE,
                             now,
-                            blockId
+                            blockId,
+                            pairIndex,
+                            selectedCell.cell_start
                         );
                     }
 
@@ -4500,15 +6523,32 @@ function createPortAllocator(database, config, logger) {
                 }
             }
 
+            recordLifecycleEvent(database, instanceId, 'port_lease_allocated', {
+                block_id: blockId,
+                pair_index: pairIndex,
+                service_count: serviceCount,
+                allocation_strategy: ALLOCATION_STRATEGY,
+                cell_direction: 'downward',
+                deferred_from: deferredFrom,
+                dominant_bughub_root: dominantBughubRoot,
+                cells: allocation.selectedCells.map(cell => ({
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
+                    emergency_reserve_port: cell.emergency_reserve_port
+                })),
+                allocations
+            }, now);
+
             database.exec('COMMIT');
 
-            logger.info('Cellular port lease allocated', {
+            logger.info('Sibling-pair cell lease allocated', {
                 instance_id: instanceId,
+                pair_index: pairIndex,
                 block_id: blockId,
                 service_count: serviceCount,
                 cells_required: allocation.cellsRequired,
                 cells_selected: allocation.selectedCells.length,
-                allocation_strategy: 'cellular_non_contiguous'
+                allocation_strategy: ALLOCATION_STRATEGY
             });
 
             return {
@@ -4516,19 +6556,28 @@ function createPortAllocator(database, config, logger) {
                 body: {
                     block_id: blockId,
                     instance_id: instanceId,
-                    allocation_mode: allocationMode,
-                    allocation_strategy: 'cellular_non_contiguous',
+                    pair_index: pairIndex,
+                    pair: siblingPairPorts(pairIndex, bugworldYear),
+                    allocation_mode: ALLOCATION_MODE,
+                    allocation_strategy: ALLOCATION_STRATEGY,
                     cell_size: CELL_SIZE,
+                    usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                    jurisdiction: jurisdiction(),
                     service_count: serviceCount,
                     cells_required: allocation.cellsRequired,
-                    cells: allocation.selectedCells,
+                    cells: allocation.selectedCells.map(cell => ({
+                        cell_start: cell.cell_start,
+                        cell_end: cell.cell_end,
+                        emergency_reserve_port: cell.emergency_reserve_port,
+                        emergency_reserve_state: cell.emergency_reserve_state
+                    })),
                     allocations
                 }
             };
         }
         catch (error) {
             database.exec('ROLLBACK');
-            logger.error('Cellular port lease failed', {
+            logger.error('Sibling-pair cell lease failed', {
                 error: error.message
             });
 
@@ -4541,7 +6590,7 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
-    function releaseLease(blockId) {
+    function releaseLeaseLocally(blockId) {
         if (!blockId) {
             return {
                 status: 400,
@@ -4604,9 +6653,14 @@ function createPortAllocator(database, config, logger) {
                 WHERE block_id = ?
             `).run(now, blockId);
 
+            recordLifecycleEvent(database, block.instance_id, 'port_lease_released', {
+                block_id: blockId,
+                released_at: now
+            }, now);
+
             database.exec('COMMIT');
 
-            logger.info('Cellular port lease released', {
+            logger.info('Sibling-pair cell lease released', {
                 block_id: blockId,
                 instance_id: block.instance_id
             });
@@ -4618,7 +6672,7 @@ function createPortAllocator(database, config, logger) {
                     instance_id: block.instance_id,
                     lease_state: 'released',
                     released_at: now,
-                    allocation_strategy: 'cellular_non_contiguous',
+                    allocation_strategy: ALLOCATION_STRATEGY,
                     message: 'BUGHUB lease records were released. The allocator does not terminate or close processes directly.',
                     note: 'If an unrelated process still holds a port, it must be stopped through its own controlled lifecycle procedure before that port can be leased again.'
                 }
@@ -4626,7 +6680,7 @@ function createPortAllocator(database, config, logger) {
         }
         catch (error) {
             database.exec('ROLLBACK');
-            logger.error('Cellular port release failed', {
+            logger.error('Sibling-pair cell release failed', {
                 error: error.message
             });
 
@@ -4639,20 +6693,99 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
+    /*
+     * The dominant releases ports, so a subsidiary defers release
+     * directly to the dominant too. A legacy block that only exists locally
+     * (leased before the hierarchy was determined) is released
+     * locally only if the dominant does not know it. Release is
+     * allowed even under a declared-vs-verified mismatch: freeing
+     * ports through the verified path cannot create a collision.
+     * Returns a plain result locally, or a Promise when deferring.
+     */
+    function releaseLease(blockId) {
+        if (!isSubsidiary || !blockId) {
+            return releaseLeaseLocally(blockId);
+        }
+
+        return (async () => {
+            const deferred = await deferToDominant('releaseLease', {},
+                client => client.releaseLease(blockId));
+
+            if (deferred.status === 404
+                && getLeaseLocally(blockId).status === 200) {
+                const local = releaseLeaseLocally(blockId);
+
+                return {
+                    status: local.status,
+                    body: {
+                        ...local.body,
+                        released_locally_legacy_block: true,
+                        hierarchy: hierarchySummary()
+                    }
+                };
+            }
+
+            return deferred;
+        })();
+    }
+
     return {
         listLeases,
         getLease,
         requestLease,
         verifyLease,
-        releaseLease
+        releaseLease,
+        describePair,
+        describeHierarchy,
+        hierarchy: hierarchySummary(),
+        bugworldYear,
+        recordDbpaBump(bump) {
+            return recordDbpaBump(database, bump, new Date().toISOString());
+        }
     };
 }
 
 module.exports = {
-    createPortAllocator
+    createPortAllocator,
+    CELL_SIZE,
+    USABLE_PORTS_PER_CELL,
+    MAX_PAIRS,
+    MAX_CELLS_PER_INSTANCE,
+    MAX_SERVICES_PER_INSTANCE,
+    ALLOCATION_STRATEGY,
+    DEFAULT_BUGWORLD_YEAR,
+    CANONICAL_SERVICES,
+    orchestratorEndingForYear,
+    canonicalRootServices,
+    canonicalServicesForPair,
+    isValidPairIndex,
+    siblingPairPorts,
+    siblingPairTable,
+    reservedSiblingPorts,
+    isReservedSiblingPort,
+    isEmergencyReservePort,
+    cellsForPair,
+    usablePortsInCell,
+    isLeasableCellPort,
+    dbpaSequence,
+    resolveDbpaPort,
+    determineHierarchy,
+    scanMachineHierarchy,
+    verifiedPair,
+    isValidScenarioTwoInstanceCount,
+    SCENARIO_TWO_MIN_INSTANCES,
+    SCENARIO_TWO_MAX_INSTANCES,
+    hierarchyMismatch,
+    normalizeDeclaredHierarchy,
+    createHttpDominantClient,
+    ensureV22Schema,
+    seedReservations,
+    recordHierarchy,
+    recordLifecycleEvent,
+    recordDbpaBump
 };
 '@
-Write-NewFile -Path (Join-Path $BugHubSrcRoot 'portAllocator.js') -Content $AllocatorJs
+Write-TextFile -Path (Join-Path $BugHubSrcRoot 'portAllocator.js') -Content $AllocatorJs
 
 Write-Section "Writing the control service's health-check page"
 $HealthJs = @'
@@ -5549,10 +7682,11 @@ Write-NewFile -Path (Join-Path $BugHubSrcRoot 'main.js') -Content $MainJs
 
 
 # ---------------------------------------------------------------------------
-# OVERLAY portAllocator v2.2 drafts: downward six cells, zero-reserve,
+# OVERLAY portAllocator v2.2 drafts: downward five cells, zero-reserve,
 # DBPA recording, leases through bugbase.db. Copied from
-# ..\orchestrator\ when present; otherwise embedded older allocator
-# remains - STUB fallback for standalone use, flagged in the warning.
+# ..\orchestrator\ when present; otherwise the REAL v2.2 allocator
+# embedded above (byte-identical to orchestrator/portAllocator.v2.2-
+# draft.js, RUN4 2026-12-20) is used - no stub, standalone-safe.
 # ---------------------------------------------------------------------------
 $OrchDraftDir = $null
 if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
@@ -5575,7 +7709,14 @@ if ($OrchDraftDir -and (Test-Path -LiteralPath (Join-Path $OrchDraftDir 'portAll
     }
     Write-Ok 'portAllocator v2.2 draft overlay applied (downward cells, bugbase.db leases).'
 } else {
-    Write-Warn 'portAllocator v2.2 drafts not found beside this script; embedded older allocator kept (STUB for standalone use).'
+    $allocatorPath = Join-Path $BugHubSrcRoot 'portAllocator.js'
+    if (Test-Path -LiteralPath $allocatorPath) {
+        $allocatorText = [System.IO.File]::ReadAllText($allocatorPath)
+        $allocatorBase = 5000 + $Script:OrchYearEnding
+        $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
+        [System.IO.File]::WriteAllText($allocatorPath, $allocatorText, (New-Object System.Text.UTF8Encoding($false)))
+    }
+    Write-Ok 'portAllocator: real v2.2 allocator embedded in this script used (five downward cells, bugbase.db leases); no overlay beside script needed.'
 }
 
 # ---------------------------------------------------------------------------
@@ -5596,14 +7737,29 @@ if ($QuietTenancy) {
 } else {
 Write-Section "Step 4 of 6 - Installing the control service's extra pieces"
 $env:BUGHUB_ROOT = $BugHubRoot
-Push-Location $BugHubSrcRoot
-try {
-    & npm install
-    if ($LASTEXITCODE -ne 0) { Write-Fatal "The control service's extra pieces could not be installed. Please check that this computer is connected to the internet, then run the installer again. If it fails a second time, stop and ask for help." }
-} finally {
-    Pop-Location
+$packageJsonPath = Join-Path $BugHubSrcRoot 'package.json'
+$hasDependencies = $false
+if (Test-Path -LiteralPath $packageJsonPath) {
+    try {
+        $packageJson = Get-Content -LiteralPath $packageJsonPath -Raw | ConvertFrom-Json
+        foreach ($section in @('dependencies', 'devDependencies')) {
+            $deps = $packageJson.$section
+            if ($deps -and @($deps.PSObject.Properties).Count -gt 0) { $hasDependencies = $true }
+        }
+    } catch { $hasDependencies = $true }
 }
-Write-Ok 'Extra pieces installed (none were needed, so this was quick).'
+if (-not $hasDependencies) {
+    Write-Ok 'Extra pieces: package.json declares no dependencies, so npm install is skipped entirely (nothing to fetch, no audit/fund noise).'
+} else {
+    Push-Location $BugHubSrcRoot
+    try {
+        & npm install --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { Write-Fatal "The control service's extra pieces could not be installed. Please check that this computer is connected to the internet, then run the installer again. If it fails a second time, stop and ask for help." }
+    } finally {
+        Pop-Location
+    }
+    Write-Ok 'Extra pieces installed (npm install --no-audit --no-fund).'
+}
 
 Write-Section 'Test-running the control service without starting it'
 Push-Location $BugHubSrcRoot
@@ -5686,6 +7842,7 @@ $RecordPtsJson = @"
 {
   "databasePath": "$BugHubDbPathJson",
   "instanceId": "$InstanceId",
+  "rootPath": "$DbugRootJson",
   "nodeBaseName": "$GuidBA",
   "nodeClassification": "$UbiNodeType",
   "ptsPath": "$PtsPathJson",
@@ -5703,6 +7860,7 @@ $RecordPtsUciJson = @"
 {
   "databasePath": "$BugHubDbPathJson",
   "instanceId": "$InstanceId",
+  "rootPath": "$DbugRootJson",
   "nodeBaseName": "$GuidCA",
   "nodeClassification": "$UciNodeType",
   "ptsPath": "$UciPtsPathJson",
@@ -5723,15 +7881,19 @@ Write-Info 'Next: writing your servers'' files (Grade 0.1 materialised), then ac
 # ---------------------------------------------------------------------------
 # STEP 6 - WRITE server.py, START IT ON 5005, VERIFY (bash: R-07 step 6)
 #   server.py is the real protocol server (OPEN-01, settled 2026-12-07
-#   from the dsa_1 file): raw TCP, one JSON message per connection with
-#   a 4-byte big-endian length prefix, replies framed the same way. It
+#   from the dsa_1 file): DUAL protocol on one port (RUN4 fix
+#   2026-12-20, ported verbatim from the .sh): legacy framed TCP (one
+#   JSON message per connection, 4-byte big-endian length prefix) AND
+#   HTTP GET /health + POST /mcp, with boss heartbeat. The previous
+#   .ps1 embed was framed-TCP only, so the UCI HTTP /health check
+#   could never pass. It
 #   binds 127.0.0.1:5005 first, falling back to 2020, then 2010, then
 #   2000 (v2 working draft, PENDING LOCK, 2026-12-08); 2005 is the final
 #   anchor, kept separate. It answers {"status": "ok", "port": <bound
 #   port>}, or {"status": "ata_complete", "port": <bound port>} for
 #   FORCE_ATA_CLI. This is NOT standard MCP JSON-RPC. No other actions
-#   are invented. The file below is reused VERBATIM from the bash
-#   installer.
+#   are invented. The file below is byte-identical to the .sh embed
+#   (UBI and UCI copies byte-identical to each other, Grade 0 + PSP).
 # ---------------------------------------------------------------------------
 Write-Section "Step 6 of 6 - Writing your server's file"
 $ServerPyPath = $PtsPath
@@ -5743,11 +7905,19 @@ Adapted from the real server.py at
 C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
 (the dsa_1 node server, uploaded by Douglas 2026-12-07).
 
-PROTOCOL (in plain words): this is NOT standard MCP JSON-RPC. It is a
-plain TCP server. Each message is a JSON object with a 4-byte big-endian
-length in front of it, and each reply is sent back the same way (a
-4-byte length, then JSON). One connection carries one message; the
-server answers and closes the connection.
+PROTOCOL (in plain words): dual protocol on one port (2026-12-18).
+Legacy: plain TCP, each message a JSON object with a 4-byte big-endian
+length in front of it, each reply framed the same way, one message per
+connection (the original dsa_1 protocol, unchanged). HTTP: GET /health
+returns this node's JSON identity (status ok, node UBI, unelevated,
+canonical 2005, ending 05), POST /mcp answers JSON-RPC initialize/ping,
+OPTIONS/CORS headers are sent so the dashboard can poll from a browser.
+BOSS HEARTBEAT (Douglas ruling 2026-12-18): at startup this server
+pings its boss in the Bughub Orchestrator to register its existence,
+then heartbeats every BUGWORLD_HEARTBEAT_SECONDS (default 15) to
+POST /bughub/v1/mcp-servers/heartbeat; the Orchestrator records
+last-seen/status in bugbase.db. Boss address from
+BUGWORLD_ORCHESTRATOR_URL or BUGWORLD_ORCHESTRATOR_PORT.
 
 PORTS: this server listens on 127.0.0.1. It tries port 5005 first; if
 5005 is already in use, it falls back in order 2020, then 2010, then
@@ -5780,8 +7950,7 @@ goes stale (three missed beats) and the activation is then
 presumed_stopped -- last-seen preserved, certainty never claimed.
 Recording is best-effort: a database failure is logged and never stops
 the server serving. health_endpoint is recorded truthfully as
-tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
-endpoint and none is invented.
+http://127.0.0.1:<port>/health (HTTP health added 2026-12-18).
 
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
@@ -5800,8 +7969,13 @@ import signal
 import socket
 import sqlite3
 import threading
+import time
+import urllib.request
 import uuid
 from datetime import datetime, timezone
+
+STARTED_AT = None  # set in main()
+BOUND_PORT = None   # set in main()
 
 LISTEN_HOST = "127.0.0.1"
 
@@ -5845,9 +8019,13 @@ def psp_resolve():
         workspace, ".secrets", "bugworld_session_vault.json"))
     runtime = _psp_read_json(os.path.join(
         workspace, "config", "bugworld-runtime.json")) or {}
-    ba = env = ca = None
+    # Runtime config first (RUN4 repair fix: stale sessions from a
+    # previous install remain, and picking the first guid_ca.json
+    # made a repaired UCI resolve as UBI on the UBI port).
+    ba, ca, env = (runtime.get("guid_ba"), runtime.get("guid_ca"),
+                   runtime.get("env"))
     sessions = os.path.join(workspace, "sessions")
-    if os.path.isdir(sessions):
+    if not ca and os.path.isdir(sessions):
         for b in sorted(os.listdir(sessions)):
             b_dir = os.path.join(sessions, b)
             if not os.path.isdir(b_dir):
@@ -6022,7 +8200,7 @@ class ActivationRecorder:
                     " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
                     "         'ready', 'healthy', ?, ?, 'running')",
                     (self.activation_id, pts_id, self.port,
-                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     "http://%s:%d/health" % (LISTEN_HOST, self.port),
                      node_base_name, os.getpid(), now, now, now))
                 conn.commit()
             finally:
@@ -6092,6 +8270,139 @@ class ActivationRecorder:
                   flush=True)
 
 
+def identity():
+    canonical = 2004 if NODE_ROLE == "UCI" else 2005
+    ending = 4 if NODE_ROLE == "UCI" else 5
+    return {
+        "status": "ok", "service": "activate-%s-node" % NODE_ROLE.lower(),
+        "node": NODE_ROLE,
+        "elevation": "unelevated", "mode": "activate",
+        "phase": "pre-foundation", "host": LISTEN_HOST, "port": BOUND_PORT,
+        "canonical_port": canonical, "port_ending": ending,
+        "port_ending_label": "%02d" % ending,
+        "pid": os.getpid(), "started_at": STARTED_AT,
+        "instance_id": os.environ.get("BUGWORLD_INSTANCE_ID"),
+        "guid_ba": os.environ.get("GUID_BA") or PSP.get("guid_ba"),
+        "guid_ca": os.environ.get("GUID_CA") or PSP.get("guid_ca"),
+        "env": PSP.get("env"), "bugworld_year": PSP.get("bugworld_year"),
+    }
+
+
+def boss_url():
+    url = os.environ.get("BUGWORLD_ORCHESTRATOR_URL")
+    if url:
+        return url.rstrip("/")
+    port = os.environ.get("BUGWORLD_ORCHESTRATOR_PORT") or \
+        PSP.get("orchestrator_port")
+    if port:
+        return "http://127.0.0.1:%s" % port
+    return None
+
+
+def ping_boss(event):
+    """Registration ping / heartbeat to the boss Orchestrator."""
+    base = boss_url()
+    if not base:
+        return
+    payload = dict(identity())
+    payload.update({"event": event, "health": "ok",
+                    "server_key": "%s:%s" % (NODE_ROLE, BOUND_PORT)})
+    try:
+        req = urllib.request.Request(
+            base + "/bughub/v1/mcp-servers/heartbeat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            resp.read()
+        print("boss %s ok -> %s" % (event, base), flush=True)
+    except Exception as exc:  # heartbeat must never stop serving
+        print("boss %s failed: %r" % (event, exc), flush=True)
+
+
+def boss_heartbeat_loop(stop_event):
+    try:
+        interval = float(os.environ.get("BUGWORLD_HEARTBEAT_SECONDS", "15"))
+    except ValueError:
+        interval = 10.0
+    if interval <= 0:
+        interval = 15.0
+    ping_boss("register")
+    while not stop_event.wait(interval):
+        ping_boss("heartbeat")
+
+
+CORS_HEADERS = (
+    "Access-Control-Allow-Origin: *\r\n"
+    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+    "Access-Control-Allow-Headers: Content-Type\r\n"
+)
+
+
+def send_http(conn, code, obj):
+    body = json.dumps(obj).encode("utf-8")
+    head = ("HTTP/1.1 %d OK\r\nContent-Type: application/json\r\n"
+            "Content-Length: %d\r\n%sConnection: close\r\n\r\n"
+            % (code, len(body), CORS_HEADERS)).encode("utf-8")
+    conn.sendall(head + body)
+
+
+def handle_http(conn, first):
+    data = first
+    while b"\r\n\r\n" not in data and len(data) < 65536:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    lines = head.decode("utf-8", "replace").split("\r\n")
+    parts = lines[0].split(" ") if lines else []
+    method = parts[0] if parts else ""
+    path = (parts[1] if len(parts) > 1 else "/").split("?")[0]
+    length = 0
+    for line in lines[1:]:
+        if line.lower().startswith("content-length:"):
+            try:
+                length = int(line.split(":", 1)[1].strip())
+            except ValueError:
+                length = 0
+    while len(body) < length:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        body += chunk
+    if method == "OPTIONS":
+        conn.sendall(("HTTP/1.1 204 No Content\r\n%s"
+                      "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                      % CORS_HEADERS).encode("utf-8"))
+        return
+    if method in ("GET", "HEAD") and path in ("/health", "/"):
+        send_http(conn, 200, identity())
+        return
+    if method == "POST" and path == "/mcp":
+        try:
+            msg = json.loads(body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            msg = {}
+        mid = msg.get("id") if isinstance(msg, dict) else None
+        m = msg.get("method") if isinstance(msg, dict) else None
+        if m == "initialize":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "result": {
+                "protocolVersion": "pre-foundation-stub",
+                "serverInfo": {"name": "activate-ubi-node",
+                               "version": "0.1.0"},
+                "capabilities": {}, "bugworld": identity()}})
+        elif m == "ping":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid,
+                                  "result": identity()})
+        else:
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "error": {
+                "code": -32601,
+                "message": "Method not found (pre-foundation stub)"}})
+        return
+    send_http(conn, 404, {"status": "not_found",
+                          "service": "activate-ubi-node", "path": path})
+
+
 def bind_first_available():
     for port in BOOTSTRAP_PORTS:
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -6106,15 +8417,21 @@ def bind_first_available():
 
 
 def main():
+    global STARTED_AT, BOUND_PORT
+    STARTED_AT = utc_now()
     server, port = bind_first_available()
     if server is None:
         print("UNELEVATED_%s could not bind any bootstrap port %s" % (NODE_ROLE, BOOTSTRAP_PORTS), flush=True)
         raise SystemExit(1)
     server.listen(5)
     server.settimeout(0.5)
+    BOUND_PORT = port
     recorder = ActivationRecorder(port)
     recorder.activate()
     stopping = threading.Event()
+    # Boss registration ping + heartbeat (2026-12-18).
+    threading.Thread(target=boss_heartbeat_loop, args=(stopping,),
+                     name="ubi-boss-heartbeat", daemon=True).start()
 
     def handle_signal(signum, frame):
         stopping.set()
@@ -6136,8 +8453,21 @@ def main():
                     # empty connection killed the server.)
                     print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
                     continue
+                if data[:4] in (b"GET ", b"POST", b"OPTI", b"HEAD"):
+                    handle_http(conn, data)
+                    continue
                 try:
+                    while len(data) < 4:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     length = int.from_bytes(data[:4], "big")
+                    while len(data) < 4 + length:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     request = json.loads(data[4:4 + length].decode("utf-8"))
                 except (ValueError, IndexError, UnicodeDecodeError) as exc:
                     # Bad message: close that connection and keep serving.
@@ -6208,7 +8538,21 @@ $UbiLog = Join-Path $BugworldLogsRoot 'ubi-server.log'
 # service above - errors go to their own file, not the same one as
 # normal output.
 $UbiErrorLog = Join-Path $BugworldLogsRoot 'ubi-server-error.log'
-$UbiProcess = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $ServerPyPath -RedirectStandardOutput $UbiLog -RedirectStandardError $UbiErrorLog -WindowStyle Hidden -PassThru
+# Env parity with the .sh launch (RUN4): boss heartbeat + identity.
+$savedEnv = @{}
+foreach ($envName in @('BUGWORLD_ORCHESTRATOR_PORT','BUGWORLD_INSTANCE_ID','GUID_BA','GUID_CA','BUGWORLD_HEARTBEAT_SECONDS','BUGWORLD_UBI_PORT','BUGWORLD_NODE_ROLE')) { $savedEnv[$envName] = [Environment]::GetEnvironmentVariable($envName) }
+$env:BUGWORLD_ORCHESTRATOR_PORT = "$($Script:OrchestratorPort)"
+$env:BUGWORLD_INSTANCE_ID = $InstanceId
+$env:GUID_BA = $GuidBA
+$env:GUID_CA = $GuidCA
+if ([string]::IsNullOrWhiteSpace($env:BUGWORLD_HEARTBEAT_SECONDS)) { $env:BUGWORLD_HEARTBEAT_SECONDS = '15' }
+$env:BUGWORLD_UBI_PORT = "$($Script:UbiPort)"
+$env:BUGWORLD_NODE_ROLE = 'UBI'
+try {
+    $UbiProcess = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $ServerPyPath -RedirectStandardOutput $UbiLog -RedirectStandardError $UbiErrorLog -WindowStyle Hidden -PassThru
+} finally {
+    foreach ($envName in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($envName, $savedEnv[$envName]) }
+}
 [System.IO.File]::WriteAllText($UbiPidFile, "$($UbiProcess.Id)", (New-Object System.Text.UTF8Encoding($false)))
 Write-Ok "Your server is running (its process number is in $UbiPidFile; its log is at $UbiLog, errors at $UbiErrorLog)"
 
@@ -6267,7 +8611,13 @@ Remove-Item -LiteralPath $UbiProbePath -Force -ErrorAction SilentlyContinue
 if (-not $UbiStarted) {
     Write-Fatal "Your server started but did not answer within 30 seconds. Its logs are at $UbiLog and $UbiErrorLog - please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
 }
-Write-Ok "Your server answers on port $UbiBoundPort"
+Write-Ok "Your server answers on port $UbiBoundPort (legacy framed protocol)"
+try {
+    $null = Invoke-RestMethod -Uri "http://127.0.0.1:$UbiBoundPort/health" -UseBasicParsing -Method Get -TimeoutSec 5 -ErrorAction Stop
+    Write-Ok "Unelevated UBI HTTP health answers: http://127.0.0.1:$UbiBoundPort/health (dual-protocol server.py)"
+} catch {
+    Write-Fatal "Your server answered the legacy framed protocol but not HTTP /health on port $UbiBoundPort. Its logs are at $UbiLog and $UbiErrorLog."
+}
 try {
     $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -UseBasicParsing -Method Get -TimeoutSec 5 -ErrorAction Stop
 } catch {
@@ -6324,8 +8674,43 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
     } else {
         $UciLog = Join-Path $ClientLogsRoot 'uci-server.log'
         $UciErrorLog = Join-Path $ClientLogsRoot 'uci-server-error.log'
-        $uciProc = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $UciPtsPath -RedirectStandardOutput $UciLog -RedirectStandardError $UciErrorLog -PassThru -WindowStyle Hidden
-        Set-Content -LiteralPath $UciPidFile -Value $uciProc.Id
+        # Env parity with the .sh UCI launch (RUN4): BUGWORLD_UCI_PORT,
+        # boss Orchestrator port, instance id, GUIDs, heartbeat.
+        $savedUciEnv = @{}
+        foreach ($envName in @('BUGWORLD_UCI_PORT','BUGWORLD_ORCHESTRATOR_PORT','BUGWORLD_INSTANCE_ID','GUID_BA','GUID_CA','BUGWORLD_HEARTBEAT_SECONDS','BUGWORLD_NODE_ROLE')) { $savedUciEnv[$envName] = [Environment]::GetEnvironmentVariable($envName) }
+        $env:BUGWORLD_UCI_PORT = "$UciPort"
+        $env:BUGWORLD_NODE_ROLE = 'UCI'
+        $env:BUGWORLD_ORCHESTRATOR_PORT = "$($Script:OrchestratorPort)"
+        $env:BUGWORLD_INSTANCE_ID = $InstanceId
+        $env:GUID_BA = $GuidBA
+        $env:GUID_CA = $GuidCA
+        if ([string]::IsNullOrWhiteSpace($env:BUGWORLD_HEARTBEAT_SECONDS)) { $env:BUGWORLD_HEARTBEAT_SECONDS = '15' }
+        try {
+            $uciProc = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $UciPtsPath -RedirectStandardOutput $UciLog -RedirectStandardError $UciErrorLog -PassThru -WindowStyle Hidden
+        } finally {
+            foreach ($envName in $savedUciEnv.Keys) { [Environment]::SetEnvironmentVariable($envName, $savedUciEnv[$envName]) }
+        }
+        # Pid file: UTF-8 without BOM, like every other pid file (RUN4;
+        # Set-Content encoding varies by PowerShell edition).
+        [System.IO.File]::WriteAllText($UciPidFile, "$($uciProc.Id)", (New-Object System.Text.UTF8Encoding($false)))
+        # Bound-port log reading (RUN4, parity with UBI): the port the
+        # server actually bound, from its listening line, is the port
+        # health-checked and recorded - not merely the requested port.
+        $UciBoundPort = ''
+        for ($attempt = 1; $attempt -le 30; $attempt++) {
+            if (Test-Path -LiteralPath $UciLog) {
+                $match = Select-String -LiteralPath $UciLog -Pattern 'listening on 127.0.0.1:([0-9]+)' | Select-Object -First 1
+                if ($match) { $UciBoundPort = $match.Matches.Groups[1].Value; break }
+            }
+            Start-Sleep -Seconds 1
+        }
+        if ([string]::IsNullOrWhiteSpace($UciBoundPort)) {
+            Write-Fatal "The unelevated UCI server started but did not say which port it is on (node remains Grade 0.1). Its logs are at $UciLog and $UciErrorLog."
+        }
+        if ($UciBoundPort -ne "$UciPort") {
+            Write-Warn "Unelevated UCI bound port $UciBoundPort instead of requested $UciPort; health check and records use the bound port."
+            $UciPort = [int]$UciBoundPort
+        }
         for ($attempt = 1; $attempt -le 30; $attempt++) {
             try {
                 $null = Invoke-RestMethod -Uri "http://127.0.0.1:$UciPort/health" -UseBasicParsing -Method Get -TimeoutSec 2 -ErrorAction Stop
@@ -6333,7 +8718,7 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
                 break
             } catch { Start-Sleep -Seconds 1 }
         }
-        if (-not $UciStarted) { Write-Fatal "The unelevated UCI server did not answer on port $UciPort within 30 seconds (node remains Grade 0.1). Its logs are at $UciLog and $UciErrorLog." }
+        if (-not $UciStarted) { Write-Fatal "The unelevated UCI server did not answer HTTP /health on bound port $UciPort within 30 seconds (node remains Grade 0.1). Its logs are at $UciLog and $UciErrorLog." }
         Write-Ok "Unelevated UCI activated on 127.0.0.1:$UciPort (pid $($uciProc.Id)); boss heartbeat 15s to Orchestrator $($Script:OrchestratorPort)"
         $UciGrade = '0.2'
         Record-Grade0 -Node 'UCI' -Grade '0.2' -Evidence "activated: server verified running, health http://127.0.0.1:$UciPort/health (Grade 0.2)"

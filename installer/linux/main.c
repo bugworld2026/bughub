@@ -4,12 +4,26 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <errno.h>
 #include <sys/wait.h>
 #include <limits.h>
 #include "scripts.h"
+/* RUN4: unbuffered line read (stdio buffering can swallow input
+   meant for the script prompts); Enter alone never closes. */
+static int read_line_raw(char*buf,int size){
+ int n=0; char ch;
+ while(n<size-1){
+  ssize_t r=read(0,&ch,1);
+  if(r<=0) break;
+  if(ch=='\n') break;
+  buf[n++]=ch;
+ }
+ buf[n]='\0';
+ return n;
+}
 static int write_file(const char*path,const unsigned char*data,unsigned int len){
  FILE*f=fopen(path,"wb"); if(!f){perror(path);return 1;}
  if(fwrite(data,1,len,f)!=len){perror("write");fclose(f);return 1;}
@@ -27,8 +41,8 @@ int main(int argc,char**argv){
  }
  if(!mode){
   printf("  [1] Install BUGWORLD (initialize)\n  [2] Delete BUGWORLD project\n  [Q] Quit\nChoice: ");
-  char line[64]; if(!fgets(line,sizeof line,stdin)) return 0;
-  if(line[0]=='2') mode="delete"; else if(line[0]=='1'||line[0]=='\n') mode="install";
+  char line[64]; read_line_raw(line,sizeof line);
+  if(line[0]=='2') mode="delete"; else if(line[0]=='1'||line[0]=='\0') mode="install";
   else {printf("Quit.\n");return 0;}
  }
  char dir[]="/tmp/bugworld-installer-XXXXXX";
@@ -48,5 +62,18 @@ int main(int argc,char**argv){
  if(pid==0){execvp("bash",args);perror("bash");_exit(1);}
  int status=0; waitpid(pid,&status,0);
  unlink(init); unlink(del); rmdir(dir);
- return WIFEXITED(status)?WEXITSTATUS(status):1;
+ int code=WIFEXITED(status)?WEXITSTATUS(status):1;
+ printf("\nBUGWORLD %s finished with exit code %d.\n",mode,code);
+ if(n==0 && isatty(0)){
+  /* RUN4 parity: Enter alone does not close the terminal. */
+  for(;;){
+   char line[64];
+   printf("Type CLOSE and press Enter to close this window (Enter alone keeps it open): ");
+   fflush(stdout);
+   read_line_raw(line,sizeof line);
+   if(!strcasecmp(line,"CLOSE")) break;
+   printf("Still open. Type CLOSE when you have finished reading.\n");
+  }
+ }
+ return code;
 }
