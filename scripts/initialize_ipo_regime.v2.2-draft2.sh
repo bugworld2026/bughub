@@ -1004,6 +1004,9 @@ HIERARCHY_CHECK=false
 MACHINE_SCAN_ONLY=false
 SCAN_TOP_KIND=""
 SCAN_TOP_PATH=""
+SCAN_AUTHORITY_KIND=""
+SCAN_AUTHORITY_PATH=""
+SCAN_AUTHORITY_REASON=""
 CHECK_PROJECT_PATH=""
 CHILD_TENANCY=false
 CONFIRMED=false
@@ -1561,6 +1564,75 @@ if top_kind == "ambiguous_multiple":
           "a ruling." % len(outers))
 print("SCAN_TOP_KIND=%s" % top_kind)
 print("SCAN_TOP_PATH=%s" % top_path)
+
+# Dominance ruling (Douglas, 2026-12-20): a folder found by scan is
+# NOT dominant merely for existing. An existing top is port-leasing
+# authority only if its Orchestrator is running/healthy (health body
+# bughub_root must match this candidate, so another install answering
+# on the same port cannot impersonate it) or the user explicitly
+# confirms it via BUGWORLD_CONFIRM_EXISTING_TOP=<path> (or =1 when
+# exactly one candidate). Otherwise it is a stale-folder warning and
+# a new install stands as its own dominant.
+import datetime, json, urllib.request
+def declared_port(kind, path):
+    for rel in (".bughub/config/bughub.json", ".bughub/config.json"):
+        try:
+            c = json.load(open(os.path.join(path, rel)))
+            p = (c.get("control") or {}).get("listen_port") or c.get("orchestrator_port")
+            if p:
+                return int(p)
+        except Exception:
+            pass
+    yy = datetime.date.today().year % 100
+    return 2000 + yy if kind == "root_pair" else 5000 + yy
+def orchestrator_healthy(kind, path):
+    port = declared_port(kind, path)
+    try:
+        with urllib.request.urlopen(
+                "http://127.0.0.1:%d/bughub/v1/health" % port, timeout=2) as r:
+            body = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception:
+        return False, port
+    want = os.path.normcase(os.path.abspath(os.path.join(path, ".bughub")))
+    got = os.path.normcase(os.path.abspath(str(body.get("bughub_root") or "")))
+    return (body.get("status") == "ok" and got == want), port
+tops = [(k, p) for k, p in candidates if k in ("root_pair", "scenario_two_outer")]
+healthy = []
+for kind, path in tops:
+    ok, port = orchestrator_healthy(kind, path)
+    print("SCAN_CANDIDATE_HEALTH=%s %s port=%d %s"
+          % (kind, path, port, "healthy" if ok else "not-running"))
+    if ok:
+        healthy.append((kind, path))
+    else:
+        print("  WARNING: stale Bug World folder at %s - its Orchestrator "
+              "is not running/healthy, so it is NOT given dominance." % path)
+confirm = os.environ.get("BUGWORLD_CONFIRM_EXISTING_TOP", "").strip()
+confirmed = None
+if confirm:
+    if confirm == "1" and len(tops) == 1:
+        confirmed = tops[0]
+    else:
+        for kind, path in tops:
+            if os.path.normcase(os.path.abspath(confirm)) == os.path.normcase(os.path.abspath(path)):
+                confirmed = (kind, path)
+authority_kind, authority_path, authority_reason = "none", "", "none"
+healthy_roots = [p for k, p in healthy if k == "root_pair"]
+healthy_outers = [p for k, p in healthy if k == "scenario_two_outer"]
+if confirmed:
+    authority_kind, authority_path = confirmed
+    authority_reason = "user-confirmed"
+elif healthy_roots:
+    authority_kind, authority_path, authority_reason = "root_pair", healthy_roots[0], "healthy"
+elif len(healthy_outers) == 1:
+    authority_kind, authority_path, authority_reason = "scenario_two_outer", healthy_outers[0], "healthy"
+elif len(healthy_outers) > 1:
+    authority_kind, authority_reason = "ambiguous_healthy", "ambiguous-healthy"
+elif tops:
+    authority_reason = "stale-only"
+print("SCAN_AUTHORITY_KIND=%s" % authority_kind)
+print("SCAN_AUTHORITY_PATH=%s" % authority_path)
+print("SCAN_AUTHORITY_REASON=%s" % authority_reason)
 EOF_MACHINE_SCAN
 }
 
@@ -1577,10 +1649,17 @@ run_machine_scan() {
     printf '%s\n' "$_scan_out"
     SCAN_TOP_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_KIND=//p' | tail -1)"
     SCAN_TOP_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_PATH=//p' | tail -1)"
-    case "$SCAN_TOP_KIND" in
-        root_pair) log_info "Scan verdict: root pair at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
-        scenario_two_outer) log_info "Scan verdict: scenario-two outer at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
-        ambiguous_multiple) log_warn "Scan verdict: multiple scenario-two outers, no root pair — authority ambiguous." ;;
+    SCAN_AUTHORITY_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_AUTHORITY_KIND=//p' | tail -1)"
+    SCAN_AUTHORITY_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_AUTHORITY_PATH=//p' | tail -1)"
+    SCAN_AUTHORITY_REASON="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_AUTHORITY_REASON=//p' | tail -1)"
+    # Douglas ruling 2026-12-20: existence is not dominance. Only a
+    # healthy running Orchestrator, or explicit user confirmation
+    # (BUGWORLD_CONFIRM_EXISTING_TOP), makes an existing top the
+    # port-leasing authority; stale folders are warnings only.
+    case "$SCAN_AUTHORITY_REASON" in
+        healthy|user-confirmed) log_info "Scan verdict: existing top at $SCAN_AUTHORITY_PATH ($SCAN_AUTHORITY_KIND, $SCAN_AUTHORITY_REASON) is the port-leasing authority." ;;
+        ambiguous_healthy) log_warn "Scan verdict: multiple healthy scenario-two outers - authority ambiguous." ;;
+        stale-only) log_warn "Scan verdict: stale Bug World folder(s) found but none running/healthy or user-confirmed - NOT given dominance; a new install stands as its own dominant." ;;
         *) log_info "Scan verdict: no existing top found within the scan bound." ;;
     esac
 }
@@ -1648,8 +1727,10 @@ resolve_fork() {
             log_ok "Hierarchy check complete. Nothing has been changed."
             exit 0
         fi
-        if [ "$SCAN_TOP_KIND" = "scenario_two_outer" ]; then
-            log_warn "Scan found scenario-two top at $SCAN_TOP_PATH; installing a root pair makes the root the new top / port-leasing authority and that outer its subsidiary in principle (its manifest will be stale — flagged, no demotion protocol yet)."
+        if [ "$SCAN_AUTHORITY_KIND" = "scenario_two_outer" ]; then
+            log_warn "Scan found healthy/confirmed scenario-two top at $SCAN_AUTHORITY_PATH; installing a root pair makes the root the new top / port-leasing authority and that outer its subsidiary in principle (its manifest will be stale - flagged, no demotion protocol yet)."
+        elif [ "$SCAN_AUTHORITY_REASON" = "stale-only" ]; then
+            log_warn "Scan found stale Bug World folder(s) only; none is given dominance over this root install."
         fi
         # Script test: does the pair already exist at the root?
         if [ -e "$DBUG_ROOT" ] && [ -e "$BUGHUB_ROOT" ]; then
@@ -2614,12 +2695,14 @@ run_project_parent() {
     # on the machine is the port-leasing authority even if it is not
     # an ancestor of the chosen location. Ambiguous multiple outers
     # with no root pair fail closed before anything is created.
-    if [ "$SCAN_TOP_KIND" = "ambiguous_multiple" ]; then
-        log_fatal "Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed; this needs a ruling / tidy-up first."
+    if [ "$SCAN_AUTHORITY_KIND" = "ambiguous_healthy" ]; then
+        log_fatal "Machine scan found multiple healthy scenario-two outers and no healthy root pair, so the port-leasing authority is ambiguous. Nothing has been changed; confirm one with BUGWORLD_CONFIRM_EXISTING_TOP=<path> or tidy up first."
     fi
-    if [ -z "$_senior_above" ] && [ -n "$SCAN_TOP_PATH" ] && [ "$SCAN_TOP_PATH" != "$PROJECT_ROOT" ]; then
-        _senior_above="$SCAN_TOP_PATH"
-        log_info "Machine scan: existing top at $SCAN_TOP_PATH ($SCAN_TOP_KIND) is the port-leasing authority; this project will be its subsidiary."
+    if [ -z "$_senior_above" ] && [ -n "$SCAN_AUTHORITY_PATH" ] && [ "$SCAN_AUTHORITY_PATH" != "$PROJECT_ROOT" ]; then
+        _senior_above="$SCAN_AUTHORITY_PATH"
+        log_info "Machine scan: existing top at $SCAN_AUTHORITY_PATH ($SCAN_AUTHORITY_KIND, $SCAN_AUTHORITY_REASON) is the port-leasing authority; this project will be its subsidiary."
+    elif [ -z "$_senior_above" ] && [ "$SCAN_AUTHORITY_REASON" = "stale-only" ]; then
+        log_warn "Machine scan found stale Bug World folder(s) (see warnings above); none is running/healthy or user-confirmed, so none is given dominance - this project stands as its own dominant."
     fi
     if [ -n "$_senior_above" ]; then
         _top_role="subsidiary"; _top_rank=1
@@ -2629,7 +2712,7 @@ run_project_parent() {
     else
         _top_role="dominant"; _top_rank=0
         _dominant_root="$PROJECT_ROOT/.bughub"; _dominant_port=""
-        log_info "Hierarchy: machine scan found no existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); flat sibling pairs defer directly to it."
+        log_info "Hierarchy: no healthy or user-confirmed existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); flat sibling pairs defer directly to it."
     fi
     if [ "$PORT_OFFSET" -ne 0 ]; then
         log_warn "Test hook: --port-offset $PORT_OFFSET shifts requested ports (live ports untouched)."

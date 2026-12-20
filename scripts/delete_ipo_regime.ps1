@@ -1,9 +1,9 @@
-# delete_ipo_regime.ps1 — Windows mirror of delete_ipo_regime.v2.2-draft2.sh
+# delete_ipo_regime.ps1 - Windows mirror of delete_ipo_regime.v2.2-draft2.sh
 # Douglas rulings 2026-12-18. Bugs are free !!!
 # Stops Orchestrator, unelevated UBI and unelevated UCI (ending 04) for every
 # instance, subsidiaries first, dominant last, then removes the project.
 # Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC1).
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 # ==============================================================================
 # delete_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),
 # PRE-FOUNDATION, WINDOWS / PowerShell port of
@@ -57,7 +57,7 @@
     BUGWORLD 2026 - Delete everything the IPO installer created (Windows).
 
 .DESCRIPTION
-    Deterministically deletes exactly two folders and everything inside them —
+    Deterministically deletes exactly two folders and everything inside them -
     the two folders you name (usually C:\dbug and C:\.bughub):
       <tenancy>    (the tenancy: folders, secret codes, sessions)
       <control>    (the control folder: settings, database, service files)
@@ -65,7 +65,7 @@
     Pass them as -DbugRoot / -BugHubRoot. If you do not pass them, the
     root pair C:\dbug + C:\.bughub is used. If you pass another pair, the
     root pair is left completely untouched: the guards below check the
-    folders YOU named, and this script deletes only those two folders —
+    folders YOU named, and this script deletes only those two folders -
     it is physically incapable of deleting the root pair when another
     pair was named, because it never names the root pair at all.
 
@@ -98,7 +98,7 @@
 
     INSTALL LOCATION (Douglas, 2026-12-10): the folders to delete are the
     ones named by -DbugRoot / -BugHubRoot (default the root pair). The
-    guards below validate the NAMED folders — they must be a sibling
+    guards below validate the NAMED folders - they must be a sibling
     pair named dbug and .bughub, in one folder, never a drive root,
     never under Windows, Program Files, your profile or Desktop, and
     never inside the root pair unless they ARE the root pair.
@@ -154,7 +154,7 @@ function Write-Fatal {
 
 # ============================================================================
 # Safety: validate the two NAMED folders, and nothing else.
-# This guards against a typo ever deleting the wrong folder — and it is
+# This guards against a typo ever deleting the wrong folder - and it is
 # what makes an alternative-location delete safe: the root pair is only
 # deleted when it was actually named (the default), never by accident.
 # ============================================================================
@@ -584,7 +584,7 @@ $UciPidFile = Join-Path $BugHubRoot 'runtime\uci-server.pid'
 # Stop one service by its recorded process number, if it is still running.
 # The process is only stopped after checking it really is ours: its command
 # line must name our own files (main.js under .bughub for the control
-# service, server.py under dbug for your server — matched on the dbug
+# service, server.py under dbug for your server - matched on the dbug
 # root, never on the node-type directory, which is superid only when
 # GUID_BA has an uppercase letter, id when all digits, undefined
 # otherwise; correction Dbug 2026-12-16, OPEN-V22-5). A number that
@@ -760,7 +760,7 @@ Write-Host 'If you are sure, type exactly this and press Enter:'
 Write-Host '    DELETE IPO REGIME'
 Write-Host 'Anything else stops the script safely and deletes nothing.'
 # .Trim(): a stray space before or after the words (easy to type by
-# accident) must not count as a refusal — the bash delete script's
+# accident) must not count as a refusal - the bash delete script's
 # `read` strips surrounding spaces the same way.
 $confirmation = if ($Confirmed) { 'DELETE IPO REGIME' } else { (Read-Host 'Type the words to go ahead').Trim() }
 if ($confirmation -ne 'DELETE IPO REGIME') {
@@ -784,7 +784,7 @@ if ($env:ARCHIVE -eq '1') {
 
 # 1. Stop the services first, so nothing is running when the folders go.
 # The control service is started as plain `node main.js`, so its command
-# line carries no folder path — 'main.js' is all that can be checked
+# line carries no folder path - 'main.js' is all that can be checked
 # there, and the process number itself comes from a file under the
 # CHOSEN control folder, so it can only be that pair's service. Your
 # server is started with its full path, so its command line must name

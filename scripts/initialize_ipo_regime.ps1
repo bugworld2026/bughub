@@ -1,7 +1,7 @@
 # =============================================================================
-# initialize_ipo_regime.ps1 — Windows mirror of initialize_ipo_regime.v2.2-draft2.sh
+# initialize_ipo_regime.ps1 - Windows mirror of initialize_ipo_regime.v2.2-draft2.sh
 # Douglas rulings 2026-12-18. Bugs are free !!!
-# PSP — Portable Services Principle of Bugworld (Dbug ruling
+# PSP - Portable Services Principle of Bugworld (Dbug ruling
 # 2026-12-19 17:45-17:49 GMT; parity with the .sh): the memory wall
 # <type>/<GUID_BA>/<ENV>/ is installation-specific, so nothing
 # installation-specific (GUID_BA, GUID_CA, ENV, Bugworld year,
@@ -54,7 +54,7 @@
 # 45 usable; dominant Orchestrator allocates. Boss heartbeat 15s, one row
 # per MCP service overwritten in .bughub bugbase.db.
 # =============================================================================
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 # ==============================================================================
 # initialize_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),
 # PRE-FOUNDATION, WINDOWS / PowerShell port of
@@ -148,17 +148,17 @@
     Sets up one tenancy: folders, fresh secret codes, a control service
     (the orchestrator) on port 2026, and your server (UNELEVATED_UBI,
     the PTS server) on port 5005, under the sibling pair you choose
-    (usually C:\dbug and C:\.bughub — see INSTALL LOCATION below).
+    (usually C:\dbug and C:\.bughub - see INSTALL LOCATION below).
     Six steps, in the same order as the bash installer.
 
-    STATUS: RUN 8 SUCCEEDED 2026-12-09 — all six steps, "DONE - YOUR
+    STATUS: RUN 8 SUCCEEDED 2026-12-09 - all six steps, "DONE - YOUR
     TENANCY IS READY", control service on 2026 and server on 5005, both
     running. The icacls snag from RUN 7 is fixed in this file. Run it
     only when Douglas says so.
 
     RUN 1 (BUGBASE-PC3, 2026-12-09 09:02 GMT) FAILED at Step 3: Node
     refused initialize-bugbase.json with "Bad escaped character in JSON
-    at position 24" — Windows backslashes in the paths had been written
+    at position 24" - Windows backslashes in the paths had been written
     raw into the JSON. Fixed 2026-12-09: every path interpolated into a
     generated JSON file now uses its backslash-doubled form (see the
     JSON ESCAPING note below the path definitions). The manifest and
@@ -169,15 +169,15 @@
     then; Set-RestrictedAcl was changed to keep icacls's own error text
     in the warning instead of throwing it away.
 
-    RUN 3 (BUGBASE-PC3, 2026-12-09 09:38 GMT) got past Step 3 — the
-    database was created, 13 tables, bootstrap lease seeded — and then
+    RUN 3 (BUGBASE-PC3, 2026-12-09 09:38 GMT) got past Step 3 - the
+    database was created, 13 tables, bootstrap lease seeded - and then
     found three more things. (RUN 2 was the old, pre-fix file run by
     mistake, and failed at Step 3 the same way RUN 1 did.) First, the
-    icacls reason finally appeared: "Invalid parameter (OI)(CI)(F)" —
+    icacls reason finally appeared: "Invalid parameter (OI)(CI)(F)" -
     the permission itself must not sit inside parentheses; icacls wants
     user:(OI)(CI)F for a folder and user:F for a file. Fixed. Second,
     Step 4's npm install took 4 minutes on a 6.9 GB machine for zero
-    dependencies — that was the "hanging" cursor: slow, not stuck.
+    dependencies - that was the "hanging" cursor: slow, not stuck.
     Third, starting the control service failed because Start-Process
     refuses to send output and errors to the SAME file; errors now go
     to their own file (orchestrator-error.log, ubi-server-error.log).
@@ -187,22 +187,22 @@
     installer's `read` strips spaces the same way). The same trim was
     applied to the delete script's DELETE IPO REGIME answer.
 
-    RUN 7 (BUGBASE-PC3, 2026-12-09 13:22 GMT) SUCCEEDED — the first
+    RUN 7 (BUGBASE-PC3, 2026-12-09 13:22 GMT) SUCCEEDED - the first
     full Windows run. (RUN 5 and RUN 6 ran the old files by mistake;
     RUN 7 used the fixed file, hash 7AF61703..., GUIDs bcv-QW9QFnp /
     lUQ4ttNv-7J.) All six steps completed, "DONE - YOUR TENANCY IS
     READY", control service answering on 2026 and server answering on
     5005. The Start-Process fix from RUN 3 held. One snag remained:
-    icacls STILL failed, with new words — folders: Invalid parameter
+    icacls STILL failed, with new words - folders: Invalid parameter
     "(OI)(CI)F", files: Invalid parameter "". The RUN 3 permission
     form was right for icacls, but wrong for PowerShell: in
     "$env:USERNAME:(OI)(CI)F" PowerShell reads the colon as part of
     the variable reference, so the name comes out empty and icacls
     receives only "(OI)(CI)F" (or "" for files). Fixed 2026-12-09 in
     Set-RestrictedAcl: use "$($env:USERNAME):(OI)(CI)F" and
-    "$($env:USERNAME):F" — the $() ends the variable before the colon.
+    "$($env:USERNAME):F" - the $() ends the variable before the colon.
 
-    RUN 8 (BUGBASE-PC3, 2026-12-09) SUCCEEDED — all six steps, "DONE -
+    RUN 8 (BUGBASE-PC3, 2026-12-09) SUCCEEDED - all six steps, "DONE -
     YOUR TENANCY IS READY", control service answering on 2026 and server
     answering on 5005. Tenancy GUIDs dZQ3RZsSQ7t / 6BOSlIEcUP7. The
     icacls fix from RUN 7 held. Announced in Slack 2026-12-09 21:26 GMT.
@@ -215,7 +215,7 @@
     another folder to hold the pair. If the chosen place is not the
     root, the script warns in plain words that C:\dbug and C:\.bughub
     will be left completely untouched, and asks for YES before anything
-    is made. The pair names are fixed — only the folder that holds them
+    is made. The pair names are fixed - only the folder that holds them
     moves. The ports do not move with the folders: the control service
     still binds 2026 and the server still binds 5005, so if something
     is already answering on 2026 (probably the root pair's control
@@ -226,7 +226,7 @@
 
     WHAT IS THE SAME AS THE BASH INSTALLER:
     - The embedded Node.js orchestrator files and the embedded Python
-      server.py are reused VERBATIM — Node and Python run on Windows too,
+      server.py are reused VERBATIM - Node and Python run on Windows too,
       so those blocks needed no translating at all. Only the shell wrapper
       (folders, codes, JSON, process startup, health checks, logging)
       became PowerShell.
@@ -257,7 +257,7 @@
     - The vault file bugworld_session_vault.json is excluded from the
       secret-file search (launcher v2.2 fix).
     - Open questions from the bash header (OPEN-00 to OPEN-25) are NOT
-      repeated here — see the bash original for the full list.
+      repeated here - see the bash original for the full list.
 
     RUN IT with PowerShell 7 (recommended, as a file):
         pwsh -File C:\dbug\workspace\tools\ps1\initialize_ipo_regime.ps1
@@ -383,7 +383,7 @@ function Write-Fatal {
 }
 
 # ============================================================================
-# DEPENDENCY CHECK — runs FIRST, before anything else is done (bash: DESIGN 5).
+# DEPENDENCY CHECK - runs FIRST, before anything else is done (bash: DESIGN 5).
 # Nothing is installed for you. If something is missing, the script stops
 # here and says, in plain words, which thing it is and how to get it.
 # ============================================================================
@@ -419,9 +419,9 @@ if (-not $Script:PythonCmd -and -not $Script:SimulateNoPython) {
     Write-Host 'How to get it: download it from https://www.python.org/downloads/ (tick "Add Python to PATH" during setup), open a fresh pwsh window, then run this installer again. Latest PowerShell: https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows'
     throw 'Python 3 is missing.'
 }
-if (-not (Test-Dependency 'node' 'Node.js — the program that runs the control service. You need version 22.5 or newer.' 'Download it from https://nodejs.org/en/download — pick the version for your computer (22.5 or newer).')) { throw 'Node.js is missing.' }
-if (-not (Test-Dependency 'npm' 'npm — the tool that installs the control service''s extra pieces. It normally comes with Node.js.' 'Install Node.js (see above) — npm comes with it.')) { throw 'npm is missing.' }
-if (-not (Test-Dependency 'git' 'Git — the tool for getting code from the internet.' 'Download it from https://git-scm.com/downloads')) { throw 'Git is missing.' }
+if (-not (Test-Dependency 'node' 'Node.js - the program that runs the control service. You need version 22.5 or newer.' 'Download it from https://nodejs.org/en/download - pick the version for your computer (22.5 or newer).')) { throw 'Node.js is missing.' }
+if (-not (Test-Dependency 'npm' 'npm - the tool that installs the control service''s extra pieces. It normally comes with Node.js.' 'Install Node.js (see above) - npm comes with it.')) { throw 'npm is missing.' }
+if (-not (Test-Dependency 'git' 'Git - the tool for getting code from the internet.' 'Download it from https://git-scm.com/downloads')) { throw 'Git is missing.' }
 
 # Node >= 22.5 is required for the built-in node:sqlite module.
 $NodeVersionRaw = (node --version).TrimStart('v')
@@ -476,7 +476,7 @@ if ($Help) {
 }
 
 # ============================================================================
-# GUID generation — port of New-Fsc62Identifier (install_new_bugworld.ps1)
+# GUID generation - port of New-Fsc62Identifier (install_new_bugworld.ps1)
 # and the bash new_fsc62_identifier. 16 crypto-random bytes (128-bit
 # entropy), read as an unsigned little-endian integer (a zero byte is
 # appended to force unsigned), converted to base 63 by repeated division:
@@ -796,6 +796,9 @@ function Get-CanonicalServicesJson {
 # ============================================================================
 $Script:ScanTopKind = ''
 $Script:ScanTopPath = ''
+$Script:ScanAuthorityKind = ''
+$Script:ScanAuthorityPath = ''
+$Script:ScanAuthorityReason = ''
 function Get-PythonCommand {
     foreach ($candidate in @('python', 'python3', 'py')) {
         if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
@@ -916,14 +919,98 @@ if truncated:
     print("  WARNING: scan hit its bound and was truncated; a top outside the bound may exist undiscovered.")
 print("SCAN_TOP_KIND=%s" % top_kind)
 print("SCAN_TOP_PATH=%s" % top_path)
+
+# Dominance ruling (Douglas, 2026-12-20): a folder found by scan is
+# NOT dominant merely for existing. An existing top is port-leasing
+# authority only if its Orchestrator is running/healthy (health body
+# bughub_root must match this candidate, so another install answering
+# on the same port cannot impersonate it) or the user explicitly
+# confirms it via BUGWORLD_CONFIRM_EXISTING_TOP=<path> (or =1 when
+# exactly one candidate). Otherwise it is a stale-folder warning and
+# a new install stands as its own dominant.
+import datetime, json, urllib.request
+def declared_port(kind, path):
+    for rel in (".bughub/config/bughub.json", ".bughub/config.json"):
+        try:
+            c = json.load(open(os.path.join(path, rel)))
+            p = (c.get("control") or {}).get("listen_port") or c.get("orchestrator_port")
+            if p:
+                return int(p)
+        except Exception:
+            pass
+    yy = datetime.date.today().year % 100
+    return 2000 + yy if kind == "root_pair" else 5000 + yy
+def orchestrator_healthy(kind, path):
+    port = declared_port(kind, path)
+    try:
+        with urllib.request.urlopen(
+                "http://127.0.0.1:%d/bughub/v1/health" % port, timeout=2) as r:
+            body = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception:
+        return False, port
+    want = os.path.normcase(os.path.abspath(os.path.join(path, ".bughub")))
+    got = os.path.normcase(os.path.abspath(str(body.get("bughub_root") or "")))
+    return (body.get("status") == "ok" and got == want), port
+tops = [(k, p) for k, p in candidates if k in ("root_pair", "scenario_two_outer")]
+healthy = []
+for kind, path in tops:
+    ok, port = orchestrator_healthy(kind, path)
+    print("SCAN_CANDIDATE_HEALTH=%s %s port=%d %s"
+          % (kind, path, port, "healthy" if ok else "not-running"))
+    if ok:
+        healthy.append((kind, path))
+    else:
+        print("  WARNING: stale Bug World folder at %s - its Orchestrator "
+              "is not running/healthy, so it is NOT given dominance." % path)
+confirm = os.environ.get("BUGWORLD_CONFIRM_EXISTING_TOP", "").strip()
+confirmed = None
+if confirm:
+    if confirm == "1" and len(tops) == 1:
+        confirmed = tops[0]
+    else:
+        for kind, path in tops:
+            if os.path.normcase(os.path.abspath(confirm)) == os.path.normcase(os.path.abspath(path)):
+                confirmed = (kind, path)
+authority_kind, authority_path, authority_reason = "none", "", "none"
+healthy_roots = [p for k, p in healthy if k == "root_pair"]
+healthy_outers = [p for k, p in healthy if k == "scenario_two_outer"]
+if confirmed:
+    authority_kind, authority_path = confirmed
+    authority_reason = "user-confirmed"
+elif healthy_roots:
+    authority_kind, authority_path, authority_reason = "root_pair", healthy_roots[0], "healthy"
+elif len(healthy_outers) == 1:
+    authority_kind, authority_path, authority_reason = "scenario_two_outer", healthy_outers[0], "healthy"
+elif len(healthy_outers) > 1:
+    authority_kind, authority_reason = "ambiguous_healthy", "ambiguous-healthy"
+elif tops:
+    authority_reason = "stale-only"
+print("SCAN_AUTHORITY_KIND=%s" % authority_kind)
+print("SCAN_AUTHORITY_PATH=%s" % authority_path)
+print("SCAN_AUTHORITY_REASON=%s" % authority_reason)
 '@
     $scanOut = $scanCode | & $pythonCmd -
     foreach ($line in $scanOut) {
         Write-Host $line
         if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
         if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
+        if ($line -like 'SCAN_AUTHORITY_KIND=*') { $Script:ScanAuthorityKind = $line.Substring(20) }
+        if ($line -like 'SCAN_AUTHORITY_PATH=*') { $Script:ScanAuthorityPath = $line.Substring(20) }
+        if ($line -like 'SCAN_AUTHORITY_REASON=*') { $Script:ScanAuthorityReason = $line.Substring(22) }
     }
-    Write-Info "Scan verdict: $($Script:ScanTopKind) $($Script:ScanTopPath)"
+    # Douglas ruling 2026-12-20: existence is not dominance. Only a
+    # healthy running Orchestrator, or explicit user confirmation
+    # (BUGWORLD_CONFIRM_EXISTING_TOP), makes an existing top the
+    # port-leasing authority; stale folders are warnings only.
+    if ($Script:ScanAuthorityReason -in @('healthy', 'user-confirmed')) {
+        Write-Info "Scan verdict: existing top at $($Script:ScanAuthorityPath) ($($Script:ScanAuthorityKind), $($Script:ScanAuthorityReason)) is the port-leasing authority."
+    } elseif ($Script:ScanAuthorityKind -eq 'ambiguous_healthy') {
+        Write-Warn 'Scan verdict: multiple healthy scenario-two outers - authority ambiguous.'
+    } elseif ($Script:ScanAuthorityReason -eq 'stale-only') {
+        Write-Warn 'Scan verdict: stale Bug World folder(s) found but none running/healthy or user-confirmed - NOT given dominance; a new install stands as its own dominant.'
+    } else {
+        Write-Info 'Scan verdict: no existing top found within the scan bound.'
+    }
 }
 
 function Resolve-Fork {
@@ -1019,9 +1106,9 @@ Resolve-Fork
 if ($Script:AlreadyInstalled) { return }
 
 # ---------------------------------------------------------------------------
-# Resolve user_name — port of Resolve-UserName (initialize_ipo_regime.ps1).
+# Resolve user_name - port of Resolve-UserName (initialize_ipo_regime.ps1).
 # Prompted if not supplied. Display-only, open characters (v2.2).
-# The name is taken exactly as typed (trimmed only) — never polluted by
+# The name is taken exactly as typed (trimmed only) - never polluted by
 # prompt text. That is the RUN4 glitch: on the VM the installer once
 # recorded the whole prompt as the user name. Passing -UserName avoids
 # the prompt entirely.
@@ -1739,13 +1826,15 @@ function Invoke-ProjectParent {
     # .bughub (C:\.bughub) or any ancestor pair above it outranks this
     # project; otherwise the top folder's Orchestrator is dominant.
     # Looking INSIDE, bugworld_project_1..9 flat inside marks subsidiaries.
-    if ($Script:ScanTopKind -eq 'ambiguous_multiple') {
-        Write-Fatal 'Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed.'
+    if ($Script:ScanAuthorityKind -eq 'ambiguous_healthy') {
+        Write-Fatal 'Machine scan found multiple healthy scenario-two outers and no healthy root pair, so the port-leasing authority is ambiguous. Nothing has been changed; confirm one with BUGWORLD_CONFIRM_EXISTING_TOP=<path> or tidy up first.'
     }
     $aboveBugHub = Get-AncestorBugHub -PairParent $Script:ProjectRoot -OwnBugHub (Join-Path $Script:ProjectRoot '.bughub')
-    if ([string]::IsNullOrWhiteSpace($aboveBugHub) -and -not [string]::IsNullOrWhiteSpace($Script:ScanTopPath) -and ($Script:ScanTopPath -ine $Script:ProjectRoot)) {
-        $aboveBugHub = Join-Path $Script:ScanTopPath '.bughub'
-        Write-Info "Machine scan: existing top at $($Script:ScanTopPath) ($($Script:ScanTopKind)) is the port-leasing authority; this project will be its subsidiary."
+    if ([string]::IsNullOrWhiteSpace($aboveBugHub) -and -not [string]::IsNullOrWhiteSpace($Script:ScanAuthorityPath) -and ($Script:ScanAuthorityPath -ine $Script:ProjectRoot)) {
+        $aboveBugHub = Join-Path $Script:ScanAuthorityPath '.bughub'
+        Write-Info "Machine scan: existing top at $($Script:ScanAuthorityPath) ($($Script:ScanAuthorityKind), $($Script:ScanAuthorityReason)) is the port-leasing authority; this project will be its subsidiary."
+    } elseif ([string]::IsNullOrWhiteSpace($aboveBugHub) -and $Script:ScanAuthorityReason -eq 'stale-only') {
+        Write-Warn 'Machine scan found stale Bug World folder(s) (see warnings above); none is running/healthy or user-confirmed, so none is given dominance - this project stands as its own dominant.'
     }
     $topIsDominant = [string]::IsNullOrWhiteSpace($aboveBugHub)
     $dominantBugHub = if ($topIsDominant) { Join-Path $Script:ProjectRoot '.bughub' } else { $aboveBugHub }
@@ -1966,11 +2055,11 @@ $SchemaPathJson = $SchemaPath.Replace('\', '\\')
 $WorkspaceRootJson = $WorkspaceRoot.Replace('\', '\\')
 
 # ---------------------------------------------------------------------------
-# File helpers — never overwrite an existing file (bash: New-TextFile).
+# File helpers - never overwrite an existing file (bash: New-TextFile).
 # Restricted files/folders: bash chmod 600/700. Windows has no chmod, so
 # the nearest equivalent is used instead: inheritance is removed and only
 # the current user is granted full control (icacls). If that fails, the
-# script warns and carries on with default permissions — the file is
+# script warns and carries on with default permissions - the file is
 # still written. See BUILD-NOTES.md.
 # ---------------------------------------------------------------------------
 function Set-RestrictedAcl {
@@ -1986,7 +2075,7 @@ function Set-RestrictedAcl {
         # refuse with "Invalid parameter". That was the whole of the
         # exit-87 mystery from RUN 1.
         # RUN 7 fix (2026-12-09): the RUN 3 form STILL failed, with new
-        # words — folders: Invalid parameter "(OI)(CI)F", files:
+        # words - folders: Invalid parameter "(OI)(CI)F", files:
         # Invalid parameter "". Root cause is PowerShell, not icacls:
         # in "$env:USERNAME:(OI)(CI)F" PowerShell reads the colon after
         # USERNAME as part of the variable reference, so the name comes
@@ -1994,7 +2083,7 @@ function Set-RestrictedAcl {
         # (or an empty string for files). The $() subexpression ends
         # the variable reference before the colon, so icacls receives
         # e.g. "dbugx:(OI)(CI)F" whole. Do NOT write $env:USERNAME:
-        # again here — always use $($env:USERNAME):.
+        # again here - always use $($env:USERNAME):.
         if ($Directory) {
             $icaclsOut = & icacls $Path /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" 2>&1
         } else {
@@ -2106,7 +2195,7 @@ console.log(`OK Grade 0 recorded: ${role} grade ${grade} (${evidence}) client=${
 }
 
 # ---------------------------------------------------------------------------
-# Recovery journal — port of New-RecoveryJournal / Save-RecoveryJournal
+# Recovery journal - port of New-RecoveryJournal / Save-RecoveryJournal
 # (initialize_ipo_regime.ps1). Written before mutation (in_progress) and
 # rewritten at the end (completed).
 # ---------------------------------------------------------------------------
@@ -2165,13 +2254,13 @@ Write-Section 'BUGWORLD 2026 - SETTING UP YOUR TENANCY'
 Write-Info 'This installer sets up your own tenancy: your folders, your secret codes, a control service, and your server. Six steps, in order.'
 
 # ---------------------------------------------------------------------------
-# STEP 1 — HIERARCHY CHECK (bash: R-07 step 1, R-08 sibling-pair rule)
+# STEP 1 - HIERARCHY CHECK (bash: R-07 step 1, R-08 sibling-pair rule)
 #   If the chosen control folder does not exist, HALT and OFFER
 #   reinstatement of the pair. On YES, proceed. On anything else, stop
 #   without creating anything. If it exists, detect the control-plane
 #   markers and report that it will not be modified. An existing
 #   tenancy folder does not stop the installer (bash: R-10 scaffold
-#   rule) — files that are already there are never overwritten.
+#   rule) - files that are already there are never overwritten.
 # ---------------------------------------------------------------------------
 $Script:ExistingBugHubDetected = $false
 $BugHubCreated = $false
@@ -2182,13 +2271,13 @@ if (-not (Test-Path -LiteralPath $BugHubRoot)) {
     Write-Warn "Without it there is no main control service (the 'biggest brother') to keep tenancies in order, and their port numbers could clash."
     Write-Host 'There is no main control folder yet, so there is nothing keeping tenancies in order.'
     # .Trim(): a stray space before or after the answer (easy to type
-    # by accident) must not count as a "no" — the bash installer's
+    # by accident) must not count as a "no" - the bash installer's
     # `read` strips surrounding spaces the same way. RUN 3 caught this:
     # " INITIALIZE IPO REGIME" was refused for one leading space.
     $reinstateAnswer = 'YES'
     Write-Info 'It will be made now, together with your tenancy folders (the confirmation phrase below covers this).'
     if ($reinstateAnswer -ne 'YES') {
-        Write-Warn 'Understood — nothing has been changed.'
+        Write-Warn 'Understood - nothing has been changed.'
         Write-Warn 'If you change your mind, run the installer again and answer YES.'
         return
     }
@@ -2263,7 +2352,7 @@ if ($confirmation -ne 'INITIALIZE IPO REGIME') {
 }
 
 # ---------------------------------------------------------------------------
-# STEP 2 — MATERIALIZE dbug/workspace (bash: R-07 step 2; scaffold layout)
+# STEP 2 - MATERIALIZE dbug/workspace (bash: R-07 step 2; scaffold layout)
 #   sessions/{GUID_BA}/{ENV}/config : guid_ca.json, identity.json
 #   sessions/{GUID_BA}/{ENV}/db     : bugbase.db (see OPEN-02)
 #   sessions/{GUID_BA}/{ENV}/logs   : (empty)
@@ -2722,7 +2811,7 @@ Write-NewFile -Path $IpoValidatorCaPath -Content ''
 Write-Ok "Done: your tenancy's folders, secret codes and profile are made. Next: the control service's folders and files."
 
 # ---------------------------------------------------------------------------
-# STEP 3 — MATERIALIZE .bughub (bash: R-07 step 3; scaffold layout + A-04/A-05)
+# STEP 3 - MATERIALIZE .bughub (bash: R-07 step 3; scaffold layout + A-04/A-05)
 #   config/bughub.json (year_port 2026 under orchestrator)
 #   .archive/downloads/ (immutable provenance, SPAS-13)
 #   db/bugbase.db (A-04; created with the initialize_bughub.ps1 schema)
@@ -2750,7 +2839,7 @@ New-Directory $BugHubSrcRoutesRoot
 New-Directory $BugHubSrcArchiveRoot
 
 Write-Section "Writing the control service's settings"
-# config/bughub.json — v2 shape: the live v1 layout (orchestrator block
+# config/bughub.json - v2 shape: the live v1 layout (orchestrator block
 # with year_port and rollover, primary_bugworld block) plus the fields
 # the ported orchestrator's config.js requires. year_port sits under
 # orchestrator. The rollover instant is the real one from the live file
@@ -2827,7 +2916,7 @@ $ConfigJson = @"
 Write-TextFile -Path (Join-Path $BugHubRoot 'config.json') -Content $ConfigJson
 
 Write-Section "Writing the control service's database plan"
-# Bugbase schema — port of New-BughubSchemaFile (initialize_bughub.ps1),
+# Bugbase schema - port of New-BughubSchemaFile (initialize_bughub.ps1),
 # with the v2 corrections: bugworld_instances follows the live database
 # shape (OPEN-12, fixed), port_allocations carries block_id, and the
 # UCI anchor in the machine registry insert is 2004, the settled
@@ -3118,7 +3207,7 @@ try {
 '@
 Write-NewFile -Path $InitializerPath -Content $InitializerJs
 
-# initialize-bugbase.json — written fresh on every run (it holds this
+# initialize-bugbase.json - written fresh on every run (it holds this
 # run's paths, and an old copy must never be reused).
 $InitializerJson = @"
 {
@@ -3130,12 +3219,12 @@ $InitializerJson = @"
 "@
 # Write-TextFile, not Write-NewFile: the comment above this block says
 # this config is written fresh on every run and an old copy must never
-# be reused — the old Write-NewFile call contradicted that and would
+# be reused - the old Write-NewFile call contradicted that and would
 # have kept a stale (in RUN 1, invalid) file.
 Write-TextFile -Path $InitializerConfigPath -Content $InitializerJson
 
 Write-Section 'Writing the bootstrap-lease seeder and the PTS recorder'
-# runtime/seed-ipo-bootstrap-lease.js — NEW in v2 (OPEN-14, Douglas's
+# runtime/seed-ipo-bootstrap-lease.js - NEW in v2 (OPEN-14, Douglas's
 # ruling 2026-12-07 ~21:22 GMT; v2 working draft "UBI on the leased
 # 5005"). Records the prior lease agreement for the UBI bootstrap port
 # (5005) in the machine database: the PRIMARY instance row, one block
@@ -3145,7 +3234,7 @@ Write-Section 'Writing the bootstrap-lease seeder and the PTS recorder'
 $SeedJs = @'
 'use strict';
 
-// seed-ipo-bootstrap-lease.js — NEW in v2.
+// seed-ipo-bootstrap-lease.js - NEW in v2.
 //
 // Records the prior lease agreement for the UBI bootstrap port (5005)
 // in the machine database, from the beginning of the installation
@@ -3309,11 +3398,11 @@ database.close();
 '@
 Write-NewFile -Path $SeedScriptPath -Content $SeedJs
 
-# runtime/record-pts.js — NEW in v2 (OPEN-15, partial). Records the
+# runtime/record-pts.js - NEW in v2 (OPEN-15, partial). Records the
 # materialized PTS in node_pts.
 $RecordPtsJs = @'
 'use strict';
-// record-pts.js — records an unelevated node's PTS + Grade 0 state in
+// record-pts.js - records an unelevated node's PTS + Grade 0 state in
 // node_pts (OPEN-15 partial; Grade 0 Dbug 2026-12-19). Idempotent
 // upsert by pts_path: re-recording updates grade/materialisation
 // instead of leaving a stale row. Migration: ALTER TABLE adds grade /
@@ -3369,8 +3458,8 @@ Write-NewFile -Path $RecordPtsScriptPath -Content $RecordPtsJs
 Write-Section "Setting up the control service's database"
 if (-not (Test-Path -LiteralPath $BugHubDbPath)) {
     & node $InitializerPath $InitializerConfigPath
-    if ($LASTEXITCODE -ne 0) { Write-Fatal "The control service's database could not be set up. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand." }
-    if (-not (Test-Path -LiteralPath $BugHubDbPath)) { Write-Fatal "The control service's database file was expected at $BugHubDbPath but is not there. Please run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand." }
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "The control service's database could not be set up. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help - do not delete anything by hand." }
+    if (-not (Test-Path -LiteralPath $BugHubDbPath)) { Write-Fatal "The control service's database file was expected at $BugHubDbPath but is not there. Please run the installer again. If it fails a second time, stop and ask for help - do not delete anything by hand." }
     Write-Ok "Machine database: $BugHubDbPath"
 } else {
     Write-Warn "Database already exists: $BugHubDbPath"
@@ -3409,14 +3498,14 @@ Write-Ok "Bootstrap lease recorded for port $($Script:UbiPort)."
 if (-not (Test-Path -LiteralPath $SessionDbPath)) {
     $SessionDbJs = "const {DatabaseSync}=require('node:sqlite');const fs=require('node:fs');const db=new DatabaseSync(process.argv[1]);db.exec(fs.readFileSync(process.argv[2],'utf8'));db.close();"
     & node -e $SessionDbJs $SessionDbPath $SchemaPath
-    if ($LASTEXITCODE -ne 0) { Write-Fatal "Your tenancy's database could not be set up at $SessionDbPath. Please run the installer again. If it fails a second time, stop and ask for help — do not delete anything by hand." }
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "Your tenancy's database could not be set up at $SessionDbPath. Please run the installer again. If it fails a second time, stop and ask for help - do not delete anything by hand." }
     Write-Ok "Session database: $SessionDbPath"
 } else {
     Write-Warn "Session database already exists: $SessionDbPath"
 }
 
 Write-Section "Writing the control service's description file"
-# service.manifest.json — port of build_bughub_orchestrator.ps1, adapted:
+# service.manifest.json - port of build_bughub_orchestrator.ps1, adapted:
 # listen_port 19001 -> 2026 (A-01); entry "src/main.js" -> "main.js"
 # because the manifest sits in src/ in this layout (A-02).
 # WINDOWS PATH FIX (one of only two deviations from verbatim reuse): the
@@ -5390,7 +5479,7 @@ if ($OrchDraftDir -and (Test-Path -LiteralPath (Join-Path $OrchDraftDir 'portAll
 }
 
 # ---------------------------------------------------------------------------
-# STEP 4 — INSTALL, DRY-RUN, START ORCHESTRATOR, VERIFY HEALTH (bash: R-07 step 4)
+# STEP 4 - INSTALL, DRY-RUN, START ORCHESTRATOR, VERIFY HEALTH (bash: R-07 step 4)
 #   Per the .ps1 build script's "Next controlled validation": npm install,
 #   then node src/main.js --dry-run. In the scaffold layout the service
 #   root is .bughub/src/, so the commands run there as "node main.js"
@@ -5420,7 +5509,7 @@ Write-Section 'Test-running the control service without starting it'
 Push-Location $BugHubSrcRoot
 try {
     & node main.js --dry-run
-    if ($LASTEXITCODE -ne 0) { Write-Fatal 'The control service would not start in its test run. The details are in the lines just above. Please stop and ask for help — do not try to start it by hand.' }
+    if ($LASTEXITCODE -ne 0) { Write-Fatal 'The control service would not start in its test run. The details are in the lines just above. Please stop and ask for help - do not try to start it by hand.' }
 } finally {
     Pop-Location
 }
@@ -5447,7 +5536,7 @@ for ($attempt = 1; $attempt -le 30; $attempt++) {
     }
 }
 if (-not $OrchestratorStarted) {
-    Write-Fatal "The control service started but did not answer within 30 seconds. Its logs are at $OrchestratorLog and $OrchestratorErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
+    Write-Fatal "The control service started but did not answer within 30 seconds. Its logs are at $OrchestratorLog and $OrchestratorErrorLog - please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
 }
 Write-Ok "The control service answers: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
 Write-Info "Next: building your server's path."
@@ -5455,7 +5544,7 @@ Write-Info "Next: building your server's path."
 }
 
 # ---------------------------------------------------------------------------
-# STEP 5 — MATERIALIZE THE UBI PTS (bash: R-07 step 5)
+# STEP 5 - MATERIALIZE THE UBI PTS (bash: R-07 step 5)
 #   Memory wall ends at {ENV} (R-06). code_name = base_name when even,
 #   base_name + "-" when odd (OCCR, USER-RULED, S-01). One directory per
 #   code_name character; derived pair = last two characters combined;
@@ -5532,7 +5621,7 @@ Write-Ok "Grade 0 registered: UNELEVATED_UBI and UNELEVATED_UCI rows in client b
 Write-Info 'Next: writing your servers'' files (Grade 0.1 materialised), then activation (Grade 0.2) if Python is available.'
 
 # ---------------------------------------------------------------------------
-# STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (bash: R-07 step 6)
+# STEP 6 - WRITE server.py, START IT ON 5005, VERIFY (bash: R-07 step 6)
 #   server.py is the real protocol server (OPEN-01, settled 2026-12-07
 #   from the dsa_1 file): raw TCP, one JSON message per connection with
 #   a 4-byte big-endian length prefix, replies framed the same way. It
@@ -5974,7 +6063,7 @@ if __name__ == "__main__":
 Write-NewFile -Path $ServerPyPath -Content $ServerPy
 if ($Script:PythonForActivation) {
     & $Script:PythonCmd -m py_compile $ServerPyPath
-    if ($LASTEXITCODE -ne 0) { Write-Fatal "Your server's file could not be checked ($ServerPyPath). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand." }
+    if ($LASTEXITCODE -ne 0) { Write-Fatal "Your server's file could not be checked ($ServerPyPath). This is a fault in the installer itself, not in anything you did. Please stop and tell us - do not edit the file by hand." }
 } else {
     Write-Warn 'Python unavailable for activation (simulated): UBI server.py materialised but not syntax-checked or started; node stays Grade 0.1.'
 }
@@ -6016,7 +6105,7 @@ if ($QuietTenancy) {
 Write-Section 'Starting your server'
 $UbiLog = Join-Path $BugworldLogsRoot 'ubi-server.log'
 # RUN 3 fix (2026-12-09): same Start-Process rule as the control
-# service above — errors go to their own file, not the same one as
+# service above - errors go to their own file, not the same one as
 # normal output.
 $UbiErrorLog = Join-Path $BugworldLogsRoot 'ubi-server-error.log'
 $UbiProcess = Start-Process -FilePath $Script:PythonCmd -ArgumentList '-u', $ServerPyPath -RedirectStandardOutput $UbiLog -RedirectStandardError $UbiErrorLog -WindowStyle Hidden -PassThru
@@ -6060,7 +6149,7 @@ for ($attempt = 1; $attempt -le 30; $attempt++) {
     Start-Sleep -Seconds 1
 }
 if ([string]::IsNullOrWhiteSpace($UbiBoundPort)) {
-    Write-Fatal "Your server started but did not say which port it is on. Its logs are at $UbiLog and $UbiErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
+    Write-Fatal "Your server started but did not say which port it is on. Its logs are at $UbiLog and $UbiErrorLog - please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
 }
 if ($UbiBoundPort -ne "$($Script:UbiPort)") {
     Write-Warn "Your server bound port $UbiBoundPort instead of $($Script:UbiPort)."
@@ -6076,7 +6165,7 @@ for ($attempt = 1; $attempt -le 30; $attempt++) {
 }
 Remove-Item -LiteralPath $UbiProbePath -Force -ErrorAction SilentlyContinue
 if (-not $UbiStarted) {
-    Write-Fatal "Your server started but did not answer within 30 seconds. Its logs are at $UbiLog and $UbiErrorLog — please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
+    Write-Fatal "Your server started but did not answer within 30 seconds. Its logs are at $UbiLog and $UbiErrorLog - please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
 }
 Write-Ok "Your server answers on port $UbiBoundPort"
 try {
