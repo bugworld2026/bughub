@@ -753,7 +753,8 @@ function Get-HierarchyJson {
       "dominant_leases_and_releases": true,
       "recognised_by": "look_up_and_look_down_not_folder_name",
       "seniority_declared_at_install": true,
-      "seniority_declaration_status": "claude_proposal_unconfirmed"
+      "dominance_reason": "$(if ($env:BUGWORLD_DOMINANCE_REASON) { $env:BUGWORLD_DOMINANCE_REASON } elseif ($Script:ScanAuthorityReason) { $Script:ScanAuthorityReason } elseif ($Script:HierarchyRole -eq 'dominant') { 'new-install' } else { 'ancestor' })",
+      "seniority_declaration_status": "deterministic_dominance_douglas_2026-12-20"
     }
 "@
 }
@@ -799,6 +800,9 @@ $Script:ScanTopPath = ''
 $Script:ScanAuthorityKind = ''
 $Script:ScanAuthorityPath = ''
 $Script:ScanAuthorityReason = ''
+$Script:ScanCandidateDecisions = @()
+$Script:ScanStaleCandidates = @()
+$Script:StaleFolderDecisions = @()
 function Get-PythonCommand {
     foreach ($candidate in @('python', 'python3', 'py')) {
         if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
@@ -853,6 +857,22 @@ def verified_pair(folder):
     ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
         is_dir(os.path.join(ten, t)) for t in node_types)
     return hub_ok and ten_ok
+
+def canon(p):
+    return os.path.normcase(os.path.abspath(p))
+system_root = os.path.abspath(os.environ.get("BUGWORLD_SYSTEM_ROOT") or (os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"))
+home_root = os.path.abspath(os.environ.get("BUGWORLD_HOME_ROOT") or os.path.expanduser("~"))
+def is_system_root(folder):
+    return canon(folder) == canon(system_root)
+def is_home_canonical(folder):
+    return canon(folder) == canon(home_root) or (canon(os.path.dirname(folder)) == canon(home_root) and os.path.basename(folder) == "bugworld_project_0")
+def pair_state(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if verified_pair(folder):
+        return "authentic"
+    if is_dir(hub) or is_dir(ten):
+        return "incomplete"
+    return "absent"
 for root in roots:
     root = os.path.abspath(root)
     print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
@@ -866,8 +886,10 @@ for root in roots:
         visited += 1
         if verified_pair(folder):
             inner = os.path.join(folder, "bugworld_project_1")
-            if folder == root:
+            if is_system_root(folder):
                 kind = "root_pair"
+            elif is_home_canonical(folder):
+                kind = "home_root"
             elif is_dir(inner) and verified_pair(inner):
                 kind = "scenario_two_outer"
             else:
@@ -900,12 +922,26 @@ for kind, path in candidates:
     if path not in seen:
         seen.add(path); uniq.append((kind, path))
 candidates = uniq
+
+# Explicit position checks (also when scan roots are bounded/simulated).
+for _pos_kind, _pos_path in (("root_pair", system_root), ("home_root", home_root),
+                             ("home_root", os.path.join(home_root, "bugworld_project_0"))):
+    _state = pair_state(_pos_path)
+    if _state == "authentic" and all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+        candidates.append((_pos_kind, _pos_path))
+    elif _state == "incomplete":
+        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path))
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance; explicit repair/overwrite is required if installing there." % _pos_path)
+candidates.sort(key=lambda kp: (canon(kp[1]), kp[0]))
 for kind, path in candidates:
     print("SCAN_CANDIDATE=%s %s" % (kind, path))
 roots_found = [p for k, p in candidates if k == "root_pair"]
+home_found = [p for k, p in candidates if k == "home_root"]
 outers = [p for k, p in candidates if k == "scenario_two_outer"]
 if roots_found:
     top_kind, top_path = "root_pair", roots_found[0]
+elif home_found:
+    top_kind, top_path = "home_root", home_found[0]
 elif len(outers) == 1:
     top_kind, top_path = "scenario_two_outer", outers[0]
 elif len(outers) > 1:
@@ -951,7 +987,7 @@ def orchestrator_healthy(kind, path):
     want = os.path.normcase(os.path.abspath(os.path.join(path, ".bughub")))
     got = os.path.normcase(os.path.abspath(str(body.get("bughub_root") or "")))
     return (body.get("status") == "ok" and got == want), port
-tops = [(k, p) for k, p in candidates if k in ("root_pair", "scenario_two_outer")]
+tops = [(k, p) for k, p in candidates if k in ("root_pair", "home_root", "scenario_two_outer")]
 healthy = []
 for kind, path in tops:
     ok, port = orchestrator_healthy(kind, path)
@@ -959,7 +995,7 @@ for kind, path in tops:
           % (kind, path, port, "healthy" if ok else "not-running"))
     if ok:
         healthy.append((kind, path))
-    else:
+    elif kind not in ("root_pair", "home_root"):
         print("  WARNING: stale Bug World folder at %s - its Orchestrator "
               "is not running/healthy, so it is NOT given dominance." % path)
 confirm = os.environ.get("BUGWORLD_CONFIRM_EXISTING_TOP", "").strip()
@@ -972,13 +1008,21 @@ if confirm:
             if os.path.normcase(os.path.abspath(confirm)) == os.path.normcase(os.path.abspath(path)):
                 confirmed = (kind, path)
 authority_kind, authority_path, authority_reason = "none", "", "none"
-healthy_roots = [p for k, p in healthy if k == "root_pair"]
 healthy_outers = [p for k, p in healthy if k == "scenario_two_outer"]
-if confirmed:
+# Deterministic precedence (Douglas 2026-12-20): system-root position,
+# then canonical home-root position, then explicit user confirmation,
+# then exactly one healthy outer. Multiple healthy outers fail closed.
+# Stale non-position folders never win; delete never auto-promotes one.
+if roots_found:
+    authority_kind, authority_path, authority_reason = "root_pair", roots_found[0], "root-position"
+elif home_found:
+    # Prefer bugworld_project_0 outer over naked home pair if both exist:
+    # canonical sort puts home first, so choose the outer explicitly.
+    _home_choice = [p for p in home_found if os.path.basename(p) == "bugworld_project_0"] or home_found
+    authority_kind, authority_path, authority_reason = "home_root", _home_choice[0], "home-root-position"
+elif confirmed:
     authority_kind, authority_path = confirmed
     authority_reason = "user-confirmed"
-elif healthy_roots:
-    authority_kind, authority_path, authority_reason = "root_pair", healthy_roots[0], "healthy"
 elif len(healthy_outers) == 1:
     authority_kind, authority_path, authority_reason = "scenario_two_outer", healthy_outers[0], "healthy"
 elif len(healthy_outers) > 1:
@@ -988,6 +1032,13 @@ elif tops:
 print("SCAN_AUTHORITY_KIND=%s" % authority_kind)
 print("SCAN_AUTHORITY_PATH=%s" % authority_path)
 print("SCAN_AUTHORITY_REASON=%s" % authority_reason)
+for kind, path in tops:
+    _sel = bool(authority_path) and canon(path) == canon(authority_path)
+    _why = authority_reason if _sel else ("position-outranked" if kind in ("root_pair", "home_root") else "healthy" if (kind, path) in healthy else "stale-not-running")
+    print("SCAN_CANDIDATE_DECISION=%s|%s|%s|%s" % (path, kind, "selected" if _sel else "rejected", _why))
+for kind, path in candidates:
+    if kind in ("scenario_two_outer", "legacy_single_pair") and (kind, path) not in healthy:
+        print("SCAN_STALE_CANDIDATE=%s|%s" % (kind, path))
 '@
     $scanOut = $scanCode | & $pythonCmd -
     foreach ($line in $scanOut) {
@@ -997,20 +1048,54 @@ print("SCAN_AUTHORITY_REASON=%s" % authority_reason)
         if ($line -like 'SCAN_AUTHORITY_KIND=*') { $Script:ScanAuthorityKind = $line.Substring(20) }
         if ($line -like 'SCAN_AUTHORITY_PATH=*') { $Script:ScanAuthorityPath = $line.Substring(20) }
         if ($line -like 'SCAN_AUTHORITY_REASON=*') { $Script:ScanAuthorityReason = $line.Substring(22) }
+        if ($line -like 'SCAN_CANDIDATE_DECISION=*') { $Script:ScanCandidateDecisions += $line.Substring(24) }
+        if ($line -like 'SCAN_STALE_CANDIDATE=*') { $Script:ScanStaleCandidates += $line.Substring(21) }
     }
     # Douglas ruling 2026-12-20: existence is not dominance. Only a
     # healthy running Orchestrator, or explicit user confirmation
     # (BUGWORLD_CONFIRM_EXISTING_TOP), makes an existing top the
     # port-leasing authority; stale folders are warnings only.
-    if ($Script:ScanAuthorityReason -in @('healthy', 'user-confirmed')) {
+    if ($Script:ScanAuthorityReason -in @('root-position', 'home-root-position', 'healthy', 'user-confirmed')) {
         Write-Info "Scan verdict: existing top at $($Script:ScanAuthorityPath) ($($Script:ScanAuthorityKind), $($Script:ScanAuthorityReason)) is the port-leasing authority."
     } elseif ($Script:ScanAuthorityKind -eq 'ambiguous_healthy') {
         Write-Warn 'Scan verdict: multiple healthy scenario-two outers - authority ambiguous.'
     } elseif ($Script:ScanAuthorityReason -eq 'stale-only') {
-        Write-Warn 'Scan verdict: stale Bug World folder(s) found but none running/healthy or user-confirmed - NOT given dominance; a new install stands as its own dominant.'
+        Write-Warn 'Scan verdict: stale Bug World folder(s) found but none holds root/home-root position, is running/healthy or user-confirmed - NOT given dominance; a new install stands as its own dominant.'
     } else {
         Write-Info 'Scan verdict: no existing top found within the scan bound.'
     }
+}
+
+function Invoke-OfferDeleteStaleFolders {
+    param([string]$Target)
+    foreach ($line in $Script:ScanStaleCandidates) {
+        $parts = $line -split '\|', 2
+        if ($parts.Count -lt 2) { continue }
+        $path = $parts[1]
+        $targetFull = [System.IO.Path]::GetFullPath($Target).TrimEnd('\')
+        $pathFull = [System.IO.Path]::GetFullPath($path).TrimEnd('\')
+        if ($targetFull -ieq $pathFull -or $targetFull.StartsWith($pathFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -or $pathFull.StartsWith($targetFull + '\', [System.StringComparison]::OrdinalIgnoreCase) -or ($Script:ScanAuthorityPath -and $pathFull -ieq [System.IO.Path]::GetFullPath($Script:ScanAuthorityPath).TrimEnd('\'))) {
+            $Script:StaleFolderDecisions += "$path|kept|protected"; continue
+        }
+        $explicit = @($env:BUGWORLD_DELETE_STALE_TOPS -split ';' | Where-Object { $_ -and ([System.IO.Path]::GetFullPath($_).TrimEnd('\') -ieq $pathFull) }).Count -gt 0
+        if (-not $explicit) {
+            if (-not [Console]::IsInputRedirected -and $env:BUGWORLD_OFFER_DELETE_STALE -ne '0') {
+                Write-Host "Stale Bug World folder found: $path"
+                $answer = Read-Host 'Type DELETE STALE FOLDER to move it to Recycle Bin, or press Enter to keep it'
+                if ($answer -ne 'DELETE STALE FOLDER') { $Script:StaleFolderDecisions += "$path|kept|default-keep"; continue }
+            } else { $Script:StaleFolderDecisions += "$path|kept|default-keep"; continue }
+        }
+        try {
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($pathFull, 'OnlyErrorDialogs', 'SendToRecycleBin')
+            Write-Ok "Stale folder moved to Recycle Bin (reversible): $path"
+            $Script:StaleFolderDecisions += "$path|deleted|recycle-bin"
+        } catch {
+            Write-Warn "Could not recycle stale folder; kept: $path"
+            $Script:StaleFolderDecisions += "$path|kept|recycle-failed"
+        }
+    }
+    $env:BUGWORLD_STALE_FOLDER_DECISIONS = ($Script:StaleFolderDecisions -join "`n")
 }
 
 function Resolve-Fork {
@@ -1830,11 +1915,15 @@ function Invoke-ProjectParent {
         Write-Fatal 'Machine scan found multiple healthy scenario-two outers and no healthy root pair, so the port-leasing authority is ambiguous. Nothing has been changed; confirm one with BUGWORLD_CONFIRM_EXISTING_TOP=<path> or tidy up first.'
     }
     $aboveBugHub = Get-AncestorBugHub -PairParent $Script:ProjectRoot -OwnBugHub (Join-Path $Script:ProjectRoot '.bughub')
-    if ([string]::IsNullOrWhiteSpace($aboveBugHub) -and -not [string]::IsNullOrWhiteSpace($Script:ScanAuthorityPath) -and ($Script:ScanAuthorityPath -ine $Script:ProjectRoot)) {
+    # Root/home-root position outranks an ancestor outer elsewhere.
+    if ($Script:ScanAuthorityReason -in @('root-position', 'home-root-position') -and -not [string]::IsNullOrWhiteSpace($Script:ScanAuthorityPath) -and ($Script:ScanAuthorityPath -ine $Script:ProjectRoot)) {
+        $aboveBugHub = Join-Path $Script:ScanAuthorityPath '.bughub'
+        Write-Info "Machine scan: position dominant at $($Script:ScanAuthorityPath) ($($Script:ScanAuthorityReason)) outranks any ancestor; this project will be its subsidiary."
+    } elseif ([string]::IsNullOrWhiteSpace($aboveBugHub) -and -not [string]::IsNullOrWhiteSpace($Script:ScanAuthorityPath) -and ($Script:ScanAuthorityPath -ine $Script:ProjectRoot)) {
         $aboveBugHub = Join-Path $Script:ScanAuthorityPath '.bughub'
         Write-Info "Machine scan: existing top at $($Script:ScanAuthorityPath) ($($Script:ScanAuthorityKind), $($Script:ScanAuthorityReason)) is the port-leasing authority; this project will be its subsidiary."
     } elseif ([string]::IsNullOrWhiteSpace($aboveBugHub) -and $Script:ScanAuthorityReason -eq 'stale-only') {
-        Write-Warn 'Machine scan found stale Bug World folder(s) (see warnings above); none is running/healthy or user-confirmed, so none is given dominance - this project stands as its own dominant.'
+        Write-Warn 'Machine scan found stale Bug World folder(s) (see warnings above); none holds root/home-root position, is running/healthy or user-confirmed, so none is given dominance - this project stands as its own dominant.'
     }
     $topIsDominant = [string]::IsNullOrWhiteSpace($aboveBugHub)
     $dominantBugHub = if ($topIsDominant) { Join-Path $Script:ProjectRoot '.bughub' } else { $aboveBugHub }
@@ -1851,6 +1940,7 @@ function Invoke-ProjectParent {
         Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring to the dominant, which leases/releases ports."
     }
     Write-Info 'Seniority is declared in each pair''s config at install (Muse proposal, not yet confirmed by Dbug).'
+    Invoke-OfferDeleteStaleFolders -Target $Script:ProjectRoot
     Write-Host ''
     Write-Host 'If you are happy with the plan above, type exactly this and press Enter:'
     Write-Host '    INITIALIZE IPO REGIME'
@@ -1892,6 +1982,7 @@ function Invoke-ProjectParent {
             '-ProtocolVersion', $ProtocolVersion, '-NowUtc', $nowArg)
         if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
         $env:BUGWORLD_SCAN_DONE = '1'
+        $env:BUGWORLD_DOMINANCE_REASON = if ($Script:ScanAuthorityReason) { $Script:ScanAuthorityReason } elseif ($topIsDominant) { 'new-install' } else { 'ancestor' }
         & $hostExe @childArgs
         $env:BUGWORLD_SCAN_DONE = ''
         if ($LASTEXITCODE -ne 0) {
@@ -1914,7 +2005,10 @@ function Invoke-ProjectParent {
                 seniority_rank = $seniorityRank
                 defers_to = $defersToOrNull
                 dominant_bughub = $dominantBugHub
-                seniority_declaration_status = 'claude_proposal_unconfirmed'
+                dominance_reason = if ($Script:ScanAuthorityReason) { $Script:ScanAuthorityReason } elseif ($topIsDominant) { 'new-install' } else { 'ancestor' }
+                scan_candidate_decisions = $Script:ScanCandidateDecisions
+                stale_folder_decisions = $Script:StaleFolderDecisions
+                seniority_declaration_status = 'deterministic_dominance_douglas_2026-12-20'
             }
         }
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
@@ -2324,6 +2418,7 @@ Write-Info "Your user name: $UserName"
 Write-Info "Your tenancy's public code (GUID_BA - the public code that names your tenancy's folders): $GuidBA"
 Write-Info "Your public client code (GUID_CA - the public code that names your client folders): $GuidCA"
 Write-Info "Your display name: $DisplayName (unelevated: $DbugDisplayName; elevated: $AdminDisplayName)"
+if (-not $ChildTenancy) { Invoke-OfferDeleteStaleFolders -Target (Split-Path -Parent $script:BugHubRoot) }
 Write-Info "Fork mode: $($Script:ForkMode). Pair index: $(if ($PairIndex -gt 0) { $PairIndex } else { 'root' }). Seniority: $(if ($Seniority) { $Seniority } else { 'root' })."
 Write-Info "Hierarchy: role $($Script:HierarchyRole), seniority rank $($Script:SeniorityRank), dominant $($Script:DominantBugHub)$(if ($Script:DefersTo) { ", defers up to $($Script:DefersTo)" } else { ' (defers to nobody)' }). The dominant leases/releases ports; seniority declared in config at install (Muse proposal, unconfirmed)."
 Write-Info "Canonical services base $($Script:ServiceBasePort) (emergency $($Script:ServiceBasePort), $($Script:ServiceBasePort + 10), $($Script:ServiceBasePort + 20) reserved); map declared in config, services not started by this installer."

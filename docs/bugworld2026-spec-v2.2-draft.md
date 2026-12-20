@@ -117,11 +117,33 @@ On Muse's VM `/home/hatch` is **not** the root: a directory beside
      exactly **`bugworld_project_1`** holding its own verified pair.
   A pair without the `bugworld_project_1` marker is a legacy
   single-pair install (pre-minimum-two), never a scenario-two top.
-  Multiple unrelated outers with no root pair = ambiguous authority:
-  install fails closed; delete reports it. An existing top elsewhere
-  makes a new scenario-two project its subsidiary; installing a root
-  pair over an existing outer makes the root the new top (outer
-  manifest stale — no demotion/succession protocol yet, OPEN).
+  **Deterministic dominance (Douglas, 2026-12-20).** Candidates are
+  sorted canonically; scan order never decides. Precedence:
+  (1) authentic naked pair at the **system root** (`C:\.bughub` +
+  `C:\dbug`; Linux `/.bughub` + `/dbug`) is dominant by position,
+  running or not — elsewhere defers, explicit root overwrite inherits;
+  other-drive roots are ordinary outers. Incomplete root pair is not
+  authentic, warns, and gains no dominance. (2) No root pair and a new
+  naked root install becomes dominant. (3) Canonical home-root
+  (`~/bugworld_project_0` outer or naked pair directly under home) is
+  dominant by position. (4) Installing inside an authentic ancestor
+  outer defers to that ancestor. (5) Otherwise exactly one healthy
+  outer (health `bughub_root` matches candidate) is dominant;
+  multiple healthy outers fail closed until the user confirms one via
+  `BUGWORLD_CONFIRM_EXISTING_TOP`; explicit confirmation is recorded.
+  (6) Stale non-position folders are warnings only — the new install
+  is its own dominant. Deleting a dominant never auto-promotes a
+  stale folder. Decision, reason code (`root-position`,
+  `home-root-position`, `ancestor`, `healthy`, `user-confirmed`,
+  `new-install`) and rejected candidates are recorded in the hierarchy
+  manifest/log. Dominance is a fixed rule, not a general
+  choice; user choices are explicit root overwrite, confirming one of
+  multiple healthy outers, and optionally deleting stale folders.
+  Stale authentic folders are offered for reversible Trash/Recycle Bin
+  deletion, default keep, typed phrase per folder interactively;
+  non-interactive deletion only for exact paths in
+  `BUGWORLD_DELETE_STALE_TOPS`. Root/home-root, healthy, authority,
+  ancestor and current-target folders are never offered.
   Delete reports the scanned top and the delete extent (target is
   the top / under it / separate) before the typed phrase.
   **Bounded scan, documented exclusions:** 30 seconds / 200,000
