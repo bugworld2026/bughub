@@ -22,8 +22,8 @@ var deletePS1 []byte
 
 // readLineRaw reads one line byte-by-byte, unbuffered (RUN4): a
 // buffered reader can read ahead and swallow input meant for the
-// PowerShell script's own prompts, and a stray buffered Enter must
-// never close the terminal before the user has read the result.
+// PowerShell script's own prompts; the final Press Enter to
+// close reads one fresh line.
 func readLineRaw() string {
 	var buf []byte
 	one := make([]byte, 1)
@@ -120,16 +120,10 @@ func main() {
 	}
 	fmt.Printf("\nBUGWORLD %s finished with exit code %d.\n", mode, code)
 	if len(extra) == 0 && stdinIsTerminal() {
-		// RUN4: Enter alone does NOT close the terminal (a stray or
-		// queued Enter from the script prompts used to close it
-		// before the result could be read). Type CLOSE explicitly.
-		for {
-			fmt.Print("Type CLOSE and press Enter to close this window (Enter alone keeps it open): ")
-			if strings.EqualFold(strings.TrimSpace(readLineRaw()), "CLOSE") {
-				break
-			}
-			fmt.Println("Still open. Type CLOSE when you have finished reading.")
-		}
+		// Douglas ruling 2026-12-20: Enter closes the terminal, as
+		// it used to. Typing CLOSE then Enter also closes.
+		fmt.Print("Press Enter to close...")
+		readLineRaw()
 	}
 	os.RemoveAll(dir)
 	os.Exit(code)

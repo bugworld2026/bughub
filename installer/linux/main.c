@@ -12,7 +12,7 @@
 #include <limits.h>
 #include "scripts.h"
 /* RUN4: unbuffered line read (stdio buffering can swallow input
-   meant for the script prompts); Enter alone never closes. */
+   meant for the script prompts). */
 static int read_line_raw(char*buf,int size){
  int n=0; char ch;
  while(n<size-1){
@@ -65,15 +65,12 @@ int main(int argc,char**argv){
  int code=WIFEXITED(status)?WEXITSTATUS(status):1;
  printf("\nBUGWORLD %s finished with exit code %d.\n",mode,code);
  if(n==0 && isatty(0)){
-  /* RUN4 parity: Enter alone does not close the terminal. */
-  for(;;){
-   char line[64];
-   printf("Type CLOSE and press Enter to close this window (Enter alone keeps it open): ");
-   fflush(stdout);
-   read_line_raw(line,sizeof line);
-   if(!strcasecmp(line,"CLOSE")) break;
-   printf("Still open. Type CLOSE when you have finished reading.\n");
-  }
+  /* Douglas ruling 2026-12-20: Enter closes the terminal, as it
+     used to. Typing CLOSE then Enter also closes. */
+  char line[64];
+  printf("Press Enter to close...");
+  fflush(stdout);
+  read_line_raw(line,sizeof line);
  }
  return code;
 }
