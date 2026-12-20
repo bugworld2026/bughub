@@ -806,7 +806,7 @@ Get-ChildItem -Path (Join-Path $DbugRoot 'workspace\sessions') -Recurse -Filter 
             $e | Add-Member -NotePropertyName checked_at -NotePropertyValue $manifestNow -Force
         }
         $m | Add-Member -NotePropertyName running_servers_stopped_at -NotePropertyValue $manifestNow -Force
-        $m | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $_.FullName -Encoding UTF8
+        [System.IO.File]::WriteAllText($_.FullName, ($m | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "services_manifest.json running_servers marked stopped at ${manifestNow}: $($_.FullName)"
     } catch { Write-Warn "services_manifest.json unreadable ($($_.FullName)): $_" }
 }

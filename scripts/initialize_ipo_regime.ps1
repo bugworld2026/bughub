@@ -491,9 +491,14 @@ if ($Help) {
 function New-Fsc62Identifier {
     $alphabet = $Script:Fsc62Plus
     $bytes = New-Object byte[] 16
-    [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+    # PS 5.1 / .NET Framework compatible (static RandomNumberGenerator.Fill
+    # is .NET Core only and failed PC1 RUN2 with MethodNotFound).
+    $rng = [System.Security.Cryptography.RNGCryptoServiceProvider]::new()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
     # Append a zero byte so the little-endian BigInteger is non-negative.
     $unsigned = $bytes + [byte]0
+    # .NET Framework: System.Numerics must be loaded explicitly.
+    try { Add-Type -AssemblyName System.Numerics -ErrorAction Stop } catch { }
     $value = [System.Numerics.BigInteger]::new($unsigned)
     $chars = New-Object System.Text.StringBuilder
     for ($i = 0; $i -lt 22; $i++) {
@@ -1166,7 +1171,7 @@ function Resolve-Fork {
             Write-Info "dbug and .bughub already exist at $rootParent - scenario one is already in place."
             Write-Info 'Nothing will be changed. Health check:'
             try {
-                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:BugworldYear)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:BugworldYear)/bughub/v1/health" -UseBasicParsing -Method Get -TimeoutSec 5 -ErrorAction Stop
                 Write-Ok "Orchestrator answers on $($Script:BugworldYear)."
             } catch {
                 Write-Warn "Orchestrator does not answer on $($Script:BugworldYear) (services may be stopped)."
@@ -2047,7 +2052,7 @@ function Invoke-ProjectParent {
             $m | Add-Member -NotePropertyName running_servers_scope -NotePropertyValue 'all instances (six servers for two instances)' -Force
             $m | Add-Member -NotePropertyName supervisor_default_start_canonical_services -NotePropertyValue $false -Force
             if (-not $m.PSObject.Properties['canonical_services']) { $m | Add-Member -NotePropertyName canonical_services -NotePropertyValue @() }
-            $m | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $_.FullName -Encoding UTF8
+            [System.IO.File]::WriteAllText($_.FullName, ($m | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
             Write-Ok "services_manifest.json running servers recorded ($($allRunningServers.Count)): $($_.FullName)"
         }
     }
@@ -5623,7 +5628,7 @@ Write-Ok "The control service is running (its process number is in $Orchestrator
 Write-Section 'Checking the control service answers'
 for ($attempt = 1; $attempt -le 30; $attempt++) {
     try {
-        $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+        $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -UseBasicParsing -Method Get -TimeoutSec 5 -ErrorAction Stop
         $OrchestratorStarted = $true
         break
     } catch {
@@ -6264,7 +6269,7 @@ if (-not $UbiStarted) {
 }
 Write-Ok "Your server answers on port $UbiBoundPort"
 try {
-    $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -Method Get -TimeoutSec 5 -ErrorAction Stop
+    $null = Invoke-RestMethod -Uri "http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health" -UseBasicParsing -Method Get -TimeoutSec 5 -ErrorAction Stop
 } catch {
     Write-Fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its logs at $OrchestratorLog and $OrchestratorErrorLog, then run the installer again. If it fails again, stop and ask for help."
 }
@@ -6306,7 +6311,7 @@ const server=http.createServer((req,res)=>{
  res.writeHead(404,{'Content-Type':'application/json'});res.end('{"status":"not_found"}');});
 server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heartbeat'),15000);});
 "@
-    Set-Content -LiteralPath $UciServerPath -Value $uciJs -Encoding UTF8
+    [System.IO.File]::WriteAllText($UciServerPath, $uciJs, (New-Object System.Text.UTF8Encoding($false)))
     Write-Ok "Legacy UCI Node stub materialised (fallback only, not the PTS server): $UciServerPath"
     Write-Info "Unelevated UCI PTS server.py (Grade 0.1 materialised): $UciPtsPath"
     if ($QuietTenancy) {
@@ -6323,7 +6328,7 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
         Set-Content -LiteralPath $UciPidFile -Value $uciProc.Id
         for ($attempt = 1; $attempt -le 30; $attempt++) {
             try {
-                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$UciPort/health" -Method Get -TimeoutSec 2 -ErrorAction Stop
+                $null = Invoke-RestMethod -Uri "http://127.0.0.1:$UciPort/health" -UseBasicParsing -Method Get -TimeoutSec 2 -ErrorAction Stop
                 $UciStarted = $true
                 break
             } catch { Start-Sleep -Seconds 1 }
@@ -6366,7 +6371,7 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
         safety_lock = [ordered]@{ enabled = $true; reserved = '5000-5999'; note = 'Bug World processes only; 10 canonical projects x 100 ports' }
         five_cells = [ordered]@{ cells = @('90-99','80-89','70-79','60-69','50-59'); zero_ending = 'emergency only'; usable_per_instance = 45 }
     }
-    $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $ManifestPath -Encoding UTF8
+    [System.IO.File]::WriteAllText($ManifestPath, ($manifest | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
     Write-Ok "services_manifest.json CREATED: $ManifestPath (Bug World branch of sessions, inside config)"
     Write-Info 'Supervisor check: reading services_manifest.json'
     $checked = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
