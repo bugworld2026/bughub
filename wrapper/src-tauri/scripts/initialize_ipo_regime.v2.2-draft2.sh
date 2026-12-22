@@ -8,6 +8,104 @@
 # built from initialize_ipo_regime.v2.2-draft.sh with the fork design agreed
 # with Dbug Pro on 2026-12-16 (below). Originals untouched; nothing pushed.
 #
+# PSP — Portable Services Principle of Bugworld (Dbug ruling
+# 2026-12-19 17:45-17:49 GMT, implemented in this working copy): the
+# memory wall <type>/<GUID_BA>/<ENV>/ is specific to one installation,
+# so NOTHING installation-specific (GUID_BA, GUID_CA, ENV, Bugworld
+# year, absolute paths, memory-wall segments, this pair's ports) is
+# hard-coded in generated service files or pages — including the
+# .bughub Orchestrator files and tutorials_manifest.json. OPTION B
+# (Dbug ruling 2026-12-21): there is NO dbug/workspace/config
+# directory. The authoritative runtime config lives at
+# dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+# bugworld_runtime.json (public/runtime values only, plus a
+# bugworld-runtime.js mirror for file:// pages; naming ruling
+# 2026-12-21: JSON files snake_case, JS files hyphens - the
+# pre-rename bugworld-runtime.json name is a read-only legacy
+# fallback for old installs), and generated
+# index/dashboard/tutorials.html bake that relative sessions path in
+# at install time (pages no longer generic across installs;
+# whole-tree transplant still works; values still read at runtime).
+# index.html is written into EVERY pair's dbug/workspace (memory-
+# wall rule, Dbug forensic ruling 2026-12-21: the file set outside
+# sessions/<GUID_BA> and sessions/<GUID_CA> is identical across
+# projects); dashboard/tutorials link to the index beside them.
+# Everything needing a path/value refers to that runtime config or
+# derives it by the PSP cascade: secrets file presence
+# (dbug/workspace/.secrets/bugworld_session_vault.json, existence only,
+# secret values never read) -> Bugworld config for GUID_CA
+# (sessions/<GUID_BA>/<ENV>/config/guid_ca.json) -> client config
+# folder sessions/<GUID_CA>/<ENV>/config -> ata_state.json existence
+# check there; the cascade yields GUID_BA, ENV, GUID_CA and the
+# Bugworld year. A service file picked from one Bugworld and placed in
+# another therefore still finds its paths to all nodes. Generic
+# cascade resolvers are written beside the runtime config:
+# sessions/<GUID_BA>/<ENV>/config/psp_cascade.py and psp-cascade.js;
+# server.py and the Orchestrator src/config.js embed the same cascade
+# so a single transplanted file works alone. Config-class files
+# (bugworld_runtime.json, bugworld-runtime.js,
+# .bughub/config/bughub.json,
+# .bughub/config.json, identity.json, guid_ca.json,
+# hierarchy/services manifests, the vault) are the sanctioned
+# holders of values; service code and pages are not. Legacy UCI Node
+# stub no longer materialised (2026-12-21); one-shot runtime/*.json
+# helper inputs are deleted on success. Remaining absolute paths are
+# config-class records only, by design: .bughub/config.json +
+# config/bughub.json (dominant/parent/project roots - hierarchy
+# facts about OTHER pairs), sessions/<GUID_BA>/<ENV>/config/
+# hierarchy.json (behind the Bugworld fork in EVERY pair, Dbug
+# ruling 2026-12-21 15:22 GMT; the same other-pair facts plus a
+# "self" object; NO .bughub/config/hierarchy.json in new
+# installs - that location is a legacy marker only) and
+# services_manifest.json (pts_path), bugbase.db rows, the safety
+# journal, logs and pid files. Pages and service code hold none.
+# CONFIG AUTHORITY (2026-12-21 audit; comment only, no schema change,
+# no config file removed): .bughub/config/bughub.json is the
+# Orchestrator authority; dbug/workspace/sessions/<GUID_BA>/<ENV>/
+# config/bugworld_runtime.json (the Option B sessions home) is the
+# PSP/pages/server.py authority; .bughub/config.json is a transition
+# record/mirror only and is NON-authoritative. The name
+# canonical_services has two distinct semantics - do not conflate
+# them: the hundred-block map in .bughub/config (bughub.json, mirrored
+# in config.json) versus the empty supervisor list in
+# services_manifest.json (sessions config; supervisor starts none).
+# GRADE 0 (Dbug ruling 2026-12-19 17:36 GMT, implemented in this working
+# copy): pre-foundation, unelevated (unelevated = NOT admin_role). Per
+# unelevated node row in the CLIENT bugbase (sessions/<GUID_CA>/<ENV>/db/
+# bugbase.db, table node_pts, grade TEXT column; mirrored in the pair
+# .bughub/db/bugbase.db node_pts): Grade 0 = registered, 0.1 = registered
+# + materialised (server.py written at the node's deterministic PTS),
+# 0.2 = registered + materialised + activated (server verified running by
+# health check). Grades 1/2/3 are admin_role only. Services (including the
+# Orchestrator) are NOT graded: running / not running only. A new user may
+# have no Python and no terminal: the installer must still succeed, open
+# index.html, and the dashboard shows the unelevated servers not running
+# with Grade 0.1; tutorials.html explains Grade 0, no-Python next steps and
+# copy-paste shell guidance. BUGWORLD_SIMULATE_NO_PYTHON=1 simulates Python
+# being unavailable FOR THE ACTIVATION PHASE ONLY: both unelevated servers
+# stay Grade 0.1, are not started, and the installer still exits 0 (the
+# Node Orchestrator may still run). HONEST LIMITATION: this draft's
+# installer generation phase itself still uses python3 (GUID/PTS/dashboard/
+# manifest generation), so on a machine with truly no python3 it stops at
+# the dependency check with that explanation before changing anything;
+# removing that dependency is future work, not claimed here. PTS is
+# deterministic for BOTH unelevated UBI (GUID_BA) and unelevated UCI
+# (GUID_CA). MEMORY WALL CORRECTION (Dbug 2026-12-21 21:09-21:13 GMT):
+# the wall inside every first-level dbug directory (agent, alias, id,
+# openid, superid, channel, space, forum, group, team, cassette) is
+# ALWAYS {GUID_BA}/{ENV}; GUID_CA never forms the wall outside the
+# sole workspace/sessions fork exception. PTS =
+# dbug/<type>/{GUID_BA}/{ENV}/<base_name code_name char-dirs>/
+# <derived_pair>/mcp/server.py (UBI base GUID_BA, UCI base GUID_CA). Classification NEVER blocks install (OPEN-V22-5 closed by
+# Dbug 2026-12-19): uppercase present => superid; all digits => id;
+# lowercase/dash with a digit => openid; lowercase/dash only => alias.
+# (agent is the PARAM/admin-side type, not produced from a GUID mix.)
+# Enter default (Douglas ruling): scenario TWO on Enter at the fork
+# in both .sh and .ps1; root explicit only (type ROOT).
+# Core three per instance (Orchestrator, unelevated UBI, unelevated UCI)
+# auto-start by default yes (Enter starts them); optional/canonical
+# services default no.
+#
 # THE FORK (Dbug, 2026-12-16):
 #   Scenario one: the user CAN install the sibling pair (.bughub + dbug) at
 #     the root of the machine. This is the preferred default, as originally
@@ -26,8 +124,8 @@
 #     (minimum TWO embedded instances, so bugworld_project_1 always
 #     exists as the marker). bugworld_project_0 may also be installed at the
 #     root if the user so wishes (--non-root --location /).
-#   On Muse's VM /home/hatch is NOT the root: a directory beside hatch does
-#   not persist across VM replacement; only inside /home/hatch persists.
+#   On Muse's VM $HOME is NOT the root: a directory beside the home
+#   folder does not persist across VM replacement; only inside $HOME persists.
 #   That machine is therefore scenario two in practice.
 #
 # REDRAFT (Dbug, 2026-12-16, stages 1-7): scenario two minimum TWO
@@ -41,7 +139,7 @@
 # SCRIPT TESTS (before creating anything):
 #   * Which Bugworld iteration it is: Orchestrator year port 2026 applies
 #     only in Bugworld 2026, until the transition at the Chinese New Year
-#     new moon 2027-02-06T15:56:07.253204Z, then 2027. (--now-utc overrides
+#     new moon 2027-02-06T15:56:07.253000Z, then 2027. (--now-utc overrides
 #     the clock for tests.)
 #   * Scenario one: whether dbug/.bughub already exist at the root. Both
 #     present = already installed: report, health-check, change nothing.
@@ -56,20 +154,22 @@
 #   ... pair 10: 5905/5926); Bugworld 2027 -> 5027/5127; 2028 ->
 #   5028/5128; and so on. The ending is DERIVED from the checked Bugworld
 #   iteration, never hard-coded. Yearly transitions fall at the new moon
-#   of Lunar New Year; 2026->2027 at 2027-02-06T15:56:07.253204Z.
+#   of Lunar New Year; 2026->2027 at 2027-02-06T15:56:07.253000Z.
 #   DBPA strategy (Deterministic Bump Port Allocation): if a port is
 #   occupied, bump by 10000 (5005 -> 15005 -> 25005), capped at 65535.
 #   Further allocations only through the instance's Bughub Orchestrator,
-#   leased via bugbase.db as downward cells: six cells per instance,
-#   endings 40-99 in its hundred-block (pair 2: 5190-5199 down to
+#   leased via bugbase.db as downward cells: five cells per instance (Douglas ruling 2026-12-18),
+#   endings 50-99 in its hundred-block (pair 2: 5190-5199 down to
 #   5140-5149), 0-ending port held in reserve, never allocated. Cells
 #   stop at 40 partly because year endings through 2031 are reserved. This is
 #   the portAllocator v2.2 draft design; see OVERLAY note below.
 #
 # QUESTIONS ASKED (definitive, in order; Enter accepts the default):
-#   Root run (4): 1 fork [Enter = root] 2 username [Enter = $USER]
+#   This .sh: Enter at the fork = scenario two (chosen location);
+#   type ROOT explicitly for scenario one (both scripts).
+#   Root run (4): 1 fork [type ROOT] 2 username [Enter = $USER]
 #     3 ENV [Enter = 0] 4 confirmation phrase INITIALIZE IPO REGIME.
-#   Chosen-location run (7): 1 fork [type NO] 2 username [Enter = $USER]
+#   Chosen-location run (7): 1 fork [Enter] 2 username [Enter = $USER]
 #     3 ENV [Enter = 0] 4 location [Enter = $HOME]
 #     5 project name [Enter = bugworld_project_0]
 #     6 how many instances [Enter = 2] 7 confirmation phrase.
@@ -118,7 +218,7 @@
 #   the Bugworld year ending, 26 in 2026): 2000/2010/2020 emergency-
 #   reserved; 2001 tiangan-core, 2002 agent-dashboard, 2003 alias-
 #   monitor, 2004 UCI, 2005 UBI, 2006 script-writer, 2007 peer-api,
-#   2008 bug-switch-control, 2009 first-foundation, 2011 theia-
+#   2008 bugswitch-control, 2009 first-foundation, 2011 theia-
 #   blueprint, 2012 gaia-machine, 2013 operations-report, 2014 encoder-
 #   model, 2015 secret-moon, 2016 bbc-book-editor, 2017 multiplayer-
 #   api, 2018 bank-account-manager, 2019 second-foundation, 2021 DSA1,
@@ -578,7 +678,7 @@
 #         .bughub/runtime/ubi-server.pid so the services can be stopped
 #         later. No PID convention exists in the .ps1 set.
 #   A-11  server.py is an adaptation of the real dsa_1 file
-#         (C:\dbug\team\8nrFLQ2s1Yp\0\000000\dsa_1\mcp\server.py),
+#         (<dbug folder>/team/<base_name>/0/000000/dsa_1/mcp/server.py),
 #         not the .ps1 set: same length-prefixed JSON/TCP protocol,
 #         port 2100 -> 5005 (bootstrap; 2005 kept separate), and one
 #         fix — an empty connection is closed and the server keeps
@@ -663,7 +763,7 @@
 #            draft keeps its name, untouched. Whether v2 becomes the
 #            installer filename is for Douglas to confirm.
 #   OPEN-01  server.py protocol: SETTLED 2026-12-07 from the real file
-#            (C:\dbug\team\8nrFLQ2s1Yp\0\000000\dsa_1\mcp\server.py,
+#            (<dbug folder>/team/<base_name>/0/000000/dsa_1/mcp/server.py,
 #            uploaded by Douglas). The project's "MCP server" is NOT
 #            standard MCP JSON-RPC: it is a raw TCP server, one message
 #            per connection, each message a JSON object with a 4-byte
@@ -858,7 +958,7 @@
 #   OPEN-29  /bootstrap/authorize gate (NEW in v2; Q5): the gate in the
 #            real main.js (implementation A) checks that the PRIMARY
 #            bugworld exists, that tiangan-core's manifest exists, and
-#            that the root is exactly C:\dbug. It is NOT in this phase:
+#            that the root pair sits at the drive root. It is NOT in this phase:
 #            tiangan-core does not exist yet in IPO, and the gate's
 #            paths are Windows-hardcoded. The orchestrator listens on
 #            127.0.0.1 only, which is this phase's access control.
@@ -913,15 +1013,22 @@ readonly FSC62PLUSPLUS="abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRST
 
 ORCHESTRATOR_PORT=2026
 UBI_PORT=2005
+UCI_PORT=2004
+REQUESTED_UCI_PORT=""
 REQUESTED_ORCHESTRATOR_PORT=""
 REQUESTED_UBI_PORT=""
 PROTOCOL_VERSION_DEFAULT="2026"
 BUGWORLD_YEAR=2026
-TRANSITION_UTC="2027-02-06T15:56:07.253204Z"
+TRANSITION_UTC="2027-02-06T15:56:07.253000Z"
 NOW_UTC=""
 FORK_MODE=""            # root | non-root | child
 ROOT_PARENT="/"
 CHOSEN_LOCATION=""
+CHOSEN_LOCATION_GIVEN=false
+PROJECT_ROOT_PREEXISTED_EMPTY=false
+SCAN_TRUNCATED=false
+SCAN_ERROR=""
+SCAN_CANDIDATES=""
 PROJECT_NAME="bugworld_project_0"
 PROJECT_NAME_GIVEN=false
 INSTANCE_COUNT=2
@@ -942,9 +1049,18 @@ HIERARCHY_CHECK=false
 MACHINE_SCAN_ONLY=false
 SCAN_TOP_KIND=""
 SCAN_TOP_PATH=""
+SCAN_AUTHORITY_KIND=""
+SCAN_AUTHORITY_PATH=""
+SCAN_AUTHORITY_REASON=""
+SCAN_CANDIDATE_DECISIONS=""
+SCAN_STALE_CANDIDATES=""
+STALE_FOLDER_DECISIONS=""
 CHECK_PROJECT_PATH=""
 CHILD_TENANCY=false
 CONFIRMED=false
+EXISTING_ROOT_ACTION=""
+OVERWRITE_GENERATED=false
+EXISTING_ROOT_START_FAILED=false
 
 ENV_VALUE="0"
 PROTOCOL_VERSION="$PROTOCOL_VERSION_DEFAULT"
@@ -953,6 +1069,8 @@ ENV_GIVEN=false
 SECOND_PAIR_PARENT=""
 SECOND_PAIR_ANSWERED=true
 QUIET_TENANCY=false
+OPEN_DASHBOARD=true
+[ "${BUGWORLD_NO_OPEN:-}" = "1" ] && OPEN_DASHBOARD=false
 ALLOW_OUTSIDE_HOME=false
 SECOND_GUID_BA=""
 SECOND_GUID_CA=""
@@ -966,6 +1084,26 @@ log_info()    { printf 'INFO %s\n' "$1"; }
 log_ok()      { printf 'OK %s\n' "$1"; }
 log_warn()    { printf 'WARN %s\n' "$1"; }
 log_fatal()   { printf 'STOPPED: %s\n' "$1" >&2; exit 1; }
+
+# RUN16 fix (2026-12-21): one typed confirmation per run, asked by the
+# parent only (child tenancies never re-ask). A mis-type re-prompts,
+# up to 3 attempts total, then returns non-zero so the caller stops
+# truthfully. Confirmation always precedes materialisation/deletion,
+# so "nothing has been changed/deleted" stays true.
+confirm_typed_phrase() {
+    local _phrase="$1" _attempt _answer
+    for _attempt in 1 2 3; do
+        printf '    %s\n' "$_phrase"
+        printf 'Type the words to go ahead: '
+        _answer=""
+        read -r _answer || true
+        if [ "$_answer" = "$_phrase" ]; then return 0; fi
+        if [ "$_attempt" -lt 3 ]; then
+            printf 'Those words did not match. Nothing has been changed yet. Please type exactly (attempt %s of 3):\n' "$((_attempt + 1))"
+        fi
+    done
+    return 1
+}
 
 # ---------------------------------------------------------------------------
 # DEPENDENCY CHECK — runs FIRST, before anything else is done (DESIGN 5).
@@ -985,7 +1123,25 @@ check_dependency() {
     exit 1
 }
 
-check_dependency python3 "Python 3 — the language this installer uses to make your secret codes and build your server's path." "On Ubuntu or Debian, run: sudo apt install python3 — or download it from https://www.python.org/downloads/"
+# Grade 0 / no-Python (Dbug 2026-12-19): BUGWORLD_SIMULATE_NO_PYTHON=1
+# simulates Python being unavailable for ACTIVATION only. The unelevated
+# UBI/UCI servers are then materialised but not started (Grade 0.1, not
+# 0.2), the dashboard shows them not running, tutorials.html explains the
+# next steps, and the installer still succeeds (exit 0). The Node
+# Orchestrator is a service (not graded) and may still run.
+SIMULATE_NO_PYTHON=false
+[ "${BUGWORLD_SIMULATE_NO_PYTHON:-}" = "1" ] && SIMULATE_NO_PYTHON=true
+PYTHON_FOR_ACTIVATION=true
+if [ "$SIMULATE_NO_PYTHON" = "true" ]; then
+    PYTHON_FOR_ACTIVATION=false
+    log_warn "BUGWORLD_SIMULATE_NO_PYTHON=1: simulating no Python for the activation phase. Unelevated UBI/UCI will be registered and materialised at Grade 0.1 and NOT started; this install can still succeed. See tutorials.html (Grade 0 / no Python) for next steps."
+elif ! command -v python3 >/dev/null 2>&1; then
+    printf '\n%s\n' "Python 3 was not found on this computer."
+    printf '%s\n' "What that means in Bugworld terms: without Python your unelevated UBI and UCI servers cannot run yet, so they would stay at Grade 0.1 (registered and materialised, not activated/running). Grade 0.2 needs the servers verified running. The dashboard and tutorials.html explain this and the copy-paste steps to install Python and start the servers."
+    printf '%s\n' "Honest limitation of this draft: the installer generation phase itself still uses python3 (secret codes, server paths, dashboard), so it cannot finish generating an install on a machine with truly no python3 yet. Nothing has been changed."
+    printf '%s\n' "How to get Python: on Ubuntu or Debian, open a terminal (Ctrl+Alt+T) and run: sudo apt install python3 — or download it from https://www.python.org/downloads/ — then run this installer again."
+    exit 1
+fi
 check_dependency node "Node.js — the program that runs the control service. You need version 22.5 or newer." "Download it from https://nodejs.org/en/download — pick the version for your computer (22.5 or newer)."
 check_dependency npm "npm — the tool that installs the control service's extra pieces. It normally comes with Node.js." "Install Node.js (see above) — npm comes with it."
 check_dependency git "Git — the tool for getting code from the internet." "On Ubuntu or Debian, run: sudo apt install git — or download it from https://git-scm.com/downloads"
@@ -1016,12 +1172,12 @@ Usage: initialize_ipo_regime.v2.2-draft2.sh
         --non-root [--location <folder>] [--project-name <name>]
                    [--instances <2-10>]]
        [--env <name>] [--user-name <display name>]
-       [--protocol-version <version>] [--now-utc <ISO instant>]
+       [--protocol-version <version>] [--now-utc <ISO instant>] [--no-open]
 
 DRAFT v2.2 second draft (pre-foundation, not locked, local only).
 The fork: scenario one installs the sibling pair at the root
 (Orchestrator on the year port, 2026 in Bugworld 2026; unelevated UBI
-straight to canonical 2005). Scenario two (--non-root, or answer NO to
+straight to canonical 2005). Scenario two (--non-root, or press Enter at
 the fork question) installs bugworld_project_0 (renameable) at a chosen
 location, flat bugworld_project_1..9 siblings inside it, 2-10 instances
 (minimum two embedded; outer renameable, inner exactly
@@ -1036,6 +1192,28 @@ Whole-machine scan runs before install (root pair outranks; else
 verified scenario-two outer by contents + bugworld_project_1 marker;
 bounded, system dirs excluded). --machine-scan reports it only;
 --scan-root <folder> is a test hook bounding the scan roots.
+Dashboard (Douglas, 2026-12-18): every instance gets
+dbug/workspace/dashboard.html (embedded in this installer, so a new
+user needs no dbug folder first). After an install
+a runtime index page is built listing every active dashboard (2 up to
+10 in scenario two; one in scenario one; index.html sits in EVERY
+pair's dbug/workspace next to dashboard.html — Dbug rulings
+2026-12-19 and forensic ruling 2026-12-21), and only the top index
+page is opened in the default browser, each
+dashboard (reached via its links) showing only its own project's
+three servers. --no-open (or BUGWORLD_NO_OPEN=1) skips opening;
+headless/no-display and browser failures never fail the install.
+Grade 0 (pre-foundation, unelevated = not admin_role): each unelevated
+UBI/UCI node is registered in the client bugbase at Grade 0, Grade 0.1
+when its server.py is materialised at its deterministic PTS, and Grade
+0.2 only when its server is verified running. Grades 1/2/3 are
+admin_role only; services are not graded (running/not running only).
+BUGWORLD_SIMULATE_NO_PYTHON=1 simulates no Python for activation: nodes
+stay Grade 0.1, servers not started, installer still exits 0, dashboard
+shows not running + grade, tutorials.html explains next steps. Enter at
+the fork defaults to scenario two in both scripts (Douglas ruling);
+type ROOT explicitly for scenario one at the root. Core three (Orchestrator,
+unelevated UBI, unelevated UCI) auto-start by default yes.
 Hierarchy: root .bughub is the dominant central hub; otherwise the
 top project folder's Orchestrator is dominant and flat sibling pairs are
 subsidiaries deferring directly to the dominant. --hierarchy-check (with --root
@@ -1054,7 +1232,7 @@ while [ $# -gt 0 ]; do
         --root)               FORK_MODE="root"; shift ;;
         --root-parent)        ROOT_PARENT="$2"; FORK_MODE="root"; shift 2 ;;
         --non-root)           FORK_MODE="non-root"; shift ;;
-        --location)           CHOSEN_LOCATION="$2"; FORK_MODE="non-root"; shift 2 ;;
+        --location)           CHOSEN_LOCATION="$2"; CHOSEN_LOCATION_GIVEN=true; FORK_MODE="non-root"; shift 2 ;;
         --project-name)       PROJECT_NAME="$2"; PROJECT_NAME_GIVEN=true; FORK_MODE="non-root"; shift 2 ;;
         --instances)          INSTANCE_COUNT="$2"; INSTANCE_COUNT_GIVEN=true; FORK_MODE="non-root"; shift 2 ;;
         --now-utc)            NOW_UTC="$2"; shift 2 ;;
@@ -1072,17 +1250,20 @@ while [ $# -gt 0 ]; do
         --port-offset)        PORT_OFFSET="$2"; shift 2 ;;
         --hierarchy-check)    HIERARCHY_CHECK=true; shift ;;
         --machine-scan)       MACHINE_SCAN_ONLY=true; shift ;;
+        --existing-root-action) EXISTING_ROOT_ACTION="$2"; shift 2 ;;
         --scan-root)          BUGWORLD_SCAN_ROOTS="${BUGWORLD_SCAN_ROOTS:+$BUGWORLD_SCAN_ROOTS:}$2"; export BUGWORLD_SCAN_ROOTS; shift 2 ;;
         --check-project)      CHECK_PROJECT_PATH="$2"; HIERARCHY_CHECK=true; shift 2 ;;
         --orchestrator-port)  ORCHESTRATOR_PORT="$2"; REQUESTED_ORCHESTRATOR_PORT="$2"; shift 2 ;;
         --ubi-port)           UBI_PORT="$2"; REQUESTED_UBI_PORT="$2"; shift 2 ;;
+        --uci-port)           UCI_PORT="$2"; REQUESTED_UCI_PORT="$2"; shift 2 ;;
         --child-tenancy)      CHILD_TENANCY=true; FORK_MODE="child"; CONFIRMED=true; shift ;;
         --second-pair-parent) SECOND_PAIR_PARENT="$2"; SECOND_PAIR_ANSWERED=true; shift 2 ;;
         --no-second-pair)     SECOND_PAIR_PARENT=""; SECOND_PAIR_ANSWERED=true; shift ;;
         --quiet-tenancy)      QUIET_TENANCY=true; shift ;;
+        --no-open)            OPEN_DASHBOARD=false; shift ;;
         --allow-outside-home) ALLOW_OUTSIDE_HOME=true; shift ;;
         --help|-h)            usage; exit 0 ;;
-        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version, --now-utc, --machine-scan and --scan-root, or --help to see them. Nothing has been changed.";;
+        *)                    log_fatal "I don't recognise the option '$1'. The options are --root, --root-parent, --non-root, --location, --project-name, --instances, --env, --user-name, --protocol-version, --now-utc, --machine-scan, --scan-root and --no-open, or --help to see them. Nothing has been changed.";;
     esac
 done
 
@@ -1111,6 +1292,10 @@ validate_install_roots() {
             *) log_fatal "The pair must live under $HOME (you gave '$_parent'), unless this is a root installation. Anything outside home may be deleted when the machine is replaced. Nothing has been changed." ;;
         esac
     fi
+    case "$_parent" in
+        */dbug|*/dbug/*|*/.bughub|*/.bughub/*)
+            log_fatal "The pair would sit inside an existing pair folder ('$_parent'). That location is forbidden. Nothing has been changed." ;;
+    esac
     [ -d "$_parent" ] || log_fatal "The folder '$_parent' does not exist. Nothing has been changed."
 }
 
@@ -1121,13 +1306,13 @@ validate_install_roots() {
 # Dbug's canonical instant (recomputed 2026-12-16 as ...07.253406Z,
 # 202 microseconds later — ΔT model difference). Script stays the same
 # across years; config.json is generated from this table.
-#   into 2027  2027-02-06T15:56:07.253204Z
+#   into 2027  2027-02-06T15:56:07.253000Z
 #   into 2028  2028-01-26T15:12:31.044744Z
 #   into 2029  2029-02-13T10:31:31.675719Z
 #   into 2030  2030-02-02T16:07:31.715394Z  (Beijing 2030-02-03)
 #   into 2031  2031-01-23T04:31:01.021972Z
 #   into 2032  2032-02-11T06:24:16.960850Z
-TRANSITION_TABLE="2027 2027-02-06T15:56:07.253204Z
+TRANSITION_TABLE="2027 2027-02-06T15:56:07.253000Z
 2028 2028-01-26T15:12:31.044744Z
 2029 2029-02-13T10:31:31.675719Z
 2030 2030-02-02T16:07:31.715394Z
@@ -1196,10 +1381,13 @@ pair_at() { [ -d "$1/.bughub" ] || [ -d "$1/dbug" ]; }
 # ABOVE their own pair so a pair never detects itself as its own senior.
 find_senior_above() {
     local _dir="${1%/}"; [ -n "$_dir" ] || _dir="/"
+    case "$_dir" in /*) ;; *) return 0 ;; esac
     while :; do
         if pair_at "$_dir"; then printf '%s' "$_dir"; return 0; fi
         [ "$_dir" = "/" ] && return 0
-        _dir="$(dirname "$_dir")"
+        local _next; _next="$(dirname "$_dir")"
+        [ "$_next" = "$_dir" ] && return 0
+        _dir="$_next"
     done
 }
 
@@ -1237,7 +1425,7 @@ services = [
     (0, "emergency-reserved", True), (1, "tiangan-core", False),
     (2, "agent-dashboard", False), (3, "alias-monitor", False),
     (4, "uci", False), (5, "ubi", False), (6, "script-writer", False),
-    (7, "peer-api", False), (8, "bug-switch-control", False),
+    (7, "peer-api", False), (8, "bugswitch-control", False),
     (9, "first-foundation", False), (10, "emergency-reserved", True),
     (11, "theia-blueprint", False), (12, "gaia-machine", False),
     (13, "operations-report", False), (14, "encoder-model", False),
@@ -1316,8 +1504,8 @@ hierarchy_report() {
 # SCAN_CANDIDATE=/SCAN_STATS= machine lines for the caller.
 # ---------------------------------------------------------------------------
 machine_scan() {
-    python3 - <<'EOF_MACHINE_SCAN'
-import os, sys, time
+    python3 -u - <<'EOF_MACHINE_SCAN'
+import heapq, os, sys, time
 roots = [r for r in os.environ.get("BUGWORLD_SCAN_ROOTS", "/").split(":") if r]
 max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
 max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
@@ -1325,9 +1513,53 @@ max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
 excluded_abs = {"/proc", "/sys", "/dev", "/run", "/usr", "/bin", "/sbin",
                 "/lib", "/lib64", "/etc", "/snap", "/boot"}
 excluded_names = {"node_modules", ".git", "target", ".cache",
-                  "__pycache__", ".secrets"}
+                  "__pycache__", ".secrets", ".vscode", ".mozilla",
+                  ".local/share/Trash",
+                  ".theia-ide", ".theia", "site-packages",
+                  "dist-packages", "accountpictures", ".venv",
+                  "venv", ".nuget", ".m2", ".gradle", ".cargo",
+                  ".rustup", ".npm", ".yarn", "globalstorage",
+                  "workspacestorage", "appdata", "user data",
+                  "code cache", "gpucache", "cache_storage",
+                  "service worker", "cacheddata", "crashpad",
+                  "windows", "program files",
+                  "program files (x86)", "programdata",
+                  "$recycle.bin", "system volume information",
+                  "recovery"}
+# B09: browser/editor cache trees eat the scan bound (RUN7). Blind
+# crawl only: position checks above and explicit --project/--location
+# paths are never excluded, so a project under such a tree is still
+# found by position/explicit path.
+excluded_fragments = ("/User Data/", "/.vscode/extensions/",
+    "/.config/google-chrome/", "/.config/chromium/",
+    "/.config/microsoft-edge/", "/.config/BraveSoftware/",
+    "/.mozilla/", "/AppData/Local/Google/Chrome/",
+    "/AppData/Local/Microsoft/Edge/", "/AppData/Roaming/Code/",
+    "/Library/Application Support/Google/Chrome/",
+    "/Library/Caches/", "/.local/share/Trash/")
+def is_excluded(path, name):
+    if path in excluded_abs or name.lower() in excluded_names:
+        return True
+    probe = path.replace(os.sep, "/") + "/"
+    return any(f in probe for f in excluded_fragments)
+def _excluded_name(name):
+    n = name.lower()
+    return (n in excluded_names or n in (".bughub", "dbug")
+            or n.startswith("python3") or n.startswith("python-")
+            or n.startswith(".python"))
+def _scan_prio(name):
+    n = name.lower()
+    if n.startswith("bugworld"): return 0
+    if n.startswith("dbug"): return 1
+    if n in ("users", "home", "documents", "desktop"): return 2
+    return 3
 node_types = ("agent", "alias", "id", "openid", "superid")
 start = time.monotonic()
+deadline = start + max_seconds
+truncated_reason = ""
+scan_error = ""
+def _expired():
+    return time.monotonic() >= deadline
 visited = perm_errors = excluded = 0
 truncated = False
 candidates = []  # (kind, path); kind root_pair | scenario_two_outer | legacy_single_pair
@@ -1354,60 +1586,147 @@ def classify(folder, is_scan_root):
     if not verified_pair(folder):
         return None
     inner = os.path.join(folder, "bugworld_project_1")
-    if is_dir(inner) and verified_pair(inner):
-        return "root_pair" if is_scan_root else "scenario_two_outer"
-    if is_scan_root:
+    if is_system_root(folder):
         return "root_pair"
+    if is_home_canonical(folder):
+        return "home_root"
+    if is_dir(inner) and verified_pair(inner):
+        return "scenario_two_outer"
     return "legacy_single_pair"
 
-for root in roots:
-    root = os.path.abspath(root)
-    print("Machine scan root: %s (bound %ss / %d entries / depth %d; "
-          "system dirs excluded, permission errors tolerated)"
-          % (root, max_seconds, max_entries, max_depth))
-    stack = [(root, 0, False)]
-    while stack:
-        if visited >= max_entries or time.monotonic() - start > max_seconds:
-            truncated = True
-            break
-        folder, depth, suppressed = stack.pop()
-        visited += 1
-        kind = classify(folder, folder == root)
-        if kind and not suppressed:
-            candidates.append((kind, folder))
-            # Pair interiors (incl. any secret vault) are never
-            # scanned (.bughub/dbug excluded below). Descend only
-            # to report other installs: descendants of a scenario-
-            # two outer are its subsidiary chain (suppressed as
-            # separate tops); descendants of a root pair are still
-            # candidates (root outranks, but extent is reported).
-            if kind != "root_pair":
-                suppressed = True
-        if depth >= max_depth:
-            continue
-        try:
-            with os.scandir(folder) as it:
-                entries = list(it)
-        except PermissionError:
-            perm_errors += 1
-            continue
-        except OSError:
-            perm_errors += 1
-            continue
-        for entry in entries:
+
+def canon(p):
+    return os.path.normcase(os.path.abspath(p))
+system_root = os.path.abspath(os.environ.get("BUGWORLD_SYSTEM_ROOT") or (os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"))
+home_root = os.path.abspath(os.environ.get("BUGWORLD_HOME_ROOT") or os.path.expanduser("~"))
+def is_system_root(folder):
+    return canon(folder) == canon(system_root)
+def is_home_canonical(folder):
+    return canon(folder) == canon(home_root) or (canon(os.path.dirname(folder)) == canon(home_root) and os.path.basename(folder) == "bugworld_project_0")
+def pair_state(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if verified_pair(folder):
+        return "authentic"
+    if is_dir(hub) or is_dir(ten):
+        return "incomplete"
+    return "absent"
+# Position + shallow checks FIRST (RUN4/RUN10): system root, home,
+# every scan root, bugworld_project_0..9 under each, and the nested
+# same-name leftover (bugworld_project_0/bugworld_project_0, RUN9)
+# are checked before the deep walk, so a slow/truncated deep scan
+# can never hide a shallow install.
+def _record_position(_pos_kind, _pos_path, _always=True):
+    _state = pair_state(_pos_path)
+    if _always or _state != "absent":
+        print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
+    if _state == "authentic":
+        _kind = _pos_kind if _pos_kind in ("root_pair", "home_root") else (classify(_pos_path, False) or "legacy_single_pair")
+        if all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+            candidates.append((_kind, _pos_path))
+            print("  position check: authentic Bug World pair at %s (%s) - found shallow, before deep scan." % (_pos_path, _kind), flush=True)
+    elif _state == "incomplete":
+        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path), flush=True)
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance." % _pos_path, flush=True)
+    return _state
+_record_position("root_pair", system_root)
+_record_position("home_root", home_root)
+_record_position("home_root", os.path.join(home_root, "bugworld_project_0"))
+_shallow_bases, _seen_base = [], set()
+for _b in [system_root, home_root] + [os.path.abspath(r) for r in roots]:
+    if canon(_b) not in _seen_base:
+        _seen_base.add(canon(_b)); _shallow_bases.append(_b)
+_shallow_checked = 0
+for _base in _shallow_bases:
+    for _i in range(10):
+        _proj = os.path.join(_base, "bugworld_project_%d" % _i)
+        _shallow_checked += 1
+        _record_position("shallow_project", _proj, _always=False)
+        _nested = os.path.join(_proj, "bugworld_project_%d" % _i)
+        _shallow_checked += 1
+        _record_position("shallow_nested", _nested, _always=False)
+print("SCAN_SHALLOW_CHECKED=%d bases=%s" % (_shallow_checked, ",".join(_shallow_bases)), flush=True)
+print("Deep whole-machine scan now starting (bound %ss / %d entries / depth %d; progress every 20000 entries or 5s)..."
+      % (max_seconds, max_entries, max_depth), flush=True)
+try:
+    if os.environ.get("BUGWORLD_SCAN_SIMULATE_ERROR") == "1":
+        raise RuntimeError("simulated deep-scan failure 100% literal")
+    _last_progress = time.monotonic()
+    for root in roots:
+        root = os.path.abspath(root)
+        _r_visited, _r_excluded, _r_perm = visited, excluded, perm_errors
+        _r_truncated, _r_start, _r_reason = False, time.monotonic(), ""
+        print("Machine scan root: %s (bound %ss / %d entries / depth %d; "
+              "system dirs excluded, permission errors tolerated)"
+              % (root, max_seconds, max_entries, max_depth))
+        # RUN10: breadth-first (shallow/nested projects first),
+        # bugworld-named children prioritised; DFS let deep cache
+        # trees eat the whole bound before shallow candidates.
+        stack = [(0, 0, 0, root, False)]; _seq = 1
+        while stack:
+            if visited >= max_entries or _expired():
+                truncated = True; _r_truncated = True
+                _r_reason = "entry_bound" if visited >= max_entries else ("global_deadline_exceeded_before_root" if visited == _r_visited and canon(root) != canon(roots[0]) else "deadline_exceeded")
+                truncated_reason = truncated_reason or _r_reason
+                break
+            depth, _prio, _s, folder, suppressed = heapq.heappop(stack)
+            visited += 1
+            if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
+                _last_progress = time.monotonic()
+                print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
+                      % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
+            kind = classify(folder, folder == root)
+            if kind and not suppressed:
+                if all(canon(folder) != canon(_p) for _k, _p in candidates):
+                    candidates.append((kind, folder))
+                # Pair interiors (incl. any secret vault) are never
+                # scanned (.bughub/dbug excluded below). Descend only
+                # to report other installs: descendants of a scenario-
+                # two outer are its subsidiary chain (suppressed as
+                # separate tops); descendants of a root pair are still
+                # candidates (root outranks, but extent is reported).
+                if kind != "root_pair":
+                    suppressed = True
+            if depth >= max_depth:
+                continue
             try:
-                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
-                    continue
+                _it = os.scandir(folder)
             except OSError:
                 perm_errors += 1
                 continue
-            path = os.path.join(folder, entry.name)
-            if path in excluded_abs or entry.name in excluded_names \
-                    or entry.name in (".bughub", "dbug"):
-                excluded += 1
-                continue
-            stack.append((path, depth + 1, suppressed))
+            _examined = 0
+            with _it:
+              for entry in _it:
+                _examined += 1
+                if _examined % 128 == 0 and time.monotonic() - start > max_seconds:
+                    truncated = True; _r_truncated = True; _r_reason = "deadline_exceeded_during_enumeration"; truncated_reason = truncated_reason or _r_reason; break
+                if _excluded_name(entry.name):
+                    excluded += 1
+                    continue
+                try:
+                    if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                        continue
+                except OSError:
+                    perm_errors += 1
+                    continue
+                path = os.path.join(folder, entry.name)
+                if is_excluded(path, entry.name):
+                    excluded += 1
+                    continue
+                _seq += 1; heapq.heappush(stack, (depth + 1, _scan_prio(entry.name), _seq, path, suppressed))
+        print("SCAN_ROOT_STATS=root=%s visited=%d permission_errors=%d excluded=%d truncated=%s truncated_reason=%s elapsed_seconds=%.2f"
+              % (root, visited - _r_visited, perm_errors - _r_perm,
+                 excluded - _r_excluded, "true" if _r_truncated else "false",
+                 _r_reason or "none", time.monotonic() - _r_start), flush=True)
 
+except Exception as _scan_exc:
+    # RUN12/13: deep-scan failure must never hide shallow proof
+    # or show a traceback. Shallow candidates stand; the deep
+    # remainder is UNKNOWN (fail closed, honest reason).
+    truncated = True
+    scan_error = type(_scan_exc).__name__ + ": " + str(_scan_exc).replace(chr(10), " ")
+    truncated_reason = truncated_reason or "scan_error"
+    print("SCAN_DEEP_ERROR=" + scan_error, flush=True)
+    print("  WARNING: the deep scan stopped early (" + scan_error + "). Installs already found by the shallow position checks above are still shown; anything beyond that is UNKNOWN, not 'none found'.", flush=True)
 # De-duplicate, keep order; a candidate inside another candidate's
 # outer is subsidiary, not a separate top (scan does not descend
 # into verified outers, so this is belt-and-braces).
@@ -1416,7 +1735,16 @@ for kind, path in candidates:
     if path not in seen:
         seen.add(path); uniq.append((kind, path))
 candidates = uniq
+# Suppress a nested candidate inside an authentic scenario-two/home
+# outer (it is that project's subsidiary, not a separate delete
+# choice); a root pair does NOT suppress a separate project.
+candidates = [(k, p) for k, p in candidates if not any(
+    q != p and qk in ("scenario_two_outer", "home_root")
+    and canon(p).startswith(canon(q) + os.sep) for qk, q in candidates)]
+
+candidates.sort(key=lambda kp: (canon(kp[1]), kp[0]))
 roots_found = [p for k, p in candidates if k == "root_pair"]
+home_found = [p for k, p in candidates if k == "home_root"]
 outers = [p for k, p in candidates if k == "scenario_two_outer"]
 legacy = [p for k, p in candidates if k == "legacy_single_pair"]
 for kind, path in candidates:
@@ -1435,26 +1763,117 @@ for kind, path in candidates:
               "not a scenario-two top)." % path)
 if roots_found:
     top_kind, top_path = "root_pair", roots_found[0]
+elif home_found:
+    top_kind, top_path = "home_root", home_found[0]
 elif len(outers) == 1:
     top_kind, top_path = "scenario_two_outer", outers[0]
 elif len(outers) > 1:
     top_kind, top_path = "ambiguous_multiple", ""
+elif truncated:
+    top_kind, top_path = "unknown_truncated", ""
 else:
     top_kind, top_path = "none", ""
 elapsed = time.monotonic() - start
 print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d "
-      "truncated=%s elapsed_seconds=%.2f"
+      "truncated=%s truncated_reason=%s elapsed_seconds=%.2f"
       % (visited, perm_errors, excluded,
-         "true" if truncated else "false", elapsed))
-if truncated:
-    print("  WARNING: scan hit its bound and was truncated; a top "
-          "outside the bound may exist undiscovered.")
+         "true" if truncated else "false", truncated_reason or "none", elapsed))
+print("SCAN_TRUNCATED=%s" % ("true" if truncated else "false"))
+print("SCAN_ERROR=%s" % (scan_error or "none"))
+if truncated and not scan_error:
+    print("  WARNING: scan hit its bound and was truncated; the top "
+          "beyond the bound is UNKNOWN (not 'none found'). Position "
+          "checks above still stand on their stated basis.")
 if top_kind == "ambiguous_multiple":
     print("  WARNING: %d unrelated scenario-two outers found and no "
           "root pair; port-leasing authority is ambiguous and needs "
           "a ruling." % len(outers))
 print("SCAN_TOP_KIND=%s" % top_kind)
 print("SCAN_TOP_PATH=%s" % top_path)
+
+# Dominance ruling (Douglas, 2026-12-20): a folder found by scan is
+# NOT dominant merely for existing. An existing top is port-leasing
+# authority only if its Orchestrator is running/healthy (health body
+# bughub_root must match this candidate, so another install answering
+# on the same port cannot impersonate it) or the user explicitly
+# confirms it via BUGWORLD_CONFIRM_EXISTING_TOP=<path> (or =1 when
+# exactly one candidate). Otherwise it is a stale-folder warning and
+# a new install stands as its own dominant.
+import datetime, json, urllib.request
+def declared_port(kind, path):
+    for rel in (".bughub/config/bughub.json", ".bughub/config.json"):
+        try:
+            c = json.load(open(os.path.join(path, rel)))
+            p = (c.get("control") or {}).get("listen_port") or c.get("orchestrator_port")
+            if p:
+                return int(p)
+        except Exception:
+            pass
+    yy = datetime.date.today().year % 100
+    return 2000 + yy if kind == "root_pair" else 5000 + yy
+def orchestrator_healthy(kind, path):
+    port = declared_port(kind, path)
+    try:
+        with urllib.request.urlopen(
+                "http://127.0.0.1:%d/bughub/v1/health" % port, timeout=2) as r:
+            body = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception:
+        return False, port
+    want = os.path.normcase(os.path.abspath(os.path.join(path, ".bughub")))
+    got = os.path.normcase(os.path.abspath(str(body.get("bughub_root") or "")))
+    return (body.get("status") == "ok" and got == want), port
+tops = [(k, p) for k, p in candidates if k in ("root_pair", "home_root", "scenario_two_outer")]
+healthy = []
+for kind, path in tops:
+    ok, port = orchestrator_healthy(kind, path)
+    print("SCAN_CANDIDATE_HEALTH=%s %s port=%d %s"
+          % (kind, path, port, "healthy" if ok else "not-running"))
+    if ok:
+        healthy.append((kind, path))
+    elif kind not in ("root_pair", "home_root"):
+        print("  WARNING: stale Bug World folder at %s - its Orchestrator "
+              "is not running/healthy, so it is NOT given dominance." % path)
+confirm = os.environ.get("BUGWORLD_CONFIRM_EXISTING_TOP", "").strip()
+confirmed = None
+if confirm:
+    if confirm == "1" and len(tops) == 1:
+        confirmed = tops[0]
+    else:
+        for kind, path in tops:
+            if os.path.normcase(os.path.abspath(confirm)) == os.path.normcase(os.path.abspath(path)):
+                confirmed = (kind, path)
+authority_kind, authority_path, authority_reason = "none", "", "none"
+healthy_outers = [p for k, p in healthy if k == "scenario_two_outer"]
+# Deterministic precedence (Douglas 2026-12-20): system-root position,
+# then canonical home-root position, then explicit user confirmation,
+# then exactly one healthy outer. Multiple healthy outers fail closed.
+# Stale non-position folders never win; delete never auto-promotes one.
+if roots_found:
+    authority_kind, authority_path, authority_reason = "root_pair", roots_found[0], "root-position"
+elif home_found:
+    # Prefer bugworld_project_0 outer over naked home pair if both exist:
+    # canonical sort puts home first, so choose the outer explicitly.
+    _home_choice = [p for p in home_found if os.path.basename(p) == "bugworld_project_0"] or home_found
+    authority_kind, authority_path, authority_reason = "home_root", _home_choice[0], "home-root-position"
+elif confirmed:
+    authority_kind, authority_path = confirmed
+    authority_reason = "user-confirmed"
+elif len(healthy_outers) == 1:
+    authority_kind, authority_path, authority_reason = "scenario_two_outer", healthy_outers[0], "healthy"
+elif len(healthy_outers) > 1:
+    authority_kind, authority_reason = "ambiguous_healthy", "ambiguous-healthy"
+elif tops:
+    authority_reason = "stale-only"
+print("SCAN_AUTHORITY_KIND=%s" % authority_kind)
+print("SCAN_AUTHORITY_PATH=%s" % authority_path)
+print("SCAN_AUTHORITY_REASON=%s" % authority_reason)
+for kind, path in tops:
+    _sel = bool(authority_path) and canon(path) == canon(authority_path)
+    _why = authority_reason if _sel else ("position-outranked" if kind in ("root_pair", "home_root") else "healthy" if (kind, path) in healthy else "stale-not-running")
+    print("SCAN_CANDIDATE_DECISION=%s|%s|%s|%s" % (path, kind, "selected" if _sel else "rejected", _why))
+for kind, path in candidates:
+    if kind in ("scenario_two_outer", "legacy_single_pair") and (kind, path) not in healthy:
+        print("SCAN_STALE_CANDIDATE=%s|%s" % (kind, path))
 EOF_MACHINE_SCAN
 }
 
@@ -1467,16 +1886,481 @@ run_machine_scan() {
     fi
     log_section "WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY"
     local _scan_out
-    _scan_out="$(machine_scan)"
-    printf '%s\n' "$_scan_out"
+    local _scan_file
+    _scan_file="$(mktemp)"
+    machine_scan | tee "$_scan_file"
+    _scan_out="$(cat "$_scan_file")"
+    rm -f "$_scan_file"  # output already streamed live by tee (RUN4)
     SCAN_TOP_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_KIND=//p' | tail -1)"
     SCAN_TOP_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TOP_PATH=//p' | tail -1)"
-    case "$SCAN_TOP_KIND" in
-        root_pair) log_info "Scan verdict: root pair at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
-        scenario_two_outer) log_info "Scan verdict: scenario-two outer at $SCAN_TOP_PATH is the top / port-leasing authority." ;;
-        ambiguous_multiple) log_warn "Scan verdict: multiple scenario-two outers, no root pair — authority ambiguous." ;;
-        *) log_info "Scan verdict: no existing top found within the scan bound." ;;
+    SCAN_AUTHORITY_KIND="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_AUTHORITY_KIND=//p' | tail -1)"
+    SCAN_AUTHORITY_PATH="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_AUTHORITY_PATH=//p' | tail -1)"
+    SCAN_AUTHORITY_REASON="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_AUTHORITY_REASON=//p' | tail -1)"
+    SCAN_CANDIDATE_DECISIONS="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_CANDIDATE_DECISION=//p')"
+    SCAN_STALE_CANDIDATES="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_STALE_CANDIDATE=//p')"
+    SCAN_TRUNCATED="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_TRUNCATED=//p' | tail -1)"
+    [ -n "$SCAN_TRUNCATED" ] || SCAN_TRUNCATED=false
+    SCAN_ERROR="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_ERROR=//p' | tail -1)"
+    [ "$SCAN_ERROR" = "none" ] && SCAN_ERROR=""
+    _deep_err="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_DEEP_ERROR=//p' | tail -1)"
+    [ -n "$_deep_err" ] && SCAN_ERROR="$_deep_err"
+    # RUN12/13: shallow authentic proof dominates deep crash/truncate.
+    _shallow="$(printf '%s\n' "$_scan_out" | sed -n 's/^SCAN_POSITION=\([^ ]*\) \(.*\) authentic$/\1 \2/p')"
+    if [ -n "$_shallow" ]; then
+        while read -r _sk _spath; do
+            [ -n "${_spath:-}" ] || continue
+            case "$_sk" in root_pair|home_root) _ck="$_sk" ;;
+                *) if [ -d "$_spath/bugworld_project_1" ]; then _ck=scenario_two_outer; else _ck=legacy_single_pair; fi ;;
+            esac
+            case "
+$SCAN_CANDIDATES
+" in *" $_spath
+"*) : ;; *) SCAN_CANDIDATES="${SCAN_CANDIDATES:+$SCAN_CANDIDATES
+}$_ck $_spath" ;; esac
+        done <<< "$_shallow"
+    fi
+    if [ -z "$SCAN_TOP_KIND" ]; then
+        _root_line="$(printf '%s\n' "$SCAN_CANDIDATES" | sed -n 's/^root_pair //p' | head -1)"
+        _home_line="$(printf '%s\n' "$SCAN_CANDIDATES" | sed -n 's/^home_root //p' | head -1)"
+        if [ -n "$_root_line" ]; then SCAN_TOP_KIND=root_pair; SCAN_TOP_PATH="$_root_line"
+        elif [ -n "$_home_line" ]; then SCAN_TOP_KIND=home_root; SCAN_TOP_PATH="$_home_line"
+        elif [ -n "$SCAN_ERROR" ]; then SCAN_TOP_KIND=unknown_scan_error
+        elif [ "$SCAN_TRUNCATED" = "true" ]; then SCAN_TOP_KIND=unknown_truncated
+        else SCAN_TOP_KIND=unknown_scan_error; SCAN_ERROR="scan produced no verdict"; fi
+    fi
+    if [ -z "$SCAN_AUTHORITY_PATH" ]; then
+        case "$SCAN_TOP_KIND" in
+            root_pair) SCAN_AUTHORITY_KIND=root_pair; SCAN_AUTHORITY_PATH="$SCAN_TOP_PATH"; SCAN_AUTHORITY_REASON=root-position ;;
+            home_root) SCAN_AUTHORITY_KIND=home_root; SCAN_AUTHORITY_PATH="$SCAN_TOP_PATH"; SCAN_AUTHORITY_REASON=home-root-position ;;
+        esac
+    fi
+    # Douglas ruling 2026-12-20: existence is not dominance. Only a
+    # healthy running Orchestrator, or explicit user confirmation
+    # (BUGWORLD_CONFIRM_EXISTING_TOP), makes an existing top the
+    # port-leasing authority; stale folders are warnings only.
+    case "$SCAN_AUTHORITY_REASON" in
+        root-position|home-root-position|healthy|user-confirmed) log_info "Scan verdict: existing top at $SCAN_AUTHORITY_PATH ($SCAN_AUTHORITY_KIND, $SCAN_AUTHORITY_REASON) is the port-leasing authority." ;;
+        ambiguous_healthy) log_warn "Scan verdict: multiple healthy scenario-two outers - authority ambiguous." ;;
+        stale-only) log_warn "Scan verdict: stale Bug World folder(s) found but none running/healthy or user-confirmed - NOT given dominance; a new install stands as its own dominant." ;;
+        *) if [ -n "$SCAN_ERROR" ]; then log_warn "Scan verdict: UNKNOWN - the deep scan stopped early ($SCAN_ERROR) and no shallow top was proven. This is not proof that no top exists; no dominance is claimed."; elif [ "$SCAN_TRUNCATED" = "true" ] || [ "$SCAN_TOP_KIND" = "unknown_truncated" ]; then log_warn "Scan verdict: UNKNOWN beyond the scan bound (truncated) - this is not proof that no top exists. Position checks above stand on their stated basis; an undiscovered top may exist outside the bound."; elif [ "$SCAN_TOP_KIND" = "none" ]; then log_info "Scan verdict: no existing top found (scan completed within its bound)."; else log_warn "Scan verdict: UNKNOWN ($SCAN_TOP_KIND) - no dominance is claimed."; fi ;;
     esac
+}
+
+# Optional stale-folder deletion (Douglas 2026-12-20): fixed dominance
+# rule; deletion is a separate choice. Default keep. Interactive runs
+# are offered each verified stale outer/pair, typed phrase per folder.
+# Non-interactive runs delete only paths named exactly in
+# BUGWORLD_DELETE_STALE_TOPS (';'-separated). Never root/home-root,
+# healthy, authority, ancestor, or current target. Reversible trash.
+offer_delete_stale_folders() {
+    local _target="$1" _line _kind _path _explicit _answer _trash _dest
+    [ -n "$SCAN_STALE_CANDIDATES" ] || return 0
+    while IFS='|' read -r _kind _path; do
+        [ -n "$_path" ] || continue
+        case "$_target" in "$_path"|"$_path"/*) STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|kept|protected-ancestor-or-target"; continue;; esac
+        case "$_path" in "$_target"/*) STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|kept|protected-inside-target"; continue;; esac
+        if [ "$_path" = "$SCAN_AUTHORITY_PATH" ]; then
+            STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|kept|protected-authority"; continue
+        fi
+        _explicit=false
+        case ";${BUGWORLD_DELETE_STALE_TOPS:-};" in *";$_path;"*) _explicit=true;; esac
+        if [ "$_explicit" != "true" ]; then
+            if [ -t 0 ] && [ "${BUGWORLD_OFFER_DELETE_STALE:-1}" != "0" ]; then
+                printf 'Stale Bug World folder found: %s\nType DELETE STALE FOLDER to move it to Trash, or press Enter to keep it: ' "$_path" >&2
+                read -r _answer || _answer=""
+                [ "$_answer" = "DELETE STALE FOLDER" ] || { STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|kept|default-keep"; continue; }
+            else
+                STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|kept|default-keep"; continue
+            fi
+        fi
+        if command -v gio >/dev/null 2>&1 && gio trash "$_path" 2>/dev/null; then
+            log_ok "Stale folder moved to Trash (reversible): $_path"
+            STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|deleted|trash"
+        else
+            _trash="${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files"
+            mkdir -p "$_trash" && _dest="$_trash/$(basename "$_path").bugworld-stale-$(date +%Y%m%d%H%M%S)-$$" && mv "$_path" "$_dest" && {
+                log_ok "Stale folder moved to Trash (reversible): $_path -> $_dest"
+                STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|deleted|trash"
+            } || { log_warn "Could not trash stale folder; kept: $_path"; STALE_FOLDER_DECISIONS="${STALE_FOLDER_DECISIONS}
+$_path|kept|trash-failed"; }
+        fi
+    done <<EOF_STALE
+$SCAN_STALE_CANDIDATES
+EOF_STALE
+    export BUGWORLD_STALE_FOLDER_DECISIONS="$STALE_FOLDER_DECISIONS"
+}
+
+# ---------------------------------------------------------------------------
+# EXISTING ROOT PAIR (RUN4, Douglas 2026-12-20; parity with the .ps1):
+# dbug + .bughub already at the root with services stopped must not
+# exit 0 doing nothing. Interactive menu, safest default first:
+#   [1] Start services (Enter default; logs/pid files only)
+#   [2] Repair (fresh codes; missing created, existing preserved)
+#   [3] Overwrite (as repair + generated code/config/pages refreshed;
+#       .secrets and databases never overwritten)
+#   [4] Delete-and-reinstall (interactive only, explicit typed phrase;
+#       never non-interactive or by option/environment)
+#   [Q] Quit, change nothing
+# Non-interactive defaults to start, or --existing-root-action /
+# BUGWORLD_EXISTING_ROOT_ACTION (start|repair|overwrite only).
+# ---------------------------------------------------------------------------
+health_url_ok() {
+    curl -fsS --max-time 2 "$1" >/dev/null 2>&1
+}
+# Pid files must tell the truth (Dbug forensic ruling 2026-12-21):
+# after a server health check passes, resolve the ACTUAL listening
+# PID for its port and rewrite the pid file if it differs (logging
+# the correction). ss -tlnp parsing, lsof fallback; if neither is
+# available (or no PID is visible) the pid file is left as-is.
+# This NEVER fails the install.
+listening_pid_for_port() {
+    local _port="$1" _pid=""
+    if command -v ss >/dev/null 2>&1; then
+        _pid="$(ss -tlnp 2>/dev/null | awk -v p=":$_port" '$4 ~ p"$" { if (match($0, /pid=[0-9]+/)) { print substr($0, RSTART + 4, RLENGTH - 4); exit } }')" || _pid=""
+    fi
+    if [ -z "$_pid" ] && command -v lsof >/dev/null 2>&1; then
+        _pid="$(lsof -nP -iTCP:"$_port" -sTCP:LISTEN -t 2>/dev/null | head -n 1)" || _pid=""
+    fi
+    printf '%s' "$_pid"
+}
+reconcile_pid_file() {
+    # reconcile_pid_file <label> <port> <pid-file>
+    local _label="$1" _port="$2" _pid_file="$3" _actual="" _recorded=""
+    [ -n "$_port" ] && [ -n "$_pid_file" ] || return 0
+    _actual="$(listening_pid_for_port "$_port")" || _actual=""
+    [ -n "$_actual" ] || return 0
+    if [ -f "$_pid_file" ]; then
+        _recorded="$(cat "$_pid_file" 2>/dev/null)" || _recorded=""
+    fi
+    if [ "$_recorded" != "$_actual" ]; then
+        mkdir -p "$(dirname "$_pid_file")" 2>/dev/null || true
+        if printf '%s' "$_actual" > "$_pid_file" 2>/dev/null; then
+            log_info "Pid file corrected for $_label on port $_port: ${_recorded:-none} -> $_actual ($_pid_file)."
+        fi
+    fi
+    return 0
+}
+# Print existing pair info as key=value lines from runtime config,
+# falling back to services_manifest.json pts paths, then canonical.
+# ---------------------------------------------------------------------------
+# Option B workspace-config relocation (Dbug ruling 2026-12-21): there
+# is NO dbug/workspace/config directory. The authoritative runtime
+# config (bugworld_runtime.json + bugworld-runtime.js mirror;
+# JSON snake_case / JS hyphens, Dbug naming ruling 2026-12-21) and
+# the PSP cascade
+# resolvers (psp_cascade.py / psp-cascade.js) live together in
+# dbug/workspace/sessions/<GUID_BA>/<ENV>/config - the GUID_BA (pair /
+# Bugworld) session config, beside guid_ca.json / identity.json /
+# services_manifest.json. Generated index/dashboard/tutorials pages
+# bake that relative sessions path in at install time (pages are no
+# longer generic across installs; whole-tree transplant still works).
+# A reader that knows the pair/workspace but not GUID_BA (existing-root
+# check, index writer in the scenario-two parent, link check, delete)
+# scans sessions/*/*/config/bugworld_runtime.json, preferring an
+# Orchestrator-port match, then the newest file (a repair writes a
+# fresh session; older sessions may be stale). The pre-rename
+# bugworld-runtime.json name in sessions/ and the pre-Option-B
+# workspace/config location is a READ-ONLY legacy fallback for finding
+# an old install's ports; the installer never creates it, and a
+# repair/overwrite over an old-layout pair migrates it away (known
+# installer files removed, folder removed once empty; unknown files
+# are named and left, never silently deleted). Parity with the .ps1
+# Find-RuntimeConfigPath / Remove-LegacyWorkspaceConfig.
+# ---------------------------------------------------------------------------
+find_runtime_config() {
+    # find_runtime_config <workspace> [orchestrator-port] -> path or empty
+    python3 - "$1" "${2:-0}" <<'EOF_FIND_RUNTIME'
+import glob, json, os, sys
+ws, orch = sys.argv[1], int(sys.argv[2] or 0)
+cands = []
+# New name first; pre-rename bugworld-runtime.json is a read-only
+# legacy fallback so old installs remain detectable.
+for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+    for path in glob.glob(os.path.join(ws, "sessions", "*", "*", "config",
+                                       _name)):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        cands.append((path, data))
+if cands:
+    # Newest wins (a repair writes a fresh session; older sessions
+    # may be stale), among Orchestrator-port matches first.
+    cands.sort(key=lambda item: os.path.getmtime(item[0]))
+    if orch:
+        for path, data in reversed(cands):
+            if int((data.get("ports") or {}).get("orchestrator") or 0) == orch:
+                print(path); raise SystemExit
+    print(cands[-1][0]); raise SystemExit
+# Legacy pre-Option-B location + pre-rename name (read-only).
+legacy = os.path.join(ws, "config", "bugworld-runtime.json")
+if os.path.isfile(legacy):
+    print(legacy)
+EOF_FIND_RUNTIME
+}
+remove_legacy_workspace_config() {
+    # remove_legacy_workspace_config <workspace>
+    local _legacy_dir="$1/config" _known _remaining
+    [ -d "$_legacy_dir" ] || return 0
+    # Known installer files in the legacy folder (pre-rename JSON
+    # name included; bugworld_runtime.json listed too so a stray
+    # copy there is still cleaned by migration, never created).
+    for _known in bugworld-runtime.json bugworld_runtime.json bugworld-runtime.js psp_cascade.py psp-cascade.js; do
+        rm -f -- "$_legacy_dir/$_known"
+    done
+    rm -rf -- "$_legacy_dir/__pycache__"
+    _remaining="$(ls -A "$_legacy_dir" 2>/dev/null)"
+    if [ -z "$_remaining" ]; then
+        rmdir "$_legacy_dir" 2>/dev/null || true
+        if [ ! -d "$_legacy_dir" ]; then
+            log_ok "Option B migration: legacy dbug/workspace/config removed; runtime config now lives in sessions/<GUID_BA>/<ENV>/config."
+        fi
+    else
+        log_warn "Option B migration: legacy dbug/workspace/config still holds unknown file(s) and was left in place (nothing unknown is deleted): $(printf '%s' "$_remaining" | tr '\n' ' '). The authoritative runtime config is in sessions/<GUID_BA>/<ENV>/config; remove the legacy folder by hand once you have checked those files."
+    fi
+}
+existing_root_info() {
+    python3 - "$1" "$BUGWORLD_YEAR" <<'EOF_EXISTING_INFO'
+import glob, json, os, sys
+root, year = sys.argv[1], int(sys.argv[2])
+info = {"orch": year, "ubi": 2005, "uci": 2004, "ubi_pts": "", "uci_pts": "",
+        "guid_ba": "", "guid_ca": ""}
+# Option B: sessions/<GUID_BA>/<ENV>/config, preferring the pair's
+# Orchestrator port from .bughub/config/bughub.json, then newest;
+# pre-Option-B workspace/config is a read-only legacy fallback.
+_orch_hint = 0
+try:
+    _orch_hint = int(json.load(open(os.path.join(
+        root, ".bughub/config/bughub.json")))["control"]["listen_port"])
+except Exception:
+    pass
+_cands = []
+# New name first; pre-rename bugworld-runtime.json = legacy fallback.
+for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+    for _p in glob.glob(os.path.join(root, "dbug/workspace/sessions", "*", "*",
+                                     "config", _name)):
+        try:
+            _cands.append((_p, json.load(open(_p))))
+        except Exception:
+            pass
+runtime_path = None
+_cands.sort(key=lambda item: os.path.getmtime(item[0]))
+for _p, _d in reversed(_cands):  # newest Orchestrator-port match wins
+    if _orch_hint and int((_d.get("ports") or {}).get("orchestrator") or 0) == _orch_hint:
+        runtime_path = _p; break
+if runtime_path is None and _cands:
+    runtime_path = _cands[-1][0]
+if runtime_path is None:
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    runtime_path = os.path.join(root, "dbug/workspace/config/bugworld-runtime.json")
+try:
+    runtime = json.load(open(runtime_path))
+    ports = runtime.get("ports") or {}
+    info["orch"] = int(ports.get("orchestrator") or info["orch"])
+    info["ubi"] = int(ports.get("unelevated_ubi") or info["ubi"])
+    info["uci"] = int(ports.get("unelevated_uci") or info["uci"])
+    info["guid_ba"] = runtime.get("guid_ba") or ""
+    info["guid_ca"] = runtime.get("guid_ca") or ""
+    nodes = runtime.get("nodes") or {}
+    for key, field in (("unelevated_ubi", "ubi_pts"), ("unelevated_uci", "uci_pts")):
+        rel = (nodes.get(key) or {}).get("pts_relative")
+        if rel:
+            info[field] = os.path.join(root, rel)
+except Exception:
+    pass
+if not info["ubi_pts"] or not info["uci_pts"]:
+    for manifest_path in glob.glob(os.path.join(
+            root, "dbug/workspace/sessions/**/services_manifest.json"), recursive=True):
+        try:
+            manifest = json.load(open(manifest_path))
+        except Exception:
+            continue
+        for srv in manifest.get("running_servers") or []:
+            if srv.get("node") == "UBI" and srv.get("pts_path") and not info["ubi_pts"]:
+                info["ubi_pts"] = srv["pts_path"] if os.path.isabs(srv["pts_path"]) else os.path.join(root, srv["pts_path"])
+            if srv.get("node") == "UCI" and srv.get("pts_path") and not info["uci_pts"]:
+                info["uci_pts"] = srv["pts_path"] if os.path.isabs(srv["pts_path"]) else os.path.join(root, srv["pts_path"])
+for key in ("orch", "ubi", "uci", "ubi_pts", "uci_pts", "guid_ba", "guid_ca"):
+    print("%s=%s" % (key, info[key]))
+EOF_EXISTING_INFO
+}
+start_existing_root_services() {
+    local _root="$1" _orch="$2" _ubi="$3" _uci="$4" _ubi_pts="$5" _uci_pts="$6" _gba="$7" _gca="$8"
+    local _hub="$_root/.bughub" _all_ok=true _attempt _started _bound
+    mkdir -p "$_hub/logs" "$_hub/runtime"
+    if health_url_ok "http://127.0.0.1:$_orch/bughub/v1/health"; then
+        log_ok "Orchestrator already answers on $_orch."
+        reconcile_pid_file "Orchestrator" "$_orch" "$_hub/runtime/orchestrator.pid"
+    elif [ ! -f "$_hub/src/main.js" ]; then
+        log_warn "Cannot start Orchestrator: $_hub/src/main.js is missing. Choose Repair to create missing files."
+        _all_ok=false
+    else
+        ( cd "$_hub/src" || exit 1
+          BUGHUB_ROOT="$_hub" setsid nohup node main.js < /dev/null > "$_hub/logs/orchestrator.log" 2>&1 &
+          printf '%s' "$!" > "$_hub/runtime/orchestrator.pid" )
+        _started=false
+        for _attempt in $(seq 1 30); do
+            if health_url_ok "http://127.0.0.1:$_orch/bughub/v1/health"; then _started=true; break; fi
+            sleep 1
+        done
+        if [ "$_started" = "true" ]; then
+            log_ok "Orchestrator started and answers on $_orch."
+            reconcile_pid_file "Orchestrator" "$_orch" "$_hub/runtime/orchestrator.pid"
+        else log_warn "Orchestrator did not answer on $_orch within 30 seconds; see $_hub/logs/orchestrator.log."; _all_ok=false; fi
+    fi
+    local _label _port _pts _env_name _pid_name _log_name
+    for _spec in "UBI|$_ubi|$_ubi_pts|BUGWORLD_UBI_PORT|ubi-server.pid|ubi-server.log" \
+                 "UCI|$_uci|$_uci_pts|BUGWORLD_UCI_PORT|uci-server.pid|uci-server.log"; do
+        IFS='|' read -r _label _port _pts _env_name _pid_name _log_name <<EOF_SPEC
+$_spec
+EOF_SPEC
+        if health_url_ok "http://127.0.0.1:$_port/health"; then
+            log_ok "Unelevated $_label already answers HTTP /health on $_port."
+            reconcile_pid_file "unelevated $_label" "$_port" "$_hub/runtime/$_pid_name"
+            continue
+        fi
+        if [ -z "$_pts" ] || [ ! -f "$_pts" ]; then
+            log_warn "Cannot start unelevated $_label: its server.py was not found from the runtime config/manifest. Choose Repair to materialise it."
+            _all_ok=false
+            continue
+        fi
+        env "$_env_name=$_port" BUGWORLD_NODE_ROLE="$_label" BUGWORLD_ORCHESTRATOR_PORT="$_orch" \
+            GUID_BA="$_gba" GUID_CA="$_gca" \
+            BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" \
+            setsid nohup python3 -u "$_pts" < /dev/null > "$_hub/logs/$_log_name" 2>&1 &
+        printf '%s' "$!" > "$_hub/runtime/$_pid_name"
+        _bound=""
+        for _attempt in $(seq 1 30); do
+            if [ -f "$_hub/logs/$_log_name" ]; then
+                _bound="$(grep -o 'listening on 127.0.0.1:[0-9]*' "$_hub/logs/$_log_name" | head -n 1 | sed 's/.*://')" || true
+                [ -n "$_bound" ] && break
+            fi
+            sleep 1
+        done
+        [ -n "$_bound" ] || _bound="$_port"
+        _started=false
+        for _attempt in $(seq 1 30); do
+            if health_url_ok "http://127.0.0.1:$_bound/health"; then _started=true; break; fi
+            sleep 1
+        done
+        if [ "$_started" = "true" ]; then
+            log_ok "Unelevated $_label started and answers HTTP /health on bound port $_bound."
+            reconcile_pid_file "unelevated $_label" "$_bound" "$_hub/runtime/$_pid_name"
+        else log_warn "Unelevated $_label did not answer HTTP /health on bound port $_bound within 30 seconds; see $_hub/logs/$_log_name. (An older framed-TCP-only server.py cannot answer /health; choose Repair or Overwrite.)"; _all_ok=false; fi
+    done
+    [ "$_all_ok" = "true" ]
+}
+# Returns 0 = proceed with install flow, 1 = done (nothing more to do).
+resolve_existing_root_pair() {
+    local _root="$1" _info _orch _ubi _uci _ubi_pts _uci_pts _gba _gca
+    _info="$(existing_root_info "$_root")"
+    _orch="$(printf '%s\n' "$_info" | sed -n 's/^orch=//p')"
+    _ubi="$(printf '%s\n' "$_info" | sed -n 's/^ubi=//p')"
+    _uci="$(printf '%s\n' "$_info" | sed -n 's/^uci=//p')"
+    _ubi_pts="$(printf '%s\n' "$_info" | sed -n 's/^ubi_pts=//p')"
+    _uci_pts="$(printf '%s\n' "$_info" | sed -n 's/^uci_pts=//p')"
+    _gba="$(printf '%s\n' "$_info" | sed -n 's/^guid_ba=//p')"
+    _gca="$(printf '%s\n' "$_info" | sed -n 's/^guid_ca=//p')"
+    local _orch_ok=false _ubi_ok=false _uci_ok=false
+    health_url_ok "http://127.0.0.1:$_orch/bughub/v1/health" && _orch_ok=true
+    health_url_ok "http://127.0.0.1:$_ubi/health" && _ubi_ok=true
+    health_url_ok "http://127.0.0.1:$_uci/health" && _uci_ok=true
+    log_info "Existing root pair health: Orchestrator $_orch $([ "$_orch_ok" = "true" ] && echo answering || echo 'not answering'); unelevated UBI $_ubi $([ "$_ubi_ok" = "true" ] && echo answering || echo 'not answering'); unelevated UCI $_uci $([ "$_uci_ok" = "true" ] && echo answering || echo 'not answering')."
+    if [ "$_orch_ok" = "true" ] && [ "$_ubi_ok" = "true" ] && [ "$_uci_ok" = "true" ]; then
+        log_ok "All three root services are already running. Nothing will be changed."
+        return 1
+    fi
+    local _forced="${EXISTING_ROOT_ACTION:-${BUGWORLD_EXISTING_ROOT_ACTION:-}}"
+    case "$_forced" in
+        ""|start|repair|overwrite) ;;
+        *) log_fatal "Existing-root action '$_forced' is not allowed by option/environment (start, repair or overwrite only; delete-and-reinstall is interactive typed-phrase only). Nothing has been changed." ;;
+    esac
+    local _interactive=false
+    if [ -t 0 ] && [ "${BUGWORLD_NONINTERACTIVE:-}" != "1" ]; then _interactive=true; fi
+    while true; do
+        local _action="$_forced" _choice=""
+        if [ -z "$_action" ]; then
+            if [ "$_interactive" != "true" ]; then
+                _action="start"
+                log_info "Non-interactive run: defaulting to the safest option, start services (delete is never offered non-interactively)."
+            else
+                log_section "EXISTING ROOT PAIR - WHAT WOULD YOU LIKE TO DO?"
+                printf '%s\n' "  [1] Start services (safest; Enter default - changes no files except logs/pid files)" >&2
+                printf '%s\n' "  [2] Repair (fresh tenancy codes; missing files created, existing files preserved)" >&2
+                printf '%s\n' "  [3] Overwrite (as repair, plus generated code/config/pages refreshed; secrets and databases preserved)" >&2
+                printf '%s\n' "  [4] Delete-and-reinstall (deletes dbug and .bughub at the root; typed phrase required)" >&2
+                printf '%s\n' "  [Q] Quit, change nothing" >&2
+                printf 'Choice (press Enter for 1, start services): ' >&2
+                read -r _choice || _choice="Q"
+                case "$_choice" in
+                    ""|1) _action="start" ;;
+                    2) _action="repair" ;;
+                    3) _action="overwrite" ;;
+                    4) _action="delete" ;;
+                    Q|q) _action="quit" ;;
+                    *) log_warn "Please choose 1, 2, 3, 4 or Q."; continue ;;
+                esac
+            fi
+        fi
+        case "$_action" in
+            quit)
+                log_info "Nothing has been changed."
+                return 1 ;;
+            start)
+                if start_existing_root_services "$_root" "$_orch" "$_ubi" "$_uci" "$_ubi_pts" "$_uci_pts" "$_gba" "$_gca"; then
+                    log_ok "Existing root services are running. Nothing else has been changed."
+                    return 1
+                fi
+                log_warn "Start services did not bring all three services up."
+                if [ "$_interactive" = "true" ] && [ -z "$_forced" ]; then continue; fi
+                EXISTING_ROOT_START_FAILED=true
+                return 1 ;;
+        esac
+        # repair / overwrite / delete need services stopped.
+        _orch_ok=false; _ubi_ok=false; _uci_ok=false
+        health_url_ok "http://127.0.0.1:$_orch/bughub/v1/health" && _orch_ok=true
+        health_url_ok "http://127.0.0.1:$_ubi/health" && _ubi_ok=true
+        health_url_ok "http://127.0.0.1:$_uci/health" && _uci_ok=true
+        if [ "$_orch_ok" = "true" ] || [ "$_ubi_ok" = "true" ] || [ "$_uci_ok" = "true" ]; then
+            log_warn "Some root services are answering. Stop them first (installer menu [2] Delete stops recorded services, or stop the pid files under .bughub/runtime), then run Install again for repair/overwrite/delete-and-reinstall."
+            if [ "$_interactive" = "true" ] && [ -z "$_forced" ]; then continue; fi
+            log_fatal "Refusing repair/overwrite/delete while root services are answering. Nothing has been changed."
+        fi
+        case "$_action" in
+            repair)
+                log_ok "Repair chosen: existing files will be preserved, missing files created, fresh tenancy codes generated."
+                return 0 ;;
+            overwrite)
+                OVERWRITE_GENERATED=true
+                log_ok "Overwrite chosen: generated code/config/pages will be refreshed; .secrets and databases will not be overwritten."
+                return 0 ;;
+            delete)
+                [ "$_interactive" = "true" ] || log_fatal "Delete-and-reinstall is interactive only. Nothing has been changed."
+                log_warn "This will permanently delete exactly these two folders and everything in them:"
+                printf '    %s\n    %s\n' "$_root/dbug" "$_root/.bughub" >&2
+                printf 'Type DELETE ROOT PAIR AND REINSTALL to delete and reinstall, or press Enter to go back: ' >&2
+                local _phrase=""
+                read -r _phrase || _phrase=""
+                if [ "$_phrase" != "DELETE ROOT PAIR AND REINSTALL" ]; then
+                    log_info "Typed phrase did not match; nothing has been deleted."
+                    _forced=""
+                    continue
+                fi
+                rm -rf "$_root/dbug" "$_root/.bughub"
+                if [ -e "$_root/dbug" ] || [ -e "$_root/.bughub" ]; then
+                    log_fatal "The root pair folders could not be fully deleted. Stop and look before reinstalling."
+                fi
+                log_ok "Root pair deleted. A fresh scenario-one install will now proceed."
+                return 0 ;;
+        esac
+    done
 }
 
 resolve_fork() {
@@ -1509,13 +2393,20 @@ resolve_fork() {
         log_info "  Orchestrator on $BUGWORLD_YEAR, unelevated UBI straight to canonical 2005." >&2
         log_info "Scenario two: you cannot, or do not wish to, install at the root." >&2
         log_info "  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports." >&2
-        printf 'Install at the root? Press Enter for yes (root), or type NO for a chosen location: ' >&2
-        read -r _answer || true
-        case "$_answer" in
-            ""|YES|yes|Y|y) FORK_MODE="root" ;;
-            NO|no|N|n) FORK_MODE="non-root" ;;
-            *) log_fatal "Please answer Enter (root) or NO (chosen location). Nothing has been changed." ;;
-        esac
+        # B03: one word, one meaning. Enter = scenario two (listed
+        # first, recommended); ROOT = scenario one. YES/Y/NO/garbage
+        # re-prompt, never silently map to either scenario.
+        while :; do
+            printf 'Press Enter for scenario two (chosen location, recommended), or type ROOT for scenario one at the root: ' >&2
+            if ! read -r _answer; then
+                log_fatal "No answer was given at the fork, so no install was started. Nothing has been changed."
+            fi
+            case "$_answer" in
+                "") FORK_MODE="non-root"; break ;;
+                ROOT|root) FORK_MODE="root"; break ;;
+                *) log_warn "Please press Enter for scenario two (chosen location), or type ROOT for scenario one at the root. (YES is not an answer here.)" >&2 ;;
+            esac
+        done
     fi
     if [ "$FORK_MODE" = "root" ]; then
         ROOT_PARENT="${ROOT_PARENT%/}"; [ -n "$ROOT_PARENT" ] || ROOT_PARENT="/"
@@ -1542,31 +2433,35 @@ resolve_fork() {
             log_ok "Hierarchy check complete. Nothing has been changed."
             exit 0
         fi
-        if [ "$SCAN_TOP_KIND" = "scenario_two_outer" ]; then
-            log_warn "Scan found scenario-two top at $SCAN_TOP_PATH; installing a root pair makes the root the new top / port-leasing authority and that outer its subsidiary in principle (its manifest will be stale — flagged, no demotion protocol yet)."
+        if [ "$SCAN_AUTHORITY_KIND" = "scenario_two_outer" ]; then
+            log_warn "Scan found healthy/confirmed scenario-two top at $SCAN_AUTHORITY_PATH; installing a root pair makes the root the new top / port-leasing authority and that outer its subsidiary in principle (its manifest will be stale - flagged, no demotion protocol yet)."
+        elif [ "$SCAN_AUTHORITY_REASON" = "stale-only" ]; then
+            log_warn "Scan found stale Bug World folder(s) only; none is given dominance over this root install."
         fi
         # Script test: does the pair already exist at the root?
         if [ -e "$DBUG_ROOT" ] && [ -e "$BUGHUB_ROOT" ]; then
             log_section "ALREADY INSTALLED AT THE ROOT"
-            log_info "dbug and .bughub already exist at $ROOT_PARENT — scenario one is already in place."
-            log_info "Nothing will be changed. Health check:"
-            if curl -fsS "http://127.0.0.1:$BUGWORLD_YEAR/bughub/v1/health"; then
-                printf '\n'; log_ok "Orchestrator answers on $BUGWORLD_YEAR."
+            log_info "dbug and .bughub already exist at $ROOT_PARENT - scenario one is already in place."
+            if resolve_existing_root_pair "$ROOT_PARENT"; then
+                log_info "Continuing with the scenario-one install flow at the root."
             else
-                log_warn "Orchestrator does not answer on $BUGWORLD_YEAR (services may be stopped)."
+                if [ "$EXISTING_ROOT_START_FAILED" = "true" ]; then
+                    log_fatal "Existing root services could not all be started. Nothing else was changed; run Install interactively and choose Repair or Overwrite, or check the logs under .bughub/logs."
+                fi
+                exit 0
             fi
-            exit 0
-        fi
-        if [ -e "$DBUG_ROOT" ] || [ -e "$BUGHUB_ROOT" ]; then
+        elif [ -e "$DBUG_ROOT" ] || [ -e "$BUGHUB_ROOT" ]; then
             log_warn "Only half of the root pair exists at $ROOT_PARENT; the missing half will be rebuilt."
         fi
         ORCHESTRATOR_PORT="$BUGWORLD_YEAR"
         UBI_PORT=2005
+        UCI_PORT=2004
         REQUESTED_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         REQUESTED_UBI_PORT="$UBI_PORT"
         SENIORITY="${SENIORITY:-root}"
         ORCHESTRATOR_PORT="$(dbpa_resolve "$ORCHESTRATOR_PORT" "Bughub Orchestrator")"
         UBI_PORT="$(dbpa_resolve "$UBI_PORT" "unelevated UBI")"
+        UCI_PORT="$(dbpa_resolve "$UCI_PORT" "unelevated UCI")"
         DOMINANT_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT"
         log_info "Scenario one: root pair at $ROOT_PARENT, Orchestrator $ORCHESTRATOR_PORT, unelevated UBI $UBI_PORT."
         log_info "Hierarchy: this root .bughub is the most senior dominant (central hub); it leases/releases ports."
@@ -1643,56 +2538,75 @@ test_fsc62_identifier() {
 # GUID_CA is not classified (OPEN: whether the same derivation applies
 # to the client node is not yet defined).
 # ---------------------------------------------------------------------------
-# node_type_for_guid_ba: print "superid" or "id" for a GUID_BA whose
-# node type is defined; return 1 (printing nothing) for every other
-# character mix, whose type is not yet defined. Explicit character
-# classes (not [A-Z]/[0-9] ranges) so the test is identical in every
-# locale. Probability note: no-uppercase in 11 chars over the 63-char
-# FSC62+ alphabet is about (37/63)^11 = 0.29% (~3 in 1,000 installs);
-# all-digits is (10/63)^11, about 1.6e-9. So the undefined branch is
-# reached roughly 3 times in 1,000 installs — see OPEN-V22-5.
-node_type_for_guid_ba() {
+# node_type_for_guid: NEVER-BLOCK classification (OPEN-V22-5 closed by
+# Dbug ruling 2026-12-19: GUID character-mix classification never stops or
+# blocks install; classify to the appropriate type and build the PTS).
+# Deterministic character-mix rules, identical in shell, embedded Python
+# PTS builder and the .ps1: uppercase letter present => superid; all
+# digits => id; lowercase/dash with at least one digit => openid;
+# lowercase/dash only => alias. (agent is the PARAM/admin-side node type,
+# not produced from a GUID character mix.) Explicit character classes so
+# the test is identical in every locale. Always prints a type, always
+# returns 0.
+node_type_for_guid() {
     if [[ "$1" =~ [ABCDEFGHIJKLMNOPQRSTUVWXYZ] ]]; then
-        printf '%s' "superid"
-        return 0
+        printf '%s' "superid"; return 0
     fi
     if [[ "$1" =~ ^[0123456789]+$ ]]; then
-        printf '%s' "id"
-        return 0
+        printf '%s' "id"; return 0
     fi
-    return 1
+    if [[ "$1" =~ [0123456789] ]]; then
+        printf '%s' "openid"; return 0
+    fi
+    printf '%s' "alias"; return 0
 }
+# Back-compatible name (older comments/tests refer to it).
+node_type_for_guid_ba() { node_type_for_guid "$1"; }
 
-GUID_A="$(new_fsc62_identifier)"
-GUID_B="$(new_fsc62_identifier)"
-GUID_C="$(new_fsc62_identifier)"
-test_fsc62_identifier "$GUID_A" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
-test_fsc62_identifier "$GUID_B" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
-test_fsc62_identifier "$GUID_C" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+# Scenario-two parent (FORK_MODE=non-root) mints NO tenancy codes:
+# each child tenancy generates its own GUID_A/B/C, so a parent pair
+# would be a throwaway the children never use (Dbug forensic ruling
+# 2026-12-21). Safe empty defaults keep set -u happy; nothing in
+# the parent path (run_project_parent and its helpers) reads
+# GUID_BA/GUID_CA/INSTANCE_ID/UBI_NODE_TYPE/UCI_NODE_TYPE - those
+# are tenancy-only. Root/child/standalone runs generate as before.
+GUID_A=""; GUID_B=""; GUID_C=""; GUID_BA=""; GUID_CA=""
+UBI_NODE_TYPE=""; UCI_NODE_TYPE=""; INSTANCE_ID=""
+if [ "$FORK_MODE" != "non-root" ]; then
+    GUID_A="$(new_fsc62_identifier)"
+    GUID_B="$(new_fsc62_identifier)"
+    GUID_C="$(new_fsc62_identifier)"
+    test_fsc62_identifier "$GUID_A" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+    test_fsc62_identifier "$GUID_B" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+    test_fsc62_identifier "$GUID_C" 22 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
 
-# Two-part structure (Dbug, 2026-12-16): GUID_B = GUID_BA (public, first
-# 11) + GUID_BB (secret, second 11); GUID_C = GUID_CA (public) + GUID_CB
-# (secret); GUID_A = GUID_AA (completely secret, never revealed) + GUID_AB
-# (status unstated — treated as secret in this draft, OPEN-V22-3).
-# The secret second halves are deliberately NOT materialised as separate
-# variables and are never printed; the full GUID_A/B/C exist only in the
-# master vault (chmod 600). Client node = GUID_CA; Bugworld node = GUID_BA.
-GUID_BA="${GUID_B:0:11}"
-GUID_CA="${GUID_C:0:11}"
-test_fsc62_identifier "$GUID_BA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
-test_fsc62_identifier "$GUID_CA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+    # Two-part structure (Dbug, 2026-12-16): GUID_B = GUID_BA (public, first
+    # 11) + GUID_BB (secret, second 11); GUID_C = GUID_CA (public) + GUID_CB
+    # (secret); GUID_A = GUID_AA (completely secret, never revealed) + GUID_AB
+    # (status unstated — treated as secret in this draft, OPEN-V22-3).
+    # The secret second halves are deliberately NOT materialised as separate
+    # variables and are never printed; the full GUID_A/B/C exist only in the
+    # master vault (chmod 600). Client node = GUID_CA; Bugworld node = GUID_BA.
+    GUID_BA="${GUID_B:0:11}"
+    GUID_CA="${GUID_C:0:11}"
+    test_fsc62_identifier "$GUID_BA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
+    test_fsc62_identifier "$GUID_CA" 11 || log_fatal "A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help."
 
-# Classify the Bugworld node (GUID_BA) now, before anything is created
-# for this tenancy (OPEN-V22-5). GUID_BA is public, so naming it in the
-# stop message reveals no secret. An undefined character mix stops the
-# installer: no node type is invented for it.
-UBI_NODE_TYPE="$(node_type_for_guid_ba "$GUID_BA")" || log_fatal "Your new public Bugworld code is $GUID_BA. Its character mix has no node type defined yet in the pre-foundation documentation (an uppercase letter would make it a superid node; all digits would make it an id node; other mixes are still to be defined). This draft does not invent a type, so it is stopping before creating this tenancy. This happens to roughly 3 installs in 1,000. Nothing for this tenancy has been created; running the installer again will make a fresh code. This behaviour is flagged for a design ruling before the documentation hard-lock on 2026-12-22 (OPEN-V22-5)." 
+    # Classify BOTH unelevated nodes now (Grade 0, Dbug 2026-12-19):
+    # unelevated UBI from GUID_BA and unelevated UCI from GUID_CA, by the
+    # same never-block character-mix rules. Neither classification can stop
+    # the install. Unelevated means NOT admin_role; Grades 1/2/3 are
+    # admin_role only and do not apply here.
+    UBI_NODE_TYPE="$(node_type_for_guid "$GUID_BA")"
+    UCI_NODE_TYPE="$(node_type_for_guid "$GUID_CA")"
+    log_info "Unelevated node types (never-block classification): UBI GUID_BA $GUID_BA => $UBI_NODE_TYPE; UCI GUID_CA $GUID_CA => $UCI_NODE_TYPE. Both start at Grade 0 (registered) in the client bugbase."
 
-# Instance UUID for the machine database: the PRIMARY instance row this
-# installer records (for the 5005 bootstrap lease) and the node_pts row
-# (for the materialized PTS). Generated fresh on every run; it is a
-# plain UUID, not a GUID, and it is not secret.
-INSTANCE_ID="$(node -e "console.log(require('node:crypto').randomUUID())")"
+    # Instance UUID for the machine database: the PRIMARY instance row this
+    # installer records (for the 5005 bootstrap lease) and the node_pts row
+    # (for the materialized PTS). Generated fresh on every run; it is a
+    # plain UUID, not a GUID, and it is not secret.
+    INSTANCE_ID="$(node -e "console.log(require('node:crypto').randomUUID())")"
+fi
 
 # ---------------------------------------------------------------------------
 # Resolve user_name — v2.2 (Dbug, 2026-12-16): DISPLAY-ONLY.
@@ -1735,8 +2649,8 @@ resolve_user_name() {
 USER_NAME="$(resolve_user_name "$USER_NAME")"
 USER_NAME_JSON="$(json_escape "$USER_NAME")"
 DISPLAY_NAME="$USER_NAME"
-DBUG_DISPLAY_NAME="dbug ($USER_NAME)"
-ADMIN_DISPLAY_NAME="admin ($USER_NAME)"
+DBUG_DISPLAY_NAME="dbug_$USER_NAME"
+ADMIN_DISPLAY_NAME="admin_$USER_NAME"
 DBUG_DISPLAY_NAME_JSON="$(json_escape "$DBUG_DISPLAY_NAME")"
 ADMIN_DISPLAY_NAME_JSON="$(json_escape "$ADMIN_DISPLAY_NAME")"
 
@@ -1762,40 +2676,196 @@ esac
 # Question order overall: fork, username, ENV, location, project name,
 # instance count, confirmation phrase. Enter accepts every default.
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# B04/B05/B06 (RUN8/RUN9, 2026-12-20): validate project name + chosen
+# location together, as a resolved absolute project path, AT PROMPT
+# TIME - before WHAT WILL HAPPEN and before the confirmation phrase.
+# Nothing is created before validation passes. Interactive answers
+# re-prompt with a plain-English reason; flag-supplied values are
+# validated identically and refused loudly (flags never bypass).
+# Note on bugworld_project_0: it is the proven Enter-default outer
+# name, so the default is exempt; a typed/flagged bugworld_project_N
+# (any N, including 0) is refused as a reserved instance name.
+# ---------------------------------------------------------------------------
+VALIDATION_ERROR=""
+validate_project_target() {
+    # $1 location  $2 name  $3 name-is-enter-default(0/1)
+    # $4 allow-existing-empty-project-folder(0/1, B06 use-as only)
+    local _loc="${1%/}" _name="$2" _is_default="${3:-0}" _allow_empty="${4:-0}"
+    local _lower _anc
+    [ -n "$_loc" ] || _loc="/"
+    VALIDATION_ERROR=""
+    case "$_loc" in /*) ;; *) VALIDATION_ERROR="The location '$_loc' is not a full path starting with /."; return 1 ;; esac
+    [ -d "$_loc" ] || { VALIDATION_ERROR="The folder '$_loc' does not exist. Choose a folder that already exists; the project folder will be created inside it."; return 1; }
+    case "$_name" in
+        ""|.|..|*/*|*\\*) VALIDATION_ERROR="That project name cannot be used as a folder name (no slashes, not . or ..)."; return 1 ;;
+        " "*|*" "|.*|*.) VALIDATION_ERROR="Project names may not start or end with a space or a dot (you gave '$_name')."; return 1 ;;
+    esac
+    if printf '%s' "$_name" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+        VALIDATION_ERROR="That project name contains control characters."; return 1
+    fi
+    _lower="$(printf '%s' "$_name" | tr '[:upper:]' '[:lower:]')"
+    case "$_lower" in
+        dbug|.bughub)
+            VALIDATION_ERROR="'$_name' is forbidden as a project name: every instance already holds folders named dbug and .bughub, so a project called '$_name' would nest its tenancy inside a pair folder (the RUN8 failure). Try bugworld_project_0 (press Enter) or another name."; return 1 ;;
+        workspace|sessions|.secrets)
+            VALIDATION_ERROR="'$_name' is reserved inside every tenancy and cannot be a project name. Try bugworld_project_0 (press Enter) or another name."; return 1 ;;
+        con|prn|aux|nul|com[1-9]|lpt[1-9])
+            VALIDATION_ERROR="'$_name' is a reserved device name on Windows and cannot be a folder name there. Choose another name."; return 1 ;;
+        bugworld_project_[0-9]*)
+            case "$_lower" in bugworld_project_*[!0-9]*) ;; *)
+                if [ "$_name" = "bugworld_project_0" ] && [ "$_is_default" = "1" ]; then :; else
+                    VALIDATION_ERROR="'$_name' is reserved for the flat instance folders inside a project (bugworld_project_1 .. bugworld_project_9; bugworld_project_0 is only the Enter default). Press Enter for the default, or choose a different name."; return 1
+                fi ;;
+            esac ;;
+    esac
+    # Forbidden locations: inside a pair folder, or inside an existing
+    # project/instance folder. A senior pair at / or $HOME is the
+    # proven hierarchy (project sits beside dbug/.bughub there), not
+    # "inside" it; the component check still bars /dbug/... etc.
+    case "/$_loc/" in
+        */dbug/*|*/.bughub/*|*/.secrets/*)
+            VALIDATION_ERROR="The location '$_loc' sits inside a pair folder (dbug/.bughub/.secrets). Choose a folder outside any existing pair."; return 1 ;;
+    esac
+    _anc="$_loc"
+    while :; do
+        if pair_at "$_anc"; then
+            if [ "$_anc" = "/" ] || [ "$_anc" = "$HOME" ]; then break; fi
+            VALIDATION_ERROR="The location '$_loc' is inside the existing Bugworld pair/project at '$_anc'. Choose a folder outside it (a new project must not nest inside an existing project or instance)."; return 1
+        fi
+        [ "$_anc" = "/" ] && break
+        _anc="$(dirname "$_anc")"
+    done
+    if [ "$_loc" = "/" ]; then PROJECT_ROOT="/$_name"; else PROJECT_ROOT="$_loc/$_name"; fi
+    if [ -e "$PROJECT_ROOT" ]; then
+        if [ "$_allow_empty" = "1" ] && [ -d "$PROJECT_ROOT" ] && [ -z "$(ls -A "$PROJECT_ROOT" 2>/dev/null)" ]; then
+            PROJECT_ROOT_PREEXISTED_EMPTY=true; return 0
+        fi
+        if pair_at "$PROJECT_ROOT"; then
+            VALIDATION_ERROR="$PROJECT_ROOT already holds a Bugworld pair (authentic or incomplete). This installer will not merge into or overwrite it; delete it first or choose another name/location."
+        else
+            VALIDATION_ERROR="$PROJECT_ROOT already exists and is not an empty folder this run may use. Choose another name/location; nothing there will be touched."
+        fi
+        return 1
+    fi
+    PROJECT_ROOT_PREEXISTED_EMPTY=false
+    return 0
+}
+
+truthful_nothing_changed() {
+    # B05: claim "nothing changed" only when verified. $1 = path that
+    # must not exist (or may pre-exist empty, B06 use-as).
+    if [ -n "${1:-}" ] && [ -e "$1" ] && [ "$PROJECT_ROOT_PREEXISTED_EMPTY" != "true" ]; then
+        printf 'Leftover: %s still exists - it has NOT been removed. Look before retrying.' "$1"
+    elif [ -n "${1:-}" ] && [ -e "$1" ]; then
+        printf 'Nothing has been changed (%s was already there, empty, and is untouched).' "$1"
+    else
+        printf 'Nothing has been changed.'
+    fi
+}
+
 resolve_project_questions() {
     [ "$FORK_MODE" = "non-root" ] || return 0
-    if [ -z "$CHOSEN_LOCATION" ]; then
-        log_section "CHOSEN LOCATION" >&2
-        printf 'Where shall bugworld_project_0 live? Press Enter for %s, or type a folder: ' "$HOME" >&2
-        read -r CHOSEN_LOCATION || true
-        [ -n "$CHOSEN_LOCATION" ] || CHOSEN_LOCATION="$HOME"
-    fi
-    CHOSEN_LOCATION="${CHOSEN_LOCATION%/}"; [ -n "$CHOSEN_LOCATION" ] || CHOSEN_LOCATION="/"
-    case "$CHOSEN_LOCATION" in /*) ;; *) log_fatal "The location '$CHOSEN_LOCATION' is not a full path starting with /. Nothing has been changed." ;; esac
-    [ -d "$CHOSEN_LOCATION" ] || log_fatal "The folder '$CHOSEN_LOCATION' does not exist. Nothing has been changed."
-    if [ "$PROJECT_NAME_GIVEN" != "true" ]; then
-        printf 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish: ' >&2
-        read -r PROJECT_NAME || true
-        [ -n "$PROJECT_NAME" ] || PROJECT_NAME="bugworld_project_0"
-    fi
-    case "$PROJECT_NAME" in
-        ""|*/*|.|..) log_fatal "That project name cannot be used as a folder name. Nothing has been changed." ;;
-    esac
-    if [ "$INSTANCE_COUNT_GIVEN" != "true" ]; then
-        printf 'How many Bugworld instances (1-10)? Press Enter for 1: ' >&2
-        read -r INSTANCE_COUNT || true
-        [ -n "$INSTANCE_COUNT" ] || INSTANCE_COUNT=2
-    fi
-    case "$INSTANCE_COUNT" in
-        2|3|4|5|6|7|8|9|10) ;;
-        1) log_fatal "Scenario two needs a minimum of TWO embedded instances (2-10): the outer folder (renameable) plus exactly bugworld_project_1 inside it, which is the marker the machine scan verifies by contents. One instance is refused. Nothing has been changed." ;;
-        *) log_fatal "Instance count must be between 2 and 10 (you gave '$INSTANCE_COUNT'). Nothing has been changed." ;;
-    esac
+    local _retry=0 _name_is_default=0 _allow_empty=0 _answer=""
+    while :; do
+        if [ -z "$CHOSEN_LOCATION" ] || [ "$_retry" = "1" ]; then
+            if [ "$CHOSEN_LOCATION_GIVEN" = "true" ] && [ "$_retry" = "0" ]; then :; else
+                log_section "CHOSEN LOCATION" >&2
+                log_info "The chosen location is the PARENT folder: the project folder will live INSIDE it." >&2
+                printf 'Where shall the project folder live? Press Enter for %s, or type a parent folder: ' "$HOME" >&2
+                read -r CHOSEN_LOCATION || true
+                [ -n "$CHOSEN_LOCATION" ] || CHOSEN_LOCATION="$HOME"
+            fi
+        fi
+        CHOSEN_LOCATION="${CHOSEN_LOCATION%/}"; [ -n "$CHOSEN_LOCATION" ] || CHOSEN_LOCATION="/"
+        if [ "$PROJECT_NAME_GIVEN" != "true" ] || [ "$_retry" = "1" ]; then
+            if [ "$PROJECT_NAME_GIVEN" = "true" ] && [ "$_retry" = "0" ]; then
+                _name_is_default=0
+            else
+                printf 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish: ' >&2
+                read -r PROJECT_NAME || true
+                if [ -z "$PROJECT_NAME" ]; then PROJECT_NAME="bugworld_project_0"; _name_is_default=1; else _name_is_default=0; fi
+            fi
+        else
+            _name_is_default=0
+        fi
+        _allow_empty=0
+        if ! validate_project_target "$CHOSEN_LOCATION" "$PROJECT_NAME" "$_name_is_default" 0; then
+            if [ "$CHOSEN_LOCATION_GIVEN" = "true" ] && [ "$PROJECT_NAME_GIVEN" = "true" ] && [ "$_retry" = "0" ]; then
+                log_fatal "$VALIDATION_ERROR Nothing has been changed."
+            fi
+            log_warn "$VALIDATION_ERROR" >&2
+            log_warn "Nothing has been created. Please answer again." >&2
+            _retry=1; continue
+        fi
+        log_info "Project folder will be: $PROJECT_ROOT (inside parent folder $CHOSEN_LOCATION)" >&2
+        # B06: chosen-location basename == project name (RUN9 nesting).
+        if [ "$(basename "$CHOSEN_LOCATION")" = "$PROJECT_NAME" ]; then
+            log_warn "Nesting warning: you chose parent folder $CHOSEN_LOCATION and project name $PROJECT_NAME, so the project would nest as $PROJECT_ROOT." >&2
+            if [ "$CHOSEN_LOCATION_GIVEN" = "true" ] && [ "$PROJECT_NAME_GIVEN" = "true" ] && [ "$_retry" = "0" ]; then
+                log_warn "Both were given explicitly by option, so the nested path above is kept exactly as given. Nothing has been created yet." >&2
+                break
+            fi
+            while :; do
+                printf 'Press Enter to use %s AS the project folder (recommended), type NEST to keep %s, or type RE-ENTER to answer again: ' "$CHOSEN_LOCATION" "$PROJECT_ROOT" >&2
+                read -r _answer || true
+                case "$_answer" in
+                    ""|USE|use)
+                        local _as_project="$CHOSEN_LOCATION"
+                        CHOSEN_LOCATION="$(dirname "$_as_project")"
+                        if validate_project_target "$CHOSEN_LOCATION" "$PROJECT_NAME" "$_name_is_default" 1; then
+                            log_ok "Using $_as_project as the project folder itself (parent: $CHOSEN_LOCATION)." >&2
+                            _answer="__done__"
+                        else
+                            log_warn "$VALIDATION_ERROR" >&2
+                            log_warn "That folder cannot be used as the project folder. Type NEST to nest inside it, or RE-ENTER." >&2
+                            CHOSEN_LOCATION="$_as_project"
+                            validate_project_target "$CHOSEN_LOCATION" "$PROJECT_NAME" "$_name_is_default" 0 || true
+                            _answer=""
+                        fi
+                        ;;
+                    NEST|nest) log_warn "Keeping the nested layout: $PROJECT_ROOT" >&2; _answer="__done__" ;;
+                    RE-ENTER|re-enter) _answer="__retry__" ;;
+                    *) log_warn "Please press Enter (use as project folder), or type NEST or RE-ENTER." >&2; _answer="" ;;
+                esac
+                [ -n "$_answer" ] && break
+            done
+            if [ "$_answer" = "__retry__" ]; then _retry=1; continue; fi
+        fi
+        break
+    done
+    # Instance count, validated at prompt time with re-prompt.
+    while :; do
+        if [ "$INSTANCE_COUNT_GIVEN" != "true" ]; then
+            printf 'How many Bugworld instances (2-10, minimum two embedded)? Press Enter for 2: ' >&2
+            read -r INSTANCE_COUNT || true
+            [ -n "$INSTANCE_COUNT" ] || INSTANCE_COUNT=2
+        fi
+        case "$INSTANCE_COUNT" in
+            2|3|4|5|6|7|8|9|10) break ;;
+            1) _answer="Scenario two needs a minimum of TWO embedded instances (2-10): the outer folder (renameable) plus exactly bugworld_project_1 inside it, which is the marker the machine scan verifies by contents. One instance is refused." ;;
+            *) _answer="Instance count must be between 2 and 10 (you gave '$INSTANCE_COUNT')." ;;
+        esac
+        if [ "$INSTANCE_COUNT_GIVEN" = "true" ]; then log_fatal "$_answer Nothing has been changed."; fi
+        log_warn "$_answer Nothing has been created. Please answer again." >&2
+    done
     case "$PORT_OFFSET" in
         ''|*[!0-9]*) log_fatal "--port-offset must be a whole number (you gave '$PORT_OFFSET'). Nothing has been changed." ;;
     esac
-    # Script test: does the project folder already exist there?
-    if [ "$CHOSEN_LOCATION" = "/" ]; then PROJECT_ROOT="/$PROJECT_NAME"; else PROJECT_ROOT="$CHOSEN_LOCATION/$PROJECT_NAME"; fi
+    # Pre-validate ALL instance paths before confirmation (B04/B05):
+    # every flat sibling target must be creatable inside PROJECT_ROOT,
+    # which itself was validated above and does not exist yet (or is
+    # the verified-empty B06 use-as folder).
+    local _n=1
+    while [ "$_n" -lt "$INSTANCE_COUNT" ]; do
+        case "$PROJECT_ROOT/bugworld_project_$_n" in
+            "$PROJECT_ROOT"/bugworld_project_[1-9]) ;;
+            *) log_fatal "Instance path $PROJECT_ROOT/bugworld_project_$_n failed pre-validation. Nothing has been changed." ;;
+        esac
+        [ ! -e "$PROJECT_ROOT/bugworld_project_$_n" ] || log_fatal "$PROJECT_ROOT/bugworld_project_$_n already exists. Nothing has been changed."
+        _n=$((_n + 1))
+    done
     if [ "$HIERARCHY_CHECK" = "true" ]; then
         log_section "HIERARCHY CHECK - $PROJECT_ROOT"
         if pair_at "$PROJECT_ROOT"; then
@@ -1803,6 +2873,7 @@ resolve_project_questions() {
             hierarchy_report "$PROJECT_ROOT" ""
         else
             log_info "No project pair at $PROJECT_ROOT yet."
+            local _senior
             _senior="$(find_senior_above "$CHOSEN_LOCATION")"
             if [ -n "$_senior" ]; then
                 log_info "  look-up: senior pair above at $_senior — a project installed here would be its subsidiary; the senior above stays dominant."
@@ -1813,22 +2884,1176 @@ resolve_project_questions() {
         log_ok "Hierarchy check complete. Nothing has been changed."
         exit 0
     fi
-    if [ -e "$PROJECT_ROOT" ]; then
-        log_fatal "$PROJECT_ROOT already exists. This draft will not merge into or overwrite an existing project. Nothing has been changed."
-    fi
 }
 resolve_project_questions
 
 # Parent run for scenario two: confirm once, then create the flat
 # sibling projects, invoking this script once per pair as a child tenancy (separate
 # tenancy each, services running on its 5000-series ports, DBPA applied).
+
+# Dashboard browser opening (Douglas, 2026-12-18): best effort only.
+# --no-open / BUGWORLD_NO_OPEN=1 skips; headless (no DISPLAY and no
+# WAYLAND_DISPLAY on Linux) skips; any opener failure is a warning,
+# never an install failure.
+open_dashboard_pages() {
+    if [ "$OPEN_DASHBOARD" != "true" ]; then
+        log_info "Dashboard: browser opening skipped (--no-open)."
+        return 0
+    fi
+    if [ "$(uname -s 2>/dev/null)" = "Linux" ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+        log_info "Dashboard: headless/no display, browser opening skipped. Open manually: $*"
+        return 0
+    fi
+    local _page
+    for _page in "$@"; do
+        if command -v xdg-open >/dev/null 2>&1; then
+            (xdg-open "$_page" >/dev/null 2>&1 &) || log_warn "Dashboard: could not open $_page in the default browser (install unaffected)."
+        elif command -v open >/dev/null 2>&1; then
+            (open "$_page" >/dev/null 2>&1 &) || log_warn "Dashboard: could not open $_page in the default browser (install unaffected)."
+        else
+            log_warn "Dashboard: no xdg-open/open found; open manually: $_page"
+        fi
+        log_ok "Dashboard page: $_page"
+    done
+    return 0
+}
+
+
+# Runtime index page (Douglas, 2026-12-18; location ruled by Dbug
+# 2026-12-19; every-pair ruled 2026-12-21): a third page built by
+# the installer at runtime, from which the user may visit every
+# active dashboard page. Both scenarios: index.html in EVERY pair's
+# dbug/workspace next to dashboard.html (memory-wall rule: the file
+# set outside sessions/<GUID_BA> and sessions/<GUID_CA> is identical
+# across projects). Scenario one / standalone lists the one
+# dashboard. Scenario two: the parent writes index.html into every
+# pair, each listing 2 up to 10 dashboards with hrefs relative to
+# that pair's own index (self_pair).
+# Entries arrive on stdin in the manifest pipe format:
+# pair|role|rank|parent|ubi|orch|parent_root|uci
+# Optional third argument "standalone"/"workspace" selects links
+# relative to dbug/workspace/.
+# Tutorials placeholder (Douglas, 2026-12-19): dbug/workspace/tutorials.html
+# beside index.html/dashboard.html in EVERY instance; index and dashboard
+# link to it. Placeholder for the IPO tutorial course; links added later.
+
+# ---------------------------------------------------------------------------
+# PSP runtime config + cascade resolvers (Dbug 2026-12-19 17:45 GMT;
+# Option B relocation 2026-12-21).
+# write_runtime_config <name> <sibling_name> <sibling_href> writes
+# $WORKSPACE_ROOT/sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json
+# (+ bugworld-runtime.js mirror for
+# file:// pages, where fetch() of JSON is blocked) holding ONLY
+# public/runtime values: GUID_BA, GUID_CA, ENV, bugworld_year, node
+# types, this pair's ports, hierarchy role/sibling and RELATIVE paths
+# (PTS, sessions, config). No secret values, no absolute paths. Pages
+# and services read this at runtime; nothing installation-specific is
+# embedded in them. An existing "instances" list (written by
+# write_index_page for every pair) is preserved.
+# The generic cascade resolvers (psp_cascade.py / psp-cascade.js)
+# implement: secrets-file presence -> Bugworld config guid_ca.json ->
+# sessions/<GUID_CA>/<ENV>/config -> ata_state.json existence, yielding
+# GUID_BA/ENV/GUID_CA/year/ports/PTS paths for whatever installation
+# they find themselves in.
+# ---------------------------------------------------------------------------
+write_runtime_config() {
+    local _rc_name="$1" _rc_sibling="$2" _rc_href="$3"
+    local _rc_dir="$WORKSPACE_ROOT/sessions/$GUID_BA/$ENV_VALUE/config"
+    mkdir -p "$_rc_dir"
+    python3 - "$_rc_dir/bugworld_runtime.json" "$_rc_name" \
+        "$HIERARCHY_ROLE" "$_rc_sibling" "$_rc_href" "$GUID_BA" "$GUID_CA" \
+        "$ENV_VALUE" "$BUGWORLD_YEAR" "$UBI_NODE_TYPE" "$UCI_NODE_TYPE" \
+        "$ORCHESTRATOR_PORT" "$UBI_PORT" "$UCI_PORT" \
+        "${DOMINANT_ORCHESTRATOR_PORT:-$ORCHESTRATOR_PORT}" \
+        "${PAIR_INDEX:-}" "$FORK_MODE" <<'EOF_RUNTIMECFG'
+import json, os, sys
+(path, name, role, sibling, href, ba, ca, env, year, ubi_type, uci_type,
+ orch, ubi, uci, dom, pair, fork) = sys.argv[1:18]
+def rel_pts(base, ntype):
+    # Memory wall is always GUID_BA/ENV (Dbug 2026-12-21); the
+    # character breakup is of the node's own base_name.
+    code = base + "-" if len(base) % 2 == 1 else base
+    return "/".join(["dbug", ntype, ba, env] + list(code) +
+                    [code[-2:], "mcp", "server.py"])
+cfg = {
+  "schema_version": 1,
+  "psp": "Portable Services Principle of Bugworld: services/pages read "
+         "this runtime config or derive values by the PSP cascade; "
+         "nothing installation-specific is hard-coded in them.",
+  "name": name, "role": role,
+  "siblingName": sibling, "siblingHref": href,
+  "guid_ba": ba, "guid_ca": ca, "env": env,
+  "bugworld_year": int(year),
+  "github_org": "bugworld" + str(year),
+  "fork_mode": fork, "pair_index": int(pair) if pair else None,
+  "ports": {"orchestrator": int(orch), "unelevated_ubi": int(ubi),
+            "unelevated_uci": int(uci),
+            "dominant_orchestrator": int(dom)},
+  "orchestratorPort": int(orch), "ubiPort": int(ubi), "uciPort": int(uci),
+  "dominantOrchestratorPort": int(dom),
+  "nodes": {
+    "unelevated_ubi": {"role": "UNELEVATED_UBI", "base_name": ba,
+                       "type": ubi_type, "port": int(ubi),
+                       "canonical_port": 2005, "port_ending": 5,
+                       "pts_relative": rel_pts(ba, ubi_type)},
+    "unelevated_uci": {"role": "UNELEVATED_UCI", "base_name": ca,
+                       "type": uci_type, "port": int(uci),
+                       "canonical_port": 2004, "port_ending": 4,
+                       "pts_relative": rel_pts(ca, uci_type)}},
+  "relative_paths": {
+    "workspace": "dbug/workspace",
+    "config_dir": "dbug/workspace/sessions/%s/%s/config" % (ba, env),
+    "runtime_config": "dbug/workspace/sessions/%s/%s/config/bugworld_runtime.json" % (ba, env),
+    "secrets_file": "dbug/workspace/.secrets/bugworld_session_vault.json",
+    "bugworld_session_config": "dbug/workspace/sessions/%s/%s/config" % (ba, env),
+    "client_session_config": "dbug/workspace/sessions/%s/%s/config" % (ca, env),
+    "client_ata_state": "dbug/workspace/sessions/%s/%s/config/ata_state.json" % (ca, env),
+    "tutorials_manifest": "dbug/workspace/tutorials/tutorials_manifest.json"},
+}
+# Preserve instances from this session's config, or from a
+# pre-Option-B workspace/config copy when migrating an old pair.
+preserve_from = path
+if not os.path.exists(preserve_from):
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    legacy = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.dirname(os.path.dirname(path)))),
+        "config", "bugworld-runtime.json")
+    if os.path.exists(legacy):
+        preserve_from = legacy
+if os.path.exists(preserve_from):
+    try:
+        old = json.load(open(preserve_from, encoding="utf-8"))
+        if isinstance(old.get("instances"), list):
+            cfg["instances"] = old["instances"]
+    except Exception:
+        pass
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(cfg, fh, indent=2); fh.write("\n")
+# JS mirror keeps its hyphenated name (naming ruling 2026-12-21:
+# JSON snake_case, JS hyphens) - map explicitly, never derive it
+# from the .json name.
+with open(os.path.join(os.path.dirname(path), "bugworld-runtime.js"),
+          "w", encoding="utf-8") as fh:
+    fh.write("window.BUGWORLD_RUNTIME = " + json.dumps(cfg, indent=2) + ";\n")
+print("OK PSP runtime config: " + path)
+EOF_RUNTIMECFG
+    cat > "$_rc_dir/psp_cascade.py" <<'EOF_PSP_PY'
+#!/usr/bin/env python3
+"""PSP cascade resolver (Portable Services Principle of Bugworld).
+
+Generic: contains no installation-specific values. Placed in (or run
+against) any Bugworld installation it derives GUID_BA, ENV, GUID_CA,
+the Bugworld year, ports and node PTS paths by cascade:
+  1. locate the pair root by walking up from a start path looking for
+     dbug/workspace/ (or .bughub/ beside dbug/);
+  2. secrets file presence: dbug/workspace/.secrets/
+     bugworld_session_vault.json must exist (existence ONLY; secret
+     values are never read);
+  3. Bugworld config for GUID_CA: sessions/<GUID_BA>/<ENV>/config/
+     guid_ca.json (public) yields GUID_BA (folder), ENV (folder) and
+     GUID_CA (file);
+  4. client config folder sessions/<GUID_CA>/<ENV>/config, checking
+     ata_state.json existence there ({} = pre-foundation marker);
+  5. Bugworld year / ports / node types from the runtime config
+     dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+     bugworld_runtime.json (Option B, Dbug 2026-12-21: no
+     dbug/workspace/config directory; this resolver lives beside
+     the runtime config; pre-rename bugworld-runtime.json is a
+     read-only legacy fallback), falling back to
+     .bughub/config.json /
+     .bughub/config/bughub.json for the year.
+Usage: python3 psp_cascade.py [start-path]  -> JSON on stdout.
+"""
+import glob
+import json
+import os
+import sys
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def find_pair_root(start):
+    cur = os.path.abspath(start)
+    if os.path.isfile(cur):
+        cur = os.path.dirname(cur)
+    while True:
+        if os.path.isdir(os.path.join(cur, "dbug", "workspace")):
+            return cur
+        if os.path.basename(cur) == "dbug" and os.path.isdir(
+                os.path.join(cur, "workspace")):
+            return os.path.dirname(cur)
+        if os.path.basename(cur) == "workspace" and os.path.basename(
+                os.path.dirname(cur)) == "dbug":
+            return os.path.dirname(os.path.dirname(cur))
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
+def _find_runtime(workspace, own_base=None, own_env=None, beside=None):
+    """Option B (Dbug 2026-12-21): authoritative runtime config lives at
+    sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+    dbug/workspace/config directory. A reader that does not know
+    GUID_BA scans sessions/*/*/config/, preferring a guid match for
+    its own memory-wall base, then the newest file (a repair writes a
+    fresh session, so newest is current; older sessions may be stale).
+    The pre-rename bugworld-runtime.json name and the pre-Option-B
+    workspace/config location are read-only legacy fallbacks so old
+    installs remain readable/deletable."""
+    if beside:
+        for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+            data = _read_json(os.path.join(beside, _name))
+            if isinstance(data, dict) and data:
+                return data
+    cands = []
+    for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+        for path in glob.glob(os.path.join(
+                workspace, "sessions", "*", "*", "config", _name)):
+            data = _read_json(path)
+            if isinstance(data, dict) and data:
+                cands.append((path, data))
+    if cands:
+        cands.sort(key=lambda item: os.path.getmtime(item[0]))
+        if own_base:
+            for path, data in reversed(cands):  # newest guid match
+                if own_base in (data.get("guid_ba"), data.get("guid_ca")) \
+                        and (not own_env
+                             or str(data.get("env")) == str(own_env)):
+                    return data
+        return cands[-1][1]
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    return _read_json(os.path.join(
+        workspace, "config", "bugworld-runtime.json")) or {}
+
+
+def _rel_pts(base, ntype, env, wall=None):
+    # Wall always GUID_BA (passed in); breakup is base_name's.
+    code = base + "-" if len(base) % 2 == 1 else base
+    return "/".join(["dbug", ntype, wall or base, env] + list(code) +
+                    [code[-2:], "mcp", "server.py"])
+
+
+def resolve(start=None):
+    explicit_start = start is not None
+    start = start or os.path.dirname(os.path.abspath(__file__))
+    pair = find_pair_root(start)
+    if not pair:
+        raise SystemExit("PSP cascade: no Bugworld pair root above %s" % start)
+    workspace = os.path.join(pair, "dbug", "workspace")
+    secrets = os.path.join(workspace, ".secrets",
+                           "bugworld_session_vault.json")
+    secrets_present = os.path.isfile(secrets)  # presence only, never read
+    # Beside this resolver first (its Option B home is the runtime
+    # config folder itself); an explicit start path inside
+    # sessions/<GUID_BA>/<ENV>/config hints that session instead.
+    hint_base = hint_env = None
+    parts = os.path.abspath(start).split(os.sep)
+    if "sessions" in parts:
+        i = len(parts) - 1 - parts[::-1].index("sessions")
+        if len(parts) > i + 2:
+            hint_base, hint_env = parts[i + 1], parts[i + 2]
+    runtime = _find_runtime(
+        workspace, own_base=hint_base, own_env=hint_env,
+        beside=None if explicit_start else
+        os.path.dirname(os.path.abspath(__file__)))
+    # Cascade step 3: current runtime config first (RUN4 repair fix:
+    # older sessions from a previous install remain under sessions/,
+    # so the first guid_ca.json found may be stale); guid_ca.json
+    # under sessions/ is the fallback when runtime values are absent.
+    ba = runtime.get("guid_ba"); ca = runtime.get("guid_ca")
+    env = runtime.get("env")
+    if not ca:
+        for pointer in sorted(glob.glob(os.path.join(
+                workspace, "sessions", "*", "*", "config", "guid_ca.json"))):
+            data = _read_json(pointer) or {}
+            if data.get("GUID_CA"):
+                parts = pointer.split(os.sep)
+                ba, env, ca = parts[-4], parts[-3], data["GUID_CA"]
+                break
+    if not (ba and ca and env is not None):
+        raise SystemExit("PSP cascade: could not derive GUID_BA/ENV/GUID_CA")
+    env = str(env)
+    client_config = os.path.join(workspace, "sessions", ca, env, "config")
+    ata_state = os.path.join(client_config, "ata_state.json")
+    year = runtime.get("bugworld_year")
+    if not year:
+        for cand in (os.path.join(pair, ".bughub", "config.json"),
+                     os.path.join(pair, ".bughub", "config", "bughub.json")):
+            data = _read_json(cand) or {}
+            year = data.get("bugworld_year") or (
+                data.get("orchestrator") or {}).get("year_port")
+            if year:
+                break
+    nodes = runtime.get("nodes") or {}
+    out_nodes = {}
+    for key, base in (("unelevated_ubi", ba), ("unelevated_uci", ca)):
+        node = dict(nodes.get(key) or {})
+        ntype = node.get("type")
+        rel = node.get("pts_relative")
+        if ntype:
+            corrected = _rel_pts(base, ntype, env, ba)
+            # Prefer corrected wall when materialised; otherwise keep
+            # a recorded pre-correction path so old installs restart.
+            if os.path.isfile(os.path.join(pair, corrected)):
+                rel = corrected
+            elif not rel:
+                rel = corrected
+        out_nodes[key] = {
+            "base_name": base, "type": ntype,
+            "port": node.get("port"), "pts_relative": rel,
+            "pts_path": os.path.join(pair, rel) if rel else None,
+            "pts_exists": bool(rel) and os.path.isfile(os.path.join(pair, rel)),
+        }
+    return {
+        "psp_cascade": ["secrets_file_presence", "bugworld_config_guid_ca",
+                        "client_config_folder", "ata_state_existence"],
+        "pair_root": pair, "secrets_file_present": secrets_present,
+        "guid_ba": ba, "guid_ca": ca, "env": env,
+        "bugworld_year": int(year) if year else None,
+        "github_org": ("bugworld%d" % int(year)) if year else None,
+        "client_config_dir": client_config,
+        "ata_state_path": ata_state,
+        "ata_state_present": os.path.isfile(ata_state),
+        "ports": runtime.get("ports") or {},
+        "nodes": out_nodes,
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(resolve(sys.argv[1] if len(sys.argv) > 1 else None),
+                     indent=2))
+EOF_PSP_PY
+    cat > "$_rc_dir/psp-cascade.js" <<'EOF_PSP_JS'
+'use strict';
+/* PSP cascade resolver (Portable Services Principle of Bugworld).
+   Generic: no installation-specific values. Same cascade as
+   psp_cascade.py: secrets-file presence (existence only, secret
+   values never read) -> sessions/<GUID_BA>/<ENV>/config/guid_ca.json
+   -> sessions/<GUID_CA>/<ENV>/config -> ata_state.json existence;
+   yields GUID_BA, ENV, GUID_CA, Bugworld year, ports, PTS paths.
+   Usage: node psp-cascade.js [start-path]  -> JSON on stdout.
+   Or: const { resolveCascade } = require('./psp-cascade.js'); */
+const fs = require('node:fs');
+const path = require('node:path');
+function readJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } }
+function findPairRoot(start) {
+  let cur = path.resolve(start);
+  try { if (fs.statSync(cur).isFile()) cur = path.dirname(cur); } catch (e) {}
+  while (true) {
+    if (fs.existsSync(path.join(cur, 'dbug', 'workspace'))) return cur;
+    if (path.basename(cur) === 'dbug' && fs.existsSync(path.join(cur, 'workspace'))) return path.dirname(cur);
+    if (path.basename(cur) === 'workspace' && path.basename(path.dirname(cur)) === 'dbug') return path.dirname(path.dirname(cur));
+    const parent = path.dirname(cur);
+    if (parent === cur) return null;
+    cur = parent;
+  }
+}
+function relPts(base, type, env, wall) {
+  // Wall always GUID_BA; breakup is the node's own base_name.
+  const code = base.length % 2 === 1 ? base + '-' : base;
+  return ['dbug', type, wall || base, env].concat(code.split(''), [code.slice(-2), 'mcp', 'server.py']).join('/');
+}
+function findRuntime(workspace, hint) {
+  // Option B (Dbug 2026-12-21): authoritative runtime config lives at
+  // sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+  // dbug/workspace/config directory. A reader that does not know
+  // GUID_BA scans sessions/*/*/config/, preferring a hint match
+  // (own guid base, or this pair's Orchestrator port), then the
+  // newest file (a repair writes a fresh session). The pre-rename
+  // bugworld-runtime.json name and the pre-Option-B
+  // workspace/config location are read-only legacy fallbacks.
+  hint = hint || {};
+  if (hint.beside) {
+    for (const name of ['bugworld_runtime.json', 'bugworld-runtime.json']) {
+      const beside = readJson(path.join(hint.beside, name));
+      if (beside) return beside;
+    }
+  }
+  const sessions = path.join(workspace, 'sessions');
+  const cands = [];
+  if (fs.existsSync(sessions)) {
+    for (const b of fs.readdirSync(sessions)) {
+      const bDir = path.join(sessions, b);
+      let envs = [];
+      try { if (!fs.statSync(bDir).isDirectory()) continue; envs = fs.readdirSync(bDir); } catch (e) { continue; }
+      for (const e of envs) {
+        for (const name of ['bugworld_runtime.json', 'bugworld-runtime.json']) {
+          const p = path.join(bDir, e, 'config', name);
+          const data = readJson(p);
+          if (data) { let m = 0; try { m = fs.statSync(p).mtimeMs; } catch (err) {} cands.push({ p, data, m }); }
+        }
+      }
+    }
+  }
+  if (cands.length) {
+    cands.sort((a, b) => a.m - b.m);
+    for (let i = cands.length - 1; i >= 0; i--) {  // newest hint match
+      const c = cands[i];
+      if (hint.base && (c.data.guid_ba === hint.base || c.data.guid_ca === hint.base)
+          && (!hint.env || String(c.data.env) === String(hint.env))) return c.data;
+      if (hint.orchPort && c.data.ports && Number(c.data.ports.orchestrator) === Number(hint.orchPort)) return c.data;
+    }
+    return cands[cands.length - 1].data;
+  }
+  // Legacy pre-Option-B location + pre-rename name (read-only).
+  return readJson(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
+}
+function resolveCascade(start) {
+  const pair = findPairRoot(start || __dirname);
+  if (!pair) throw new Error('PSP cascade: no Bugworld pair root above ' + (start || __dirname));
+  const workspace = path.join(pair, 'dbug', 'workspace');
+  const secretsPresent = fs.existsSync(path.join(workspace, '.secrets', 'bugworld_session_vault.json'));
+  const hint = {};
+  if (!start) hint.beside = __dirname;
+  const startParts = path.resolve(start || __dirname).split(path.sep);
+  const sessIdx = startParts.lastIndexOf('sessions');
+  if (sessIdx >= 0 && startParts.length > sessIdx + 2) {
+    hint.base = startParts[sessIdx + 1]; hint.env = startParts[sessIdx + 2];
+  }
+  const runtime = findRuntime(workspace, hint);
+  // Runtime config first (RUN4 repair fix: stale sessions may remain).
+  let ba = runtime.guid_ba || null, env = runtime.env || null, ca = runtime.guid_ca || null;
+  const sessions = path.join(workspace, 'sessions');
+  if (!ca && fs.existsSync(sessions)) {
+    outer: for (const b of fs.readdirSync(sessions).sort()) {
+      const bDir = path.join(sessions, b);
+      if (!fs.statSync(bDir).isDirectory()) continue;
+      for (const e of fs.readdirSync(bDir).sort()) {
+        const data = readJson(path.join(bDir, e, 'config', 'guid_ca.json'));
+        if (data && data.GUID_CA) { ba = b; env = e; ca = data.GUID_CA; break outer; }
+      }
+    }
+  }
+  if (!ca) { ba = runtime.guid_ba; ca = runtime.guid_ca; env = runtime.env; }
+  if (!ba || !ca || env === null || env === undefined) throw new Error('PSP cascade: could not derive GUID_BA/ENV/GUID_CA');
+  env = String(env);
+  const clientConfig = path.join(workspace, 'sessions', ca, env, 'config');
+  const ataState = path.join(clientConfig, 'ata_state.json');
+  let year = runtime.bugworld_year || null;
+  if (!year) {
+    for (const cand of [path.join(pair, '.bughub', 'config.json'), path.join(pair, '.bughub', 'config', 'bughub.json')]) {
+      const d = readJson(cand) || {};
+      year = d.bugworld_year || (d.orchestrator || {}).year_port || null;
+      if (year) break;
+    }
+  }
+  const nodes = {};
+  for (const [key, base] of [['unelevated_ubi', ba], ['unelevated_uci', ca]]) {
+    const node = (runtime.nodes || {})[key] || {};
+    let rel = node.pts_relative || null;
+    if (node.type) {
+      const corrected = relPts(base, node.type, env, ba);
+      if (fs.existsSync(path.join(pair, corrected))) rel = corrected;
+      else if (!rel) rel = corrected;
+    }
+    nodes[key] = { base_name: base, type: node.type || null, port: node.port || null,
+      pts_relative: rel, pts_path: rel ? path.join(pair, rel) : null,
+      pts_exists: rel ? fs.existsSync(path.join(pair, rel)) : false };
+  }
+  return { psp_cascade: ['secrets_file_presence', 'bugworld_config_guid_ca', 'client_config_folder', 'ata_state_existence'],
+    pair_root: pair, secrets_file_present: secretsPresent,
+    guid_ba: ba, guid_ca: ca, env, bugworld_year: year ? Number(year) : null,
+    github_org: year ? 'bugworld' + year : null,
+    client_config_dir: clientConfig, ata_state_path: ataState,
+    ata_state_present: fs.existsSync(ataState),
+    ports: runtime.ports || {}, nodes };
+}
+if (require.main === module) console.log(JSON.stringify(resolveCascade(process.argv[2]), null, 2));
+module.exports = { resolveCascade, findPairRoot };
+EOF_PSP_JS
+    log_ok "PSP runtime config + cascade resolvers: $_rc_dir/bugworld_runtime.json (+ bugworld-runtime.js mirror, psp_cascade.py, psp-cascade.js)"
+    remove_legacy_workspace_config "$WORKSPACE_ROOT"
+}
+
+write_tutorials_page() {
+    # $2 = relative href back to the index page: index.html beside
+    # this page for EVERY pair (index.html in every project, Dbug
+    # forensic ruling 2026-12-21). Parity with
+    # Write-TutorialsPage -IndexHref in the .ps1.
+    local _tut_path="$1" _index_href="${2:-index.html}" _ws_dir _tut_dir
+    _ws_dir="$(dirname "$_tut_path")"
+    _tut_dir="$_ws_dir/tutorials"
+    mkdir -p "$_tut_dir"
+    # Canonical tutorial list, initially empty (Douglas, 2026-12-19):
+    # workspace/tutorials/ beside sessions/. tutorials.html reads this
+    # manifest, so adding tutorials never touches index/dashboard/
+    # tutorials pages. file:// fetch of JSON is blocked by browsers, so a
+    # generated .js mirror is loaded by script tag as fallback; JSON stays
+    # canonical and is fetched when served over http(s).
+    cat > "$_tut_dir/tutorials_manifest.json" <<'EOF_TUT_MANIFEST'
+{
+  "version": 1,
+  "tutorials": []
+}
+EOF_TUT_MANIFEST
+    cat > "$_tut_dir/tutorials-manifest.js" <<'EOF_TUT_MANIFEST_JS'
+window.BUGWORLD_TUTORIALS_MANIFEST = {
+  "version": 1,
+  "tutorials": []
+};
+EOF_TUT_MANIFEST_JS
+    cat > "$_tut_path" <<'EOF_TUTORIALS'
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Tutorials</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+a{color:#58a6ff;font-weight:600}footer{color:#8b949e;margin-top:2rem}
+pre{background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:1rem;overflow:auto;font-size:.82rem}
+input{background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:.5rem;width:min(32rem,90%)}
+</style></head><body>
+<h1>BUGWORLD Tutorials</h1>
+<p>Welcome to Bug World. This is the beginning of the tutorial course
+&mdash; the Initial Probationary Onboarding (IPO) learning curve, guiding
+new users step by step: creating a node, creating its PTS, registering the
+PTS in the client bugbase, materialising servers, running them and stopping
+them &mdash; by copying and pasting templates into your terminal
+(PowerShell on Windows, shell on Linux). Later, the script writer service
+will provide those scripts for you.</p>
+<section class="card"><h2>Grade 0 &mdash; where every unelevated node starts</h2>
+<p>In pre-foundation (the Initial Probationary Onboarding regime) your two
+unelevated nodes &mdash; <strong>UNELEVATED_UBI</strong> and
+<strong>UNELEVATED_UCI</strong> &mdash; are graded in the
+<strong>Grade 0</strong> family. <em>Unelevated</em> means
+<strong>not admin_role</strong>. Grades 1, 2 and 3 belong to the
+admin_role/foundation side only; they do not apply yet. Services
+(including the Orchestrator) are <strong>not graded</strong> &mdash; the
+dashboard shows them simply as running or not running.</p>
+<ul>
+<li><strong>Grade 0</strong> &mdash; registered: the unelevated node row
+exists in your client bugbase
+(<code>sessions/&lt;GUID_CA&gt;/&lt;ENV&gt;/db/bugbase.db</code>,
+table <code>node_pts</code>). This needs no Python and no terminal.</li>
+<li><strong>Grade 0.1</strong> &mdash; materialised: the node's
+<code>server.py</code> file has been written at the end of its PTS
+(Path To Server: <code>dbug/&lt;type&gt;/&lt;base_name&gt;/&lt;ENV&gt;/&hellip;/mcp/server.py</code>),
+but the server is <strong>not running</strong> yet.</li>
+<li><strong>Grade 0.2</strong> &mdash; registered + materialised +
+activated: the server is running and has been verified answering its
+health check.</li>
+</ul>
+<p><strong>If you have no Python:</strong> that is fine &mdash; you are
+not stuck and nothing is broken. Your install still succeeds, this page
+and the dashboard still open, and your nodes sit safely at
+<strong>Grade 0.1</strong> with the dashboard showing the unelevated
+UBI/UCI servers <strong>not running</strong>. The servers are Python
+programs, so they cannot run until Python is installed. Install Python
+(steps below), then start each <code>server.py</code> (copy-paste steps
+below); once a server answers its health check it is Grade 0.2.
+Honest note for this draft: the installer's own generation phase still
+uses Python, so a machine with truly no Python at all is told so clearly
+before anything is changed &mdash; install Python first, then run Setup
+again.</p>
+<p><strong>New to all this?</strong> That is expected &mdash; this page
+assumes you know almost nothing, and that is fine. The Linux steps use
+basic Debian/Ubuntu wording, but the same ideas work on any Linux
+distribution (your terminal and package names may differ slightly).
+Take it one small step at a time; you cannot break Bugworld by reading
+this page or by opening a terminal. If you get stuck or want someone to
+walk beside you step by step, get an AI assistant such as
+<strong>Muse</strong> to guide you &mdash; paste it the exact words on
+your screen and ask what they mean.</p>
+<h3>Opening a terminal (you may never have used one)</h3>
+<p>A terminal is a window where you type or paste a command and press
+Enter to run it. You do not need to learn it all at once: open it,
+copy a snippet from this page, paste it in, press Enter, and read what
+it prints. Pasting: right-click in the terminal window and choose
+Paste, or press Ctrl+Shift+V on Linux / Ctrl+V in Windows Terminal and
+PowerShell.</p>
+<h3>Windows &mdash; get the latest PowerShell (official Microsoft)</h3>
+<p>Download and install the latest PowerShell from Microsoft's official
+page: <a href="https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows">Install PowerShell on Windows &mdash; Microsoft Learn</a>
+(<code>https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows</code>).
+The easiest way is WinGet: open the PowerShell or Windows Terminal you
+already have, paste this, and press Enter:</p>
+<pre>winget install --id Microsoft.PowerShell --source winget</pre>
+<p>Alternatives on that Microsoft page: the MSI installer package, or
+the Microsoft Store. Afterwards open the new PowerShell (its command is
+<code>pwsh</code> &mdash; search the Start menu for PowerShell, or type
+<code>pwsh</code> and press Enter) and check the version by pasting:</p>
+<pre>$PSVersionTable.PSVersion</pre>
+<p>To check/install Python on Windows, paste
+<code>python --version</code>; if it is missing, install it from
+<code>https://www.python.org/downloads/</code> (tick
+&ldquo;Add Python to PATH&rdquo;), then open a fresh <code>pwsh</code>
+window and check again.</p>
+<h3>Linux &mdash; your terminal is already built in</h3>
+<p>Linux already has a terminal: press <strong>Ctrl+Alt+T</strong>, or
+open <strong>GNOME Terminal</strong> (Ubuntu/GNOME) or
+<strong>Konsole</strong> (KDE) from your applications menu. It runs a
+shell such as <strong>bash</strong> or <strong>zsh</strong>. You do
+<strong>not</strong> need Git Bash on Linux &mdash; Git Bash is a
+Windows thing. Paste a snippet with Ctrl+Shift+V and press Enter.
+Check Python with:</p>
+<pre>python3 --version</pre>
+<p>If Python is missing on Ubuntu/Debian, paste:</p>
+<pre>sudo apt update &amp;&amp; sudo apt install python3</pre>
+<h3>Next steps: start your Grade 0.1 servers (copy-paste)</h3>
+<p>Your dashboard shows each node's grade and whether its server is
+running. To move a node from Grade 0.1 to Grade 0.2, start its
+<code>server.py</code> from the PTS path recorded for it in the client
+bugbase / shown by the installer. Linux shell example (replace the path
+with your node's own <code>server.py</code> path; do this once for UBI
+and once for UCI, in separate terminal windows):</p>
+<pre>python3 &lt;path-to-your-dbug-folder&gt;/&lt;type&gt;/&lt;base_name&gt;/&lt;ENV&gt;/&hellip;/mcp/server.py</pre>
+<p>Windows PowerShell (<code>pwsh</code>) example:</p>
+<pre>python &lt;path-to-your-dbug-folder&gt;\&lt;type&gt;\&lt;base_name&gt;\&lt;ENV&gt;\&hellip;\mcp\server.py</pre>
+<p>Leave that terminal window open while the server runs; closing it or
+pressing Ctrl+C stops the server (the node falls back to not running
+until started again). Then refresh the dashboard: a server that answers
+shows running, and its node is Grade 0.2.</p>
+</section>
+<section class="card"><h2>00 &mdash; Download tutorials</h2>
+<p>Your first tutorial: download the latest tutorials from GitHub, from
+the organisation for the <strong>current Bugworld year</strong>:
+<code><span class="bw-org">bugworld&lt;year&gt;</span>/dbug</code>, path
+<code>dbug/workspace/tutorials</code> in that repository. The
+organisation is <code>bugworld&lt;year&gt;</code> for the Bugworld year
+recorded in your runtime config
+(<code>dbug/workspace/__BUGWORLD_RUNTIME_JSON__</code>) &mdash;
+currently <strong>Bugworld <span class="bw-year">&lt;year&gt;</span></strong>
+for this installation. Nothing about the year is hard-coded in this
+page (PSP &mdash; Portable Services Principle): the page reads the
+runtime config when it opens, and each snippet below reads the same
+runtime config when you run it, so after a Chinese New Year transition
+updates the runtime config the snippets follow automatically. The
+<code>tutorials_manifest.json</code> there is updated with the latest tutorials inventory; the snippet downloads it (and the tutorials it
+lists) into your <code>workspace/tutorials/</code> folder, beside
+<code>sessions/</code> inside <code>workspace/</code>, and then you
+refresh this list. Open a terminal in your
+<code>dbug/workspace</code> folder and copy-paste one snippet.
+Run it again any time to update; nothing else is touched.</p>
+<h3>Windows &mdash; PowerShell</h3>
+<pre>$cfg=Get-Content __BUGWORLD_RUNTIME_JSON__ -Raw | ConvertFrom-Json
+$bugworldYear=$cfg.bugworld_year  # from your runtime config, never hard-coded
+$org=&quot;bugworld$bugworldYear&quot;
+$base=&quot;https://raw.githubusercontent.com/$org/dbug/main/workspace/tutorials&quot;
+New-Item -ItemType Directory -Force tutorials | Out-Null
+$m=Invoke-RestMethod &quot;$base/tutorials_manifest.json&quot;
+$m | ConvertTo-Json -Depth 5 | Set-Content tutorials/tutorials_manifest.json
+&quot;window.BUGWORLD_TUTORIALS_MANIFEST = $($m | ConvertTo-Json -Depth 5);&quot; | Set-Content tutorials/tutorials-manifest.js
+$m.tutorials | ForEach-Object { Invoke-WebRequest &quot;$base/$($_.href -replace &#x27;^tutorials/&#x27;,&#x27;&#x27;)&quot; -OutFile $_.href }
+&#x27;Done - refresh tutorials.html&#x27;</pre>
+<h3>Linux &mdash; shell</h3>
+<pre>python3 - &lt;&lt;&#x27;PY&#x27;
+import json, urllib.request, pathlib
+cfg=json.load(open(&#x27;__BUGWORLD_RUNTIME_JSON__&#x27;))
+bugworld_year=cfg[&#x27;bugworld_year&#x27;]  # from your runtime config, never hard-coded
+org=f&#x27;bugworld{bugworld_year}&#x27;
+base=f&#x27;https://raw.githubusercontent.com/{org}/dbug/main/workspace/tutorials&#x27;
+pathlib.Path(&#x27;tutorials&#x27;).mkdir(exist_ok=True)
+m=json.load(urllib.request.urlopen(base+&#x27;/tutorials_manifest.json&#x27;))
+pathlib.Path(&#x27;tutorials/tutorials_manifest.json&#x27;).write_text(json.dumps(m,indent=2))
+pathlib.Path(&#x27;tutorials/tutorials-manifest.js&#x27;).write_text(&#x27;window.BUGWORLD_TUTORIALS_MANIFEST = &#x27;+json.dumps(m,indent=2)+&#x27;;&#x27;)
+for t in m[&#x27;tutorials&#x27;]:
+    data=urllib.request.urlopen(base+&#x27;/&#x27;+t[&#x27;href&#x27;].removeprefix(&#x27;tutorials/&#x27;)).read()
+    pathlib.Path(t[&#x27;href&#x27;]).write_bytes(data)
+print(&#x27;Done - refresh tutorials.html&#x27;)
+PY</pre>
+</section>
+<section class="card"><h2>Tutorials</h2>
+<p><input id="q" type="search" placeholder="Search tutorials&hellip;" aria-label="Search tutorials"></p>
+<div id="list"><p>Loading tutorial list&hellip;</p></div></section>
+<p><a href="__BUGWORLD_INDEX_HREF__">BUGWORLD Index</a> &middot;
+<a href="dashboard.html">Dashboard</a></p>
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script src="__BUGWORLD_RUNTIME_JS__"></script>
+<script src="tutorials/tutorials-manifest.js"></script>
+<script>
+// Canonical list: tutorials/tutorials_manifest.json (edit that; regenerate
+// the .js mirror). Browsers block fetch() of local files under file://, so
+// under file:// this page uses the .js mirror loaded above; served over
+// http(s) it fetches the canonical JSON. Adding tutorials therefore never
+// requires touching index.html, dashboard.html or this page.
+// PSP: year/org derived at runtime from __BUGWORLD_RUNTIME_JS__
+// (Option B sessions path baked in at install time).
+// (window.BUGWORLD_RUNTIME), never embedded in this page.
+(function(){const r=window.BUGWORLD_RUNTIME||{};const y=r.bugworld_year;
+ if(y){document.querySelectorAll('.bw-year').forEach(e=>e.textContent=y);
+ document.querySelectorAll('.bw-org').forEach(e=>e.textContent='bugworld'+y);}})();
+let TUTORIALS=[];
+function render(){
+  const q=document.getElementById('q').value.toLowerCase();
+  const items=TUTORIALS.filter(t=>!q||JSON.stringify(t).toLowerCase().includes(q));
+  const el=document.getElementById('list');
+  if(!items.length){el.innerHTML='<p>No tutorials yet &mdash; they will appear here as they are added to <code>tutorials/tutorials_manifest.json</code>.</p>';return;}
+  el.innerHTML=items.map(t=>{
+    const title=String(t.title||t.href||'Tutorial');
+    const href=String(t.href||'#');
+    const desc=t.description?'<p>'+String(t.description).replace(/</g,'&lt;')+'</p>':'';
+    return '<div class="card"><h3><a href="'+href.replace(/"/g,'&quot;')+'">'+title.replace(/</g,'&lt;')+'</a></h3>'+desc+'</div>';
+  }).join('');
+}
+async function load(){
+  let m=window.BUGWORLD_TUTORIALS_MANIFEST||{tutorials:[]};
+  if(location.protocol==='http:'||location.protocol==='https:'){
+    try{const r=await fetch('tutorials/tutorials_manifest.json');if(r.ok)m=await r.json();}catch(e){}
+  }
+  TUTORIALS=Array.isArray(m.tutorials)?m.tutorials:[];
+  render();
+}
+document.getElementById('q').addEventListener('input',render);
+load();
+</script></body></html>
+EOF_TUTORIALS
+    # PSP + Option B (2026-12-21): no year/port is substituted into
+    # this page. It reads the runtime config at open time and its
+    # download snippets read it at run time, deriving the GitHub org
+    # bugworld<year> then. The relative sessions path to that config
+    # (this pair's GUID_BA/ENV, known at generation time) and the
+    # RELATIVE index href (triangle back-link) are baked in.
+    if [ -z "${GUID_BA:-}" ] || [ -z "${ENV_VALUE:-}" ]; then
+        log_fatal "Tutorials page cannot be built: GUID_BA/ENV are not known, so the Option B sessions runtime-config path cannot be baked in. Nothing else was changed by this step."
+    fi
+    python3 -c 'import sys; p, href, rel = sys.argv[1], sys.argv[2], sys.argv[3]; s = open(p, encoding="utf-8").read(); assert "__BUGWORLD_INDEX_HREF__" in s, "tutorials index-href placeholder missing"; s = s.replace("__BUGWORLD_RUNTIME_JSON__", rel + "/bugworld_runtime.json").replace("__BUGWORLD_RUNTIME_JS__", rel + "/bugworld-runtime.js").replace("__BUGWORLD_INDEX_HREF__", href); open(p, "w", encoding="utf-8").write(s)' "$_tut_path" "$_index_href" "sessions/$GUID_BA/$ENV_VALUE/config"
+    log_ok "Tutorials page (Option B sessions runtime path baked in; year/org from runtime config at runtime) + empty manifest: $_tut_path ; $_tut_dir/tutorials_manifest.json (beside sessions/)"
+}
+
+write_index_page() {
+    local _index_path="$1" _top_name="$2" _href_style="${3:-project}" _self_pair="${4:-1}"
+    # PSP + Option B: the instance list (names/roles/ports/hrefs) is
+    # runtime config, not page content. index.html is written into
+    # EVERY pair's dbug/workspace (memory-wall rule, Dbug forensic
+    # ruling 2026-12-21), and the list - hrefs relative to THAT
+    # pair's index (self_pair) - is merged into THAT pair's runtime
+    # config under sessions/<GUID_BA>/<ENV>/config (the scenario-two
+    # parent does not know any pair's GUID_BA, so the config is
+    # found by scanning that workspace's sessions, preferring this
+    # pair's own Orchestrator port, then the newest file), that
+    # relative sessions path is baked into index.html, and the page
+    # renders from window.BUGWORLD_RUNTIME. dbug/workspace/config
+    # is never created; a pre-Option-B copy there is migrated away.
+    python3 -c '
+import glob, json, os, sys
+index_path, top_name, href_style = sys.argv[1], sys.argv[2], sys.argv[3]
+self_pair = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+instances = []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
+    pair = int(pair)
+    name = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
+    if href_style in ("standalone", "workspace"):
+        # B07: hrefs are relative to THIS index (dbug/workspace/ of
+        # pair self_pair). Top workspace -> ../../<sibling>/...;
+        # subsidiary workspace -> ../../../dbug/... (top) and
+        # ../../../bugworld_project_N/... (other subsidiaries).
+        if pair == self_pair:
+            href = "dashboard.html"
+        elif self_pair == 1:
+            href = f"../../bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+        elif pair == 1:
+            href = "../../../dbug/workspace/dashboard.html"
+        else:
+            href = f"../../../bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+    else:
+        href = "dbug/workspace/dashboard.html" if pair == 1 else f"bugworld_project_{pair - 1}/dbug/workspace/dashboard.html"
+    instances.append({"name": name, "role": role, "pair_index": pair,
+        "orchestrator_port": int(orch), "ubi_port": int(ubi),
+        "uci_port": int(uci), "dashboard_href": href})
+ws_dir = os.path.dirname(index_path)
+# The self pair Orchestrator port identifies its runtime config
+# in its own workspace (for a subsidiary, instances[0] is the TOP
+# pair and would never match here); fall back to the newest file.
+self_orch = next((i["orchestrator_port"] for i in instances
+                  if i["pair_index"] == self_pair), 0)
+if not self_orch and instances:
+    self_orch = instances[0]["orchestrator_port"]
+cands = []
+# New name first; pre-rename bugworld-runtime.json = legacy fallback.
+for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+    for cand in glob.glob(os.path.join(ws_dir, "sessions", "*", "*",
+                                       "config", _name)):
+        try: cands.append((cand, json.load(open(cand, encoding="utf-8"))))
+        except Exception: pass
+cfg_path = None
+cands.sort(key=lambda item: os.path.getmtime(item[0]))
+for cand, data in reversed(cands):  # newest own-port match wins
+    if self_orch and int((data.get("ports") or {}).get("orchestrator") or 0) == self_orch:
+        cfg_path = cand; break
+if cfg_path is None and cands:
+    cfg_path = cands[-1][0]
+if cfg_path is None:
+    # Legacy pre-Option-B location + pre-rename name (read/migrate).
+    legacy = os.path.join(ws_dir, "config", "bugworld-runtime.json")
+    if os.path.isfile(legacy):
+        cfg_path = legacy
+if cfg_path is None:
+    raise SystemExit("Index page cannot be built: no runtime config "
+                     "found under " + ws_dir + "/sessions/<GUID_BA>/"
+                     "<ENV>/config (Option B). The install remains in "
+                     "place; delete it and retry.")
+try: cfg = json.load(open(cfg_path, encoding="utf-8"))
+except Exception: cfg = {}
+if cfg_path.startswith(os.path.join(ws_dir, "config") + os.sep):
+    if not cfg.get("guid_ba") or cfg.get("env") is None:
+        raise SystemExit("Index page cannot migrate the pre-Option-B "
+                         "runtime config at " + cfg_path + ": it carries "
+                         "no guid_ba/env, so its sessions home is "
+                         "unknown. Nothing was changed by this step.")
+    cfg_dir = os.path.join(ws_dir, "sessions", str(cfg["guid_ba"]),
+                           str(cfg["env"]), "config")
+    os.makedirs(cfg_dir, exist_ok=True)
+    cfg_path = os.path.join(cfg_dir, "bugworld_runtime.json")
+    rel = "dbug/workspace/sessions/%s/%s/config" % (cfg["guid_ba"], cfg["env"])
+    cfg.setdefault("relative_paths", {})["config_dir"] = rel
+    cfg["relative_paths"]["runtime_config"] = rel + "/bugworld_runtime.json"
+cfg["instances"] = instances
+with open(cfg_path, "w", encoding="utf-8") as fh:
+    json.dump(cfg, fh, indent=2); fh.write("\n")
+# JS mirror keeps its hyphenated name - map explicitly, never
+# derive it from the .json name (naming ruling 2026-12-21).
+with open(os.path.join(os.path.dirname(cfg_path),
+                       "bugworld-runtime.js"), "w", encoding="utf-8") as fh:
+    fh.write("window.BUGWORLD_RUNTIME = " + json.dumps(cfg, indent=2) + ";\n")
+# Migrate a pre-Option-B workspace/config away (known files only).
+legacy_dir = os.path.join(ws_dir, "config")
+if os.path.isdir(legacy_dir):
+    # Known installer files only (pre-rename JSON name included).
+    for known in ("bugworld-runtime.json", "bugworld_runtime.json",
+                  "bugworld-runtime.js", "psp_cascade.py",
+                  "psp-cascade.js"):
+        try: os.remove(os.path.join(legacy_dir, known))
+        except OSError: pass
+    try: os.rmdir(legacy_dir)
+    except OSError:
+        print("WARNING Option B migration: legacy dbug/workspace/config "
+              "still holds unknown file(s) and was left in place: " +
+              ", ".join(sorted(os.listdir(legacy_dir))))
+# Explicit hyphenated JS mirror name beside the .json (never
+# derived from it: bugworld_runtime.json -> bugworld-runtime.js).
+runtime_rel_js = os.path.join(
+    os.path.dirname(os.path.relpath(cfg_path, ws_dir)),
+    "bugworld-runtime.js").replace(os.sep, "/")
+page = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUGWORLD Index</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif;margin:2rem}
+h1{border-bottom:2px solid #1f6feb;padding-bottom:.5rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+.role{font-size:.7rem;background:#1f6feb;border-radius:999px;padding:.15rem .6rem;vertical-align:middle}
+a{color:#58a6ff;font-weight:600}.online{color:#3fb950}.offline{color:#f85149}
+footer{color:#8b949e;margin-top:2rem}
+</style></head><body>
+<h1>BUGWORLD Index</h1>
+<p><span id="count">1</span> active dashboard page(s). Each dashboard shows only its own project&#8217;s three servers.</p>
+<p><a href="dashboard.html">Open dashboard</a> &middot; <a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
+<div id="cards"><section class="card"><h2>Dashboard</h2><p><a href="dashboard.html">Open dashboard</a></p></section></div>
+<footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
+<script src="__BUGWORLD_RUNTIME_JS__"></script>
+<script>
+// PSP + Option B: instances/ports come from __BUGWORLD_RUNTIME_JS__
+// at runtime (sessions path baked in at install time); no values
+// are embedded in this page.
+const _rawInstances = (window.BUGWORLD_RUNTIME && window.BUGWORLD_RUNTIME.instances) || [];
+const INSTANCES = Array.isArray(_rawInstances) ? _rawInstances : [_rawInstances];
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+if(INSTANCES.length){document.getElementById("count").textContent = INSTANCES.length;}
+if(INSTANCES.length){document.getElementById("cards").innerHTML = INSTANCES.map(function(i){
+  return "<section class=\\"card\\" data-orch=\\""+i.orchestrator_port+"\\" data-ubi=\\""+i.ubi_port+"\\" data-uci=\\""+i.uci_port+"\\">"
+    +"<h2>"+esc(i.name)+" <span class=\\"role\\">"+esc(String(i.role).toUpperCase())+"</span></h2>"
+    +"<p>Orchestrator "+i.orchestrator_port+" &middot; UBI "+i.ubi_port+" &middot; UCI "+i.uci_port+"</p>"
+    +"<p class=\\"status\\">Checking servers&hellip;</p>"
+    +"<p><a href=\\""+esc(i.dashboard_href)+"\\">Open dashboard</a></p></section>";
+}).join("");}
+async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
+async function refresh(){
+  for(const card of document.querySelectorAll(".card")){
+    const checks=[[card.dataset.orch,"/bughub/v1/health"],[card.dataset.ubi,"/health"],[card.dataset.uci,"/health"]];
+    let up=0; for(const [port,path] of checks){ if(await probe(port,path)) up++; }
+    const el=card.querySelector(".status");
+    el.textContent=up+" of 3 servers online";
+    el.className="status "+(up===3?"online":"offline");
+  }
+}
+refresh(); setInterval(refresh,5000);
+</script></body></html>
+"""
+open(index_path, "w").write(page.replace("__BUGWORLD_RUNTIME_JS__", runtime_rel_js))
+print(f"OK index page built: {index_path} ({len(instances)} dashboard(s) in runtime config {cfg_path}; Option B path {runtime_rel_js} baked in)")
+' "$_index_path" "$_top_name" "$_href_style" "$_self_pair"
+    log_ok "Index page: $_index_path"
+}
+
+
+# B07/B08 link check (parity: Assert-RelativePageLinks in the .ps1):
+# check_page_links <workspace> [index_href]
+# index_href defaults to index.html and is index.html for EVERY
+# pair in new installs (index.html in every project, Dbug forensic
+# ruling 2026-12-21: index beside dashboard/tutorials everywhere).
+# A non-local index_href is still accepted so an old-layout
+# subsidiary workspace (no index of its own, linking up and across
+# to the outer/top index) can be checked truthfully. Every relative STATIC href/src
+# must resolve; no absolute/file/drive-letter href to a sibling page;
+# the full relative triangle must be present. Only static markup
+# attributes are validated: <script> blocks are stripped first, so JS
+# string concatenation / template fragments such as
+# href="'+CFG.siblingHref+'" or href="'+href.replace(...) are never
+# mistaken for links (their runtime values come from the runtime
+# config, whose *_href/siblingHref values are checked below).
+check_page_links() {
+    local _ws="$1" _index_href="${2:-index.html}"
+    python3 - "$_ws" "$_index_href" <<'EOF_LINKCHECK'
+import json, os, re, sys
+ws, index_href = sys.argv[1], sys.argv[2]
+local_index = index_href == "index.html"
+pages = (["index.html"] if local_index else []) + ["dashboard.html", "tutorials.html"]
+triangle = {"index.html": ["dashboard.html", "tutorials.html"],
+            "dashboard.html": [index_href, "tutorials.html"],
+            "tutorials.html": [index_href, "dashboard.html"]}
+failures = []
+def check_href(where, href):
+    if not href or href.startswith(("http://", "https://", "mailto:", "data:", "#", "javascript:")):
+        return
+    # Defence in depth (script blocks are already stripped): a JS
+    # concatenation/template fragment is not a static link.
+    if "'" in href or "${" in href or "{{" in href:
+        return
+    if href.startswith(("/", "file:")) or re.match(r"^[A-Za-z]:[\\/]", href):
+        failures.append(f"{where}: absolute href {href!r} (PSP: sibling pages are relative)")
+        return
+    rel = href.split("#")[0].split("?")[0]
+    if not rel:
+        return
+    target = os.path.normpath(os.path.join(ws, rel))
+    if not os.path.exists(target):
+        failures.append(f"{where}: link {href!r} -> {target} does not exist")
+for page in pages:
+    path = os.path.join(ws, page)
+    if not os.path.isfile(path):
+        failures.append(f"{page}: missing at {path}"); continue
+    html = open(path, encoding="utf-8", errors="replace").read()
+    # Static markup only: drop script BODIES but keep the opening
+    # tag, so JS string-built hrefs are ignored and a JS string can
+    # never satisfy the triangle check, while a baked
+    # <script src="sessions/..."> (Option B) is link-checked.
+    static = re.sub(r"(<script\b[^>]*>).*?</script\s*>", r"\1", html, flags=re.I | re.S)
+    for need in triangle[page]:
+        if f'href="{need}"' not in static and f"href='{need}'" not in static:
+            failures.append(f"{page}: triangle link to {need} missing")
+    for dq, sq in re.findall(r"(?:href|src)\s*=\s*\"([^\"]*)\"|(?:href|src)\s*=\s*'([^']*)'", static):
+        check_href(page, dq or sq)
+# Runtime-config hrefs (index cards + dashboard sibling link) are the
+# values the JS-built links actually use, so they must also resolve,
+# relative to this workspace. Checked in EVERY workspace, not only
+# where index.html lives.
+# Option B: newest sessions/<GUID_BA>/<ENV>/config runtime config
+# (bugworld_runtime.json; pre-rename bugworld-runtime.json is a
+# legacy fallback); pre-Option-B workspace/config only as legacy.
+import glob as _glob
+_cands = []
+for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+    _cands += _glob.glob(os.path.join(ws, "sessions", "*", "*",
+                                      "config", _name))
+cfg_path = max(_cands, key=os.path.getmtime) if _cands else os.path.join(
+    ws, "config", "bugworld-runtime.json")  # legacy name/location
+if os.path.isfile(cfg_path):
+    try:
+        cfg = json.load(open(cfg_path, encoding="utf-8"))
+        hrefs = [("config siblingHref", cfg.get("siblingHref", ""))]
+        for inst in cfg.get("instances", []) or []:
+            if isinstance(inst, dict):
+                hrefs.append(("config dashboard_href", inst.get("dashboard_href", "")))
+                hrefs.append(("config tutorials_href", inst.get("tutorials_href", "")))
+        for where, href in hrefs:
+            if isinstance(href, str):
+                check_href(where, href)
+    except Exception as exc:
+        failures.append(f"runtime config unreadable: {exc}")
+if failures:
+    for f in failures:
+        print("LINK CHECK FAILED: " + f)
+    sys.exit(1)
+print(f"OK link check (static relative index/dashboard/tutorials triangle, index href {index_href}): {ws}")
+EOF_LINKCHECK
+}
+
+# ---------------------------------------------------------------------------
+# Scoped Bugworld port purge (Dbug approved 2026-12-20, after RUN7).
+# Scans ONLY Bugworld ports (2004/2005/2026 and 5004/5005/5026 ..
+# 5904/5905/5926). It acts only on the ports this operation needs, so
+# other Bugworld installs are reported, never killed. A holder is
+# identified (PID/name/path/cmdline/health). Provably ours (cmdline/cwd
+# inside a Bugworld install, or Bugworld health signature) is stopped
+# as a process tree, graceful then force. A foreign holder needs the
+# typed phrase PURGE FOREIGN PROCESS <pid>; PID <= 4 and this script's
+# own ancestry are never touched. BUGWORLD_PURGE_PORTS overrides the
+# scan/act list (test hook for throwaway ports).
+# ---------------------------------------------------------------------------
+bugworld_canonical_ports() {
+  if [ -n "${BUGWORLD_PURGE_PORTS:-}" ]; then echo "$BUGWORLD_PURGE_PORTS" | tr ',' ' '; return; fi
+  local _p="2004 2005 2026" _b
+  for _b in 5000 5100 5200 5300 5400 5500 5600 5700 5800 5900; do
+    _p="$_p $((_b+4)) $((_b+5)) $((_b+26))"
+  done
+  echo "$_p"
+}
+purge_listeners() {
+  python3 - "$@" <<'EOF_PURGE_LISTEN' 2>/dev/null || true
+import re, subprocess, sys
+ports=set(sys.argv[1:])
+try: out=subprocess.run(["ss","-ltnp"],capture_output=True,text=True,timeout=10).stdout
+except Exception: out=""
+for line in out.splitlines()[1:]:
+    f=line.split()
+    if len(f)<4: continue
+    local=f[3]
+    if ":" not in local: continue
+    port=local.rsplit(":",1)[1]
+    if port not in ports: continue
+    m=re.search(r"pid=(\d+)",line)
+    print("%s|%s|%s"%(port,local,m.group(1) if m else ""))
+EOF_PURGE_LISTEN
+}
+purge_health_signature() {
+  python3 - "$1" "$2" <<'EOF_PURGE_HEALTH' 2>/dev/null
+import json,sys,urllib.request
+port,pid=sys.argv[1],sys.argv[2]
+for path in ("/bughub/v1/health","/health"):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%s%s"%(port,path),timeout=2) as r:
+            d=json.load(r)
+    except Exception: continue
+    svc=str(d.get("service",""))
+    if svc=="bughub-orchestrator" and d.get("bughub_root"):
+        print("health: bughub-orchestrator root=%s"%d["bughub_root"]); raise SystemExit(0)
+    if svc.startswith("activate-") and svc.endswith("-node") and str(d.get("pid",""))==pid:
+        print("health: %s pid=%s"%(svc,pid)); raise SystemExit(0)
+raise SystemExit(1)
+EOF_PURGE_HEALTH
+}
+purge_is_ours() {
+  local _pid="$1" _port="$2" _cmd _cwd _exe
+  _cmd="$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null || true)"
+  _cwd="$(readlink "/proc/$_pid/cwd" 2>/dev/null || true)"
+  _exe="$(readlink "/proc/$_pid/exe" 2>/dev/null || true)"
+  case "$_cmd $_cwd $_exe" in *"/.bughub/"*|*"/dbug/"*|*"bugworld_project"*) return 0;; esac
+  purge_health_signature "$_port" "$_pid" >/dev/null && return 0
+  return 1
+}
+purge_describe() {
+  local _pid="$1" _addr="$2" _name _cmd _cwd _exe
+  _name="$(cat "/proc/$_pid/comm" 2>/dev/null || echo unknown)"
+  _cmd="$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null || true)"
+  _cwd="$(readlink "/proc/$_pid/cwd" 2>/dev/null || true)"
+  _exe="$(readlink "/proc/$_pid/exe" 2>/dev/null || true)"
+  echo "  holder: PID $_pid, process '$_name', exe '${_exe:-unknown}', cwd '${_cwd:-unknown}', listening on $_addr, command line: ${_cmd:-(unavailable)}"
+}
+purge_stop_tree() {
+  local _pid="$1" _desc _p _w=0
+  _desc="$(python3 - "$_pid" <<'EOF_PURGE_DESC' 2>/dev/null || true
+import os,sys
+root=int(sys.argv[1]); ch={}
+for d in os.listdir("/proc"):
+    if not d.isdigit(): continue
+    try:
+        s=open("/proc/%s/stat"%d).read(); pp=int(s[s.rindex(")")+2:].split()[1])
+    except Exception: continue
+    ch.setdefault(pp,[]).append(int(d))
+order=[]; stack=[root]
+while stack:
+    x=stack.pop()
+    for k in ch.get(x,[]):
+        if k>4: order.append(k); stack.append(k)
+print(" ".join(str(x) for x in order))
+EOF_PURGE_DESC
+)"
+  echo "  stopping process tree: $_pid${_desc:+ descendants $_desc} (graceful first)"
+  for _p in $_desc "$_pid"; do [ "$_p" -gt 4 ] && kill "$_p" 2>/dev/null || true; done
+  while kill -0 "$_pid" 2>/dev/null && [ "$_w" -lt 5 ]; do sleep 1; _w=$((_w+1)); done
+  for _p in $_desc "$_pid"; do
+    if [ "$_p" -gt 4 ] && kill -0 "$_p" 2>/dev/null; then kill -9 "$_p" 2>/dev/null || true; fi
+  done
+  sleep 1
+  kill -0 "$_pid" 2>/dev/null && return 1
+  return 0
+}
+purge_bugworld_ports() {
+  # $1 = space-separated ports this operation needs.
+  local _need=" $1 " _scan _holders _port _addr _pid _purged="" _phrase
+  _scan="$(bugworld_canonical_ports) $1"
+  echo "Scoped Bugworld port purge: scanning Bugworld ports only; acting only on ports this operation needs:$1"
+  _holders="$(purge_listeners $_scan)"
+  if [ -z "$_holders" ]; then echo "  purge: no Bugworld port holders found."; return 0; fi
+  # Pass 1: confirm every foreign holder BEFORE stopping anything, so
+  # a refusal leaves all holders untouched. Read from fd 3 (saved
+  # stdin) because the holder loop itself consumes stdin.
+  exec 3<&0 || true
+  local _confirmed=" "
+  while IFS='|' read -r _port _addr _pid; do
+    [ -n "${_port:-}" ] && [ -n "${_pid:-}" ] || continue
+    case "$_addr" in 127.0.0.1:*|\[::1\]:*) ;; *) continue;; esac
+    case "$_need" in *" $_port "*) ;; *) continue;; esac
+    if [ "$_pid" -le 4 ] || [ "$_pid" = "$$" ] || [ "$_pid" = "$PPID" ]; then continue; fi
+    if ! purge_is_ours "$_pid" "$_port"; then
+      purge_describe "$_pid" "$_addr"
+      echo "  FOREIGN holder on Bugworld port $_port. It will NOT be stopped unless you type exactly:"
+      echo "    PURGE FOREIGN PROCESS $_pid"
+      printf 'Type the words, or press Enter to stop safely: '
+      _phrase=""; read -r _phrase <&3 || true
+      if [ "$_phrase" != "PURGE FOREIGN PROCESS $_pid" ]; then
+        echo "STOPPED: foreign holder PID $_pid on port $_port was not purged; no holders were stopped."
+        return 1
+      fi
+      echo "  foreign holder purge confirmed by typed phrase."
+      _confirmed="$_confirmed$_pid "
+    fi
+  done <<< "$_holders"
+  while IFS='|' read -r _port _addr _pid; do
+    [ -n "${_port:-}" ] || continue
+    case "$_addr" in 127.0.0.1:*|\[::1\]:*) ;; *) echo "  info: port $_port non-loopback listener $_addr PID ${_pid:-unknown}; not touched."; continue;; esac
+    if [ -z "${_pid:-}" ]; then
+      case "$_need" in *" $_port "*) echo "STOPPED: port $_port held by a process not visible to this user; cannot identify or purge it."; return 1;; *) echo "  info: port $_port held (PID unknown), not needed here; left alone."; continue;; esac
+    fi
+    purge_describe "$_pid" "$_addr"
+    case "$_need" in *" $_port "*) ;; *) echo "  info: port $_port is not needed by this operation; holder left alone."; continue;; esac
+    if [ "$_pid" -le 4 ] || [ "$_pid" = "$$" ] || [ "$_pid" = "$PPID" ]; then
+      echo "STOPPED: port $_port holder PID $_pid is protected (PID <= 4 or this script); never purged."; return 1
+    fi
+    if purge_is_ours "$_pid" "$_port"; then
+      echo "  provably Bugworld (path/health signature); purging."
+    else
+      case "$_confirmed" in *" $_pid "*) echo "  foreign holder PID $_pid purge was confirmed in pass 1; purging.";;
+        *) echo "STOPPED: foreign holder PID $_pid on port $_port was not confirmed; not purged."; return 1;; esac
+    fi
+    purge_stop_tree "$_pid" || { echo "STOPPED: holder PID $_pid on port $_port would not stop."; return 1; }
+    _purged="$_purged $_port/PID$_pid"
+  done <<< "$_holders"
+  local _w=0
+  while [ "$_w" -lt 10 ]; do
+    local _still=""
+    while IFS='|' read -r _port _addr _pid; do
+      [ -n "${_port:-}" ] || continue
+      case "$_need" in *" $_port "*) case "$_addr" in 127.0.0.1:*|\[::1\]:*) _still="$_still $_port";; esac;; esac
+    done <<< "$(purge_listeners $_scan)"
+    [ -z "$_still" ] && break
+    sleep 1; _w=$((_w+1))
+  done
+  if [ -n "${_still:-}" ]; then echo "STOPPED: Bugworld port(s) still busy after purge wait:$_still"; return 1; fi
+  echo "  purge verified: needed Bugworld ports are free on loopback.${_purged:+ Purged:$_purged}"
+  return 0
+}
+
 run_project_parent() {
     [ "$FORK_MODE" = "non-root" ] || return 0
     log_section "WHAT WILL HAPPEN - PLEASE READ THIS FIRST"
     log_info "Scenario two: $INSTANCE_COUNT instance(s) under $PROJECT_ROOT"
     log_info "Flat layout: $PROJECT_NAME holds .bughub, dbug and bugworld_project_1 .. bugworld_project_$((INSTANCE_COUNT - 1)) side by side (not nested)."
     log_info "Each bugworld_project_N folder holds its own .bughub/dbug pair."
-    log_info "Ports: pair n unelevated UBI 5005+(n-1)*100, Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); DBPA bump +10000 if occupied."
+    log_info "Ports: pair n unelevated UCI 5004+(n-1)*100 (ending 04), unelevated UBI 5005+(n-1)*100 (ending 05), Orchestrator 5000+(n-1)*100+$ORCH_YEAR_ENDING (Bugworld $BUGWORLD_YEAR ending); six running servers for two instances; DBPA bump +10000 if occupied. Elevated UCI ending 24 is NOT started (UCI is unelevated). Supervisor starts no canonical services by default."
     # Hierarchy: a senior pair above the chosen location (root .bughub
     # is the number one boss) stays dominant; otherwise this project's
     # top folder Orchestrator is the dominant central hub.
@@ -1838,12 +4063,18 @@ run_project_parent() {
     # on the machine is the port-leasing authority even if it is not
     # an ancestor of the chosen location. Ambiguous multiple outers
     # with no root pair fail closed before anything is created.
-    if [ "$SCAN_TOP_KIND" = "ambiguous_multiple" ]; then
-        log_fatal "Machine scan found multiple unrelated scenario-two outers and no root pair, so the port-leasing authority is ambiguous. Nothing has been changed; this needs a ruling / tidy-up first."
+    if [ "$SCAN_AUTHORITY_KIND" = "ambiguous_healthy" ]; then
+        log_fatal "Machine scan found multiple healthy scenario-two outers and no healthy root pair, so the port-leasing authority is ambiguous. Nothing has been changed; confirm one with BUGWORLD_CONFIRM_EXISTING_TOP=<path> or tidy up first."
     fi
-    if [ -z "$_senior_above" ] && [ -n "$SCAN_TOP_PATH" ] && [ "$SCAN_TOP_PATH" != "$PROJECT_ROOT" ]; then
-        _senior_above="$SCAN_TOP_PATH"
-        log_info "Machine scan: existing top at $SCAN_TOP_PATH ($SCAN_TOP_KIND) is the port-leasing authority; this project will be its subsidiary."
+    # Root/home-root position outranks an ancestor outer elsewhere.
+    if { [ "$SCAN_AUTHORITY_REASON" = "root-position" ] || [ "$SCAN_AUTHORITY_REASON" = "home-root-position" ]; } && [ -n "$SCAN_AUTHORITY_PATH" ] && [ "$SCAN_AUTHORITY_PATH" != "$PROJECT_ROOT" ]; then
+        _senior_above="$SCAN_AUTHORITY_PATH"
+        log_info "Machine scan: position dominant at $SCAN_AUTHORITY_PATH ($SCAN_AUTHORITY_REASON) outranks any ancestor; this project will be its subsidiary."
+    elif [ -z "$_senior_above" ] && [ -n "$SCAN_AUTHORITY_PATH" ] && [ "$SCAN_AUTHORITY_PATH" != "$PROJECT_ROOT" ]; then
+        _senior_above="$SCAN_AUTHORITY_PATH"
+        log_info "Machine scan: existing top at $SCAN_AUTHORITY_PATH ($SCAN_AUTHORITY_KIND, $SCAN_AUTHORITY_REASON) is the port-leasing authority; this project will be its subsidiary."
+    elif [ -z "$_senior_above" ] && [ "$SCAN_AUTHORITY_REASON" = "stale-only" ]; then
+        log_warn "Machine scan found stale Bug World folder(s) (see warnings above); none holds root/home-root position, is running/healthy or user-confirmed, so none is given dominance - this project stands as its own dominant."
     fi
     if [ -n "$_senior_above" ]; then
         _top_role="subsidiary"; _top_rank=1
@@ -1853,28 +4084,39 @@ run_project_parent() {
     else
         _top_role="dominant"; _top_rank=0
         _dominant_root="$PROJECT_ROOT/.bughub"; _dominant_port=""
-        log_info "Hierarchy: machine scan found no existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); flat sibling pairs defer directly to it."
+        log_info "Hierarchy: no healthy or user-confirmed existing top, so the $PROJECT_NAME Orchestrator will be the most senior dominant (central hub); flat sibling pairs defer directly to it."
     fi
     if [ "$PORT_OFFSET" -ne 0 ]; then
         log_warn "Test hook: --port-offset $PORT_OFFSET shifts requested ports (live ports untouched)."
     fi
     log_info "Username: $USER_NAME (display only). ENV: $ENV_VALUE. Bugworld $BUGWORLD_YEAR."
+    offer_delete_stale_folders "$PROJECT_ROOT"
+    # B04/B05: plan is generated from the validated path; re-validate
+    # immediately before confirmation so the printed plan can never
+    # describe a forbidden target. Nothing created yet at this point.
+    if [ "$PROJECT_ROOT_PREEXISTED_EMPTY" = "true" ]; then
+        validate_project_target "$CHOSEN_LOCATION" "$PROJECT_NAME" 1 1 || log_fatal "$VALIDATION_ERROR $(truthful_nothing_changed "$PROJECT_ROOT")"
+    else
+        validate_project_target "$CHOSEN_LOCATION" "$PROJECT_NAME" 1 0 || log_fatal "$VALIDATION_ERROR $(truthful_nothing_changed "$PROJECT_ROOT")"
+    fi
     printf '\n%s\n' "If you are happy with the plan above, type exactly this and press Enter:"
-    printf '%s\n' "    INITIALIZE IPO REGIME"
-    printf 'Type the words to go ahead: '
-    local _confirmation=""
-    read -r _confirmation || true
-    [ "$_confirmation" = "INITIALIZE IPO REGIME" ] || log_fatal "Those words did not match, so nothing has been changed."
-    local _level=0 _parent="$PROJECT_ROOT" _ubi _orch _log _status
+    confirm_typed_phrase "INITIALIZE IPO REGIME" || log_fatal "Those words did not match after 3 attempts, so no install was started. $(truthful_nothing_changed "$PROJECT_ROOT")"
+    local _purge_ports="" _lvl
+    for ((_lvl=0; _lvl<INSTANCE_COUNT; _lvl++)); do
+        _purge_ports="$_purge_ports $((5004 + _lvl * 100 + PORT_OFFSET)) $((5005 + _lvl * 100 + PORT_OFFSET)) $((5000 + _lvl * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))"
+    done
+    purge_bugworld_ports "$_purge_ports" || log_fatal "Scoped Bugworld port purge did not clear the ports this install needs. No install was started."
+    local _level=0 _parent="$PROJECT_ROOT" _ubi _uci _orch _log _status
     local _prev_parent="$_parent" _prev_orch="" _top_orch="" _manifest_entries=""
     while [ "$_level" -lt "$INSTANCE_COUNT" ]; do
         local _pair=$((_level + 1))
-        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
-        local _ubi_req="$_ubi" _orch_req="$_orch"
+        _ubi=$((5005 + _level * 100 + PORT_OFFSET)); _uci=$((5004 + _level * 100 + PORT_OFFSET)); _orch=$((5000 + _level * 100 + ORCH_YEAR_ENDING + PORT_OFFSET))
+        local _ubi_req="$_ubi" _uci_req="$_uci" _orch_req="$_orch"
+        _uci="$(dbpa_resolve "$_uci" "pair $_pair unelevated UCI")"
         _ubi="$(dbpa_resolve "$_ubi" "pair $_pair unelevated UBI")"
         _orch="$(dbpa_resolve "$_orch" "pair $_pair Orchestrator")"
         mkdir -p "$_parent"
-        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UBI $_ubi, Orchestrator $_orch)"
+        log_section "Instance $_pair of $INSTANCE_COUNT: $_parent (UCI $_uci, UBI $_ubi, Orchestrator $_orch)"
         _log="$(mktemp)"
         set +e
         local _role _rank _parent_root _parent_port
@@ -1899,61 +4141,271 @@ run_project_parent() {
             --parent-orchestrator-port "$_parent_port" \
             --project-root "$PROJECT_ROOT" --top-folder-name "$PROJECT_NAME" \
             --total-instances "$INSTANCE_COUNT" --port-offset "$PORT_OFFSET" \
-            --ubi-port "$_ubi" --orchestrator-port "$_orch" \
+            --ubi-port "$_ubi" --uci-port "$_uci" --orchestrator-port "$_orch" \
             --env "$ENV_VALUE" --user-name "$USER_NAME" \
             --protocol-version "$PROTOCOL_VERSION" --now-utc "${NOW_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" > "$_log" 2>&1
         _status=$?
         set -e
         cat "$_log"; rm -f "$_log"
         if [ "$_status" -ne 0 ]; then
-            log_fatal "Instance $_pair could not be created (exit $_status). Earlier instances are left as they are; remove the project with the delete draft before retrying."
+            if [ "$_pair" -eq 1 ] && [ "$PROJECT_ROOT_PREEXISTED_EMPTY" != "true" ] && [ -d "$PROJECT_ROOT" ]; then
+                # B05 rollback: no instance completed and this run
+                # created PROJECT_ROOT, so remove exactly that tree
+                # (stopping only processes provably inside it first).
+                log_warn "Instance 1 failed; rolling back the project folder this run created: $PROJECT_ROOT"
+                python3 - "$PROJECT_ROOT" <<'EOF_ROLLBACK_STOP' || true
+import os, signal, sys, time
+root = sys.argv[1]
+def ours(pid):
+    try:
+        cmd = open(f"/proc/{pid}/cmdline", "rb").read().decode("utf-8", "replace")
+        cwd = os.readlink(f"/proc/{pid}/cwd")
+    except OSError:
+        return False
+    return (root + "/") in cmd or cwd == root or cwd.startswith(root + "/")
+pids = [int(d) for d in os.listdir("/proc") if d.isdigit() and int(d) != os.getpid() and ours(int(d))]
+for pid in pids:
+    try: os.kill(pid, signal.SIGTERM)
+    except OSError: pass
+time.sleep(2)
+for pid in pids:
+    try: os.kill(pid, 0); os.kill(pid, signal.SIGKILL)
+    except OSError: pass
+print(f"rollback: stopped {len(pids)} process(es) provably inside {root}")
+EOF_ROLLBACK_STOP
+                rm -rf -- "$PROJECT_ROOT"
+                if [ -e "$PROJECT_ROOT" ]; then
+                    log_fatal "Instance $_pair could not be created (exit $_status) and rollback left $PROJECT_ROOT behind. Leftover: $PROJECT_ROOT - remove it with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
+                fi
+                log_fatal "Instance $_pair could not be created (exit $_status). Rolled back: $PROJECT_ROOT was created by this run and has been removed; verified gone. Nothing else was changed."
+            fi
+            log_fatal "Instance $_pair could not be created (exit $_status). Earlier instances are left exactly as they are under $PROJECT_ROOT (listed in the log above); no silent cleanup was attempted. Remove the whole project with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
         fi
         # Record requested vs bound ports (DBPA evidence) in the pair config.
-        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" <<'EOF_BINDING'
+        python3 - "$_parent/.bughub/config/port-binding.json" "$_pair" "$_ubi_req" "$_ubi" "$_orch_req" "$_orch" "$_uci_req" "$_uci" <<'EOF_BINDING'
 import json, sys
-path, pair, ubi_req, ubi, orch_req, orch = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
+path, pair, ubi_req, ubi, orch_req, orch, uci_req, uci = sys.argv[1], int(sys.argv[2]), *map(int, sys.argv[3:])
 json.dump({"pair_index": pair, "unelevated_ubi_requested": ubi_req, "unelevated_ubi_bound": ubi,
+           "unelevated_uci_requested": uci_req, "unelevated_uci_bound": uci,
            "orchestrator_requested": orch_req, "orchestrator_bound": orch,
-           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "orchestrator": (orch-orch_req)//10000}},
+           "dbpa_bumps": {"ubi": (ubi-ubi_req)//10000, "uci": (uci-uci_req)//10000, "orchestrator": (orch-orch_req)//10000}},
           open(path, "w"), indent=2)
 EOF_BINDING
         _manifest_entries="$_manifest_entries
-$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root"
+$_pair|$_role|$_rank|$_parent|$_ubi|$_orch|$_parent_root|$_uci"
         _prev_parent="$_parent"; _prev_orch="$_orch"; [ "$_level" -eq 0 ] && _top_orch="$_orch"
         _level=$((_level + 1))
         _parent="$PROJECT_ROOT/bugworld_project_$_level"
     done
-    # Hierarchy manifest in the top pair: the whole declared chain.
-    # (If the dominant is an external root pair, its own manifest is
-    # NOT rewritten by this draft — flagged: dominant-side registration
-    # protocol still to be defined.)
+    export BUGWORLD_DOMINANCE_REASON="$SCAN_AUTHORITY_REASON" BUGWORLD_SCAN_DECISIONS="$SCAN_CANDIDATE_DECISIONS"
+    # Hierarchy manifest behind the Bugworld fork (Dbug ruling
+    # 2026-12-21 15:22 GMT, refined 15:22-15:29 GMT): hierarchy.json
+    # is written to sessions/<GUID_BA>/<ENV>/config/hierarchy.json
+    # in EVERY pair, each copy carrying the whole declared chain
+    # plus a "self" object for that pair (role, seniority_rank,
+    # underneath_dominant_bughub) and dominant_orchestrator_location
+    # (where the dominant bughub Orchestrator service is in the
+    # filesystem at large: relative path from this file, plus the
+    # absolute dominant_bughub_root recorded at install). PURPOSE:
+    # from inside every Bugworld you must be able to know its
+    # position in the hierarchy - whether it sits underneath the
+    # dominant bughub, and where that dominant Orchestrator is.
+    # RATIONALE for the Bugworld fork: saved in
+    # sessions/<GUID_BA>/<ENV>/config it survives a reset of the
+    # client; the client bugbase and client-fork config
+    # (sessions/<GUID_CA>/...) are lost on client reset, while
+    # Bugworld-fork config survives. PSP tension, recorded
+    # honestly: the absolute dominant_bughub_root goes stale on
+    # transplant, while the relative path survives whole-tree
+    # moves but not separation from an external dominant - so both
+    # are recorded, clearly labelled. It is NOT written to
+    # .bughub/config/hierarchy.json (old location; delete still
+    # recognises it as a legacy marker). The parent does not know
+    # the GUID_BAs: per pair, the BA config dir is found by globbing
+    # <pair>/dbug/workspace/sessions/*/<ENV>/config/identity.json
+    # (BA config has identity.json/guid_ca.json; the CA config has
+    # client_profile.json instead). (If the dominant is an external
+    # root pair, its own manifest is NOT rewritten by this draft -
+    # flagged: dominant-side registration protocol still to be
+    # defined.)
     printf '%s\n' "$_manifest_entries" | python3 -c '
-import json, sys
-dominant_root, dominant_port, top_role, project_root, top_name = sys.argv[1:6]
+import glob, json, os, sys
+dominant_root, dominant_port, top_role, project_root, top_name, env = sys.argv[1:7]
 pairs = []
 for line in sys.stdin:
     line = line.strip()
     if not line: continue
-    pair, role, rank, parent, ubi, orch, parent_root = line.split("|")
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
     pairs.append({"pair_index": int(pair), "role": role,
                   "seniority_rank": int(rank), "pair_parent": parent,
                   "bughub_root": parent + "/.bughub",
-                  "unelevated_ubi_port": int(ubi),
+                  "unelevated_ubi_port": int(ubi), "unelevated_uci_port": int(uci),
                   "orchestrator_port": int(orch),
                   "parent_bughub_root": parent_root or None})
-json.dump({"design_status": "proposed_not_confirmed",
+manifest = {"design_status": "deterministic_dominance_douglas_2026-12-20",
+           "dominance_reason": (os.environ.get("BUGWORLD_DOMINANCE_REASON") if os.environ.get("BUGWORLD_DOMINANCE_REASON") not in ("", "stale-only", "none") else ("ancestor" if top_role == "subsidiary" else "new-install")),
+           "scan_candidate_decisions": [l for l in os.environ.get("BUGWORLD_SCAN_DECISIONS", "").splitlines() if l],
+           "stale_folder_decisions": [l for l in os.environ.get("BUGWORLD_STALE_FOLDER_DECISIONS", "").splitlines() if l],
            "central_hub": "dominant leases/releases ports; subsidiaries defer directly to the dominant",
            "dominant_bughub_root": dominant_root,
            "dominant_orchestrator_port": int(dominant_port) if dominant_port else None,
            "project_root": project_root, "top_folder_name": top_name,
-           "top_role": top_role, "pairs": pairs},
-          open(sys.argv[6], "w"), indent=2)
-' "$_dominant_root" "$_dominant_port" "$_top_role" "$PROJECT_ROOT" "$PROJECT_NAME" \
-        "$PROJECT_ROOT/.bughub/config/hierarchy.json"
-    log_ok "Hierarchy manifest: $PROJECT_ROOT/.bughub/config/hierarchy.json (dominant: $_dominant_root)"
+           "top_role": top_role, "pairs": pairs}
+for entry in pairs:
+    parent = entry["pair_parent"]
+    cands = sorted(glob.glob(os.path.join(
+        parent, "dbug", "workspace", "sessions", "*", env, "config",
+        "identity.json")))
+    if not cands:
+        raise SystemExit(
+            "STOPPED: hierarchy manifest cannot be written for pair "
+            + str(entry["pair_index"]) + ": no sessions/<GUID_BA>/"
+            + env + "/config/identity.json under " + parent
+            + ". The install remains in place; delete it and retry.")
+    def orch_match(identity_path):
+        cfg_dir = os.path.dirname(identity_path)
+        for name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+            try:
+                data = json.load(open(os.path.join(cfg_dir, name),
+                                      encoding="utf-8"))
+                if int((data.get("ports") or {}).get("orchestrator")
+                       or 0) == entry["orchestrator_port"]:
+                    return True
+            except Exception:
+                pass
+        return False
+    matches = [c for c in cands if orch_match(c)]
+    chosen = max(matches or cands, key=os.path.getmtime)
+    out = os.path.join(os.path.dirname(chosen), "hierarchy.json")
+    doc = dict(manifest)
+    # Own position explicitly: underneath the dominant bughub
+    # unless this pair IS the dominant (an external dominant makes
+    # every pair in this project underneath it).
+    underneath = (os.path.normpath(entry["bughub_root"])
+                  != os.path.normpath(dominant_root))
+    doc["self"] = {"pair_index": entry["pair_index"],
+                   "role": entry["role"],
+                   "seniority_rank": entry["seniority_rank"],
+                   "pair_parent": parent,
+                   "underneath_dominant_bughub": underneath}
+    # Where the dominant Orchestrator service is in the filesystem
+    # at large. Relative path resolves per PSP when the whole tree
+    # moves together; absolute root is as recorded at install and
+    # answers the external-dominant case (it goes stale on
+    # transplant - see the write-site comment above).
+    doc["dominant_orchestrator_location"] = {
+        "dominant_bughub_root_relative_to_this_file":
+            os.path.relpath(dominant_root, os.path.dirname(out))
+              .replace(os.sep, "/"),
+        "dominant_bughub_root": dominant_root,
+        "dominant_orchestrator_port":
+            int(dominant_port) if dominant_port else None}
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=2); fh.write("\n")
+    print("OK hierarchy manifest (pair %s, %s): %s"
+          % (entry["pair_index"], entry["role"], out))
+' "$_dominant_root" "$_dominant_port" "$_top_role" "$PROJECT_ROOT" "$PROJECT_NAME" "$ENV_VALUE"
+    log_ok "Hierarchy manifest: sessions/<GUID_BA>/$ENV_VALUE/config/hierarchy.json in every pair ($INSTANCE_COUNT pair(s), each with its own self object; dominant: $_dominant_root; no .bughub/config/hierarchy.json written)"
+    # Douglas ruling 2026-12-18: supervisor check records ALL running
+    # servers in services_manifest.json with timestamp + activated/
+    # running status. Each child recorded its own three; now the
+    # parent health-probes every server and finalises EVERY instance
+    # manifest (dominant and subsidiaries alike) with the full set:
+    # six servers for two instances (Orchestrator + unelevated UCI +
+    # unelevated UBI per instance). Canonical services stay empty;
+    # supervisor still starts none of them by default.
+    log_section "Supervisor check: recording all running servers in services_manifest.json"
+    printf '%s\n' "$_manifest_entries" | python3 -c '
+import glob, json, os, sys, datetime, urllib.request
+project_root, top_name = sys.argv[1], sys.argv[2]
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+servers, manifest_paths = [], []
+for line in sys.stdin:
+    line = line.strip()
+    if not line: continue
+    pair, role, rank, parent, ubi, orch, parent_root, uci = line.split("|")
+    pair = int(pair)
+    project = top_name if pair == 1 else f"bugworld_project_{pair - 1}"
+    for name, node, port, canon, path in [
+        ("bughub-orchestrator", "ORCHESTRATOR", int(orch), None, "/bughub/v1/health"),
+        ("activate-uci-node", "UCI", int(uci), 2004, "/health"),
+        ("activate-ubi-node", "UBI", int(ubi), 2005, "/health")]:
+        url = f"http://127.0.0.1:{port}{path}"
+        try:
+            with urllib.request.urlopen(url, timeout=3) as r:
+                ok = r.status == 200
+        except Exception:
+            ok = False
+        entry = {"name": name, "instance": project, "project": project,
+                 "pair_index": pair, "role": role, "node": node,
+                 "elevation": "unelevated", "port": port,
+                 "status": "activated/running" if ok else "not_responding",
+                 "timestamp": now, "checked_at": now, "health_url": url}
+        # Grade 0: unelevated nodes graded by verified running state;
+        # Orchestrator is a service, not graded.
+        if node in ("UCI", "UBI"):
+            entry["grade"] = "0.2" if ok else "0.1"
+        else:
+            entry["graded"] = False
+        if canon: entry["canonical_port"] = canon
+        servers.append(entry)
+    manifest_paths += sorted(glob.glob(os.path.join(
+        parent, "dbug", "workspace", "sessions", "*", "0", "config",
+        "services_manifest.json")))
+for mp in manifest_paths:
+    m = json.load(open(mp))
+    m["running_servers"] = servers
+    m["running_servers_recorded_at"] = now
+    m["running_servers_scope"] = "all instances (six servers for two instances)"
+    m.setdefault("canonical_services", [])
+    m["supervisor_default_start_canonical_services"] = False
+    json.dump(m, open(mp, "w"), indent=2)
+    print(f"OK services_manifest.json running servers recorded ({len(servers)}): {mp}")
+for e in servers:
+    print("INFO running server: %s %s:%s %s at %s" % (e["project"], e["node"], e["port"], e["status"], now))
+' "$PROJECT_ROOT" "$PROJECT_NAME"
+    log_ok "services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default"
     hierarchy_report "$PROJECT_ROOT" "$_top_role"
+    # Runtime index page (Douglas, 2026-12-18; location ruled by Dbug
+    # 2026-12-19; every-pair ruled 2026-12-21): index.html is built
+    # in EVERY pair's dbug/workspace next to dashboard.html (memory-
+    # wall rule), each listing every active dashboard (2 up to 10 in
+    # scenario two) with hrefs relative to that pair's index, then
+    # open ONLY the top index page in the default browser;
+    # dashboards are reached via its links. Guarded, never fatal.
+    local _i_pair _i_rest _i_ws
+    while IFS='|' read -r _i_pair _i_rest; do
+        [ -n "$_i_pair" ] || continue
+        if [ "$_i_pair" -eq 1 ]; then
+            _i_ws="$PROJECT_ROOT/dbug/workspace"
+        else
+            _i_ws="$PROJECT_ROOT/bugworld_project_$((_i_pair - 1))/dbug/workspace"
+        fi
+        printf '%s\n' "$_manifest_entries" | write_index_page "$_i_ws/index.html" "$PROJECT_NAME" workspace "$_i_pair"
+    done <<< "$_manifest_entries"
+    # B07: every workspace now has its own index.html (written
+    # above, before any checking); dashboard/tutorials in every
+    # pair link to the index beside them (index.html). Verify the
+    # relative triangle in EVERY instance workspace, and check them
+    # all before failing, so one bad workspace never hides the
+    # state of the others (parity: Assert-RelativePageLinks .ps1).
+    local _e_pair _e_rest _e_ws _link_failed=0
+    while IFS='|' read -r _e_pair _e_rest; do
+        [ -n "$_e_pair" ] || continue
+        if [ "$_e_pair" -eq 1 ]; then
+            _e_ws="$PROJECT_ROOT/dbug/workspace"
+        else
+            _e_ws="$PROJECT_ROOT/bugworld_project_$((_e_pair - 1))/dbug/workspace"
+        fi
+        check_page_links "$_e_ws" "index.html" || _link_failed=1
+    done <<< "$_manifest_entries"
+    if [ "$_link_failed" -ne 0 ]; then
+        echo "STOPPED: page link check failed (see LINK CHECK FAILED lines above). The project remains at $PROJECT_ROOT; delete it with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT" >&2
+        exit 1
+    fi
+    open_dashboard_pages "$PROJECT_ROOT/dbug/workspace/index.html"
     log_section "DONE - YOUR BUGWORLD PROJECT IS READY"
-    log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy with services running."
+    log_ok "$INSTANCE_COUNT instance(s) created under $PROJECT_ROOT, each a separate tenancy. Core three per instance auto-start by default yes (Orchestrator service not graded; unelevated UBI/UCI Grade 0.2 when verified running, Grade 0.1 not running without Python — see each dashboard/tutorials.html)."
     log_ok "Delete with: delete_ipo_regime.v2.2-draft2.sh --project $PROJECT_ROOT"
     exit 0
 }
@@ -2005,7 +4457,8 @@ HIERARCHY_JSON="$(python3 - "$HIERARCHY_ROLE" "$SENIORITY_RANK" "$DOMINANT_BUGHU
 import json, sys
 role, rank, dom_root, dom_port, par_root, par_port, proj, top, total = sys.argv[1:10]
 print(json.dumps({
-    "design_status": "proposed_not_confirmed",
+    "design_status": "deterministic_dominance_douglas_2026-12-20",
+    "dominance_reason": __import__("os").environ.get("BUGWORLD_DOMINANCE_REASON") or ("new-install" if role == "dominant" else "ancestor"),
     "role": role, "seniority_rank": int(rank),
     "central_hub": role == "dominant",
     "leases_managed_by": "dominant",
@@ -2020,10 +4473,10 @@ EOF_HIERJSON
 )"
 
 # ---------------------------------------------------------------------------
-# Timestamps (port of the .ps1 ISO-8601 'o' format and yyMMdd-HHmmss-ffffff)
+# Timestamps (port of the .ps1 ISO-8601 'o' format and yyMMdd_HHmmss_ffffff; JSON snake_case underscores, Dbug 2026-12-21)
 # ---------------------------------------------------------------------------
 TIMESTAMP_ISO="$(date -u +"%Y-%m-%dT%H:%M:%S.%6NZ")"
-TIMESTAMP_FILE="$(date -u +"%y%m%d-%H%M%S-%6N")"
+TIMESTAMP_FILE="$(date -u +"%y%m%d_%H%M%S_%6N")"
 MACHINE_NAME="$(hostname)"
 
 # ---------------------------------------------------------------------------
@@ -2053,13 +4506,12 @@ BUGHUB_RUNTIME_ROOT="$BUGHUB_ROOT/runtime"
 BUGHUB_ARCHIVE_ROOT="$BUGHUB_ROOT/.archive"
 BUGHUB_ARCHIVE_DOWNLOADS_ROOT="$BUGHUB_ARCHIVE_ROOT/downloads"
 BUGHUB_SRC_ROOT="$BUGHUB_ROOT/src"
-BUGHUB_SRC_CONFIG_ROOT="$BUGHUB_SRC_ROOT/config"
 BUGHUB_SRC_ROUTES_ROOT="$BUGHUB_SRC_ROOT/routes"
 BUGHUB_SRC_ARCHIVE_ROOT="$BUGHUB_SRC_ROOT/.archive"
 
 MASTER_VAULT_PATH="$SECRETS_ROOT/bugworld_session_vault.json"
 PUBLIC_RECORD_PATH="$SECRETS_ROOT/bugworld_session_${TIMESTAMP_FILE}.json"
-JOURNAL_PATH="$SECRETS_ARCHIVE_ROOT/ipo-regime-journal-${TIMESTAMP_FILE}.json"
+JOURNAL_PATH="$SECRETS_ARCHIVE_ROOT/ipo_regime_journal_${TIMESTAMP_FILE}.json"
 GUID_CA_POINTER_PATH="$BUGWORLD_CONFIG_ROOT/guid_ca.json"
 IPO_VALIDATOR_BA_PATH="$BUGWORLD_CONFIG_ROOT/ata_state.json"
 IPO_VALIDATOR_CA_PATH="$CLIENT_CONFIG_ROOT/ata_state.json"
@@ -2069,6 +4521,9 @@ IDENTITY_PATH="$BUGWORLD_CONFIG_ROOT/identity.json"
 BUGHUB_CONFIG_PATH="$BUGHUB_CONFIG_ROOT/bughub.json"
 BUGHUB_DB_PATH="$BUGHUB_DB_ROOT/bugbase.db"
 SESSION_DB_PATH="$BUGWORLD_DB_ROOT/bugbase.db"
+# Client bugbase (Grade 0 home, Dbug 2026-12-19): unelevated node rows +
+# grade live here, NOT in a BUGWORLD/admin bugbase (pre-foundation).
+CLIENT_DB_PATH="$CLIENT_DB_ROOT/bugbase.db"
 SCHEMA_PATH="$BUGHUB_RUNTIME_ROOT/bugbase-schema.sql"
 INITIALIZER_PATH="$BUGHUB_RUNTIME_ROOT/initialize-bugbase.js"
 INITIALIZER_CONFIG_PATH="$BUGHUB_RUNTIME_ROOT/initialize-bugbase.json"
@@ -2101,12 +4556,40 @@ write_new_file() {
     _parent="$(dirname "$_path")"
     [ -d "$_parent" ] || mkdir -p "$_parent"
     if [ -e "$_path" ]; then
+        # Explicit overwrite choice (existing root pair menu [3]):
+        # refresh generated code/config/pages, never secrets/databases.
+        if [ "${OVERWRITE_GENERATED:-false}" = "true" ]; then
+            case "$_path" in
+                */.secrets/*|*.db)
+                    log_warn "File already exists and was not overwritten (protected): $_path"
+                    cat > /dev/null
+                    return 0 ;;
+                *)
+                    cat > "$_path"
+                    if [ "$_restricted" = "1" ]; then chmod 600 "$_path"; fi
+                    log_ok "Overwritten (explicit overwrite choice): $_path"
+                    return 0 ;;
+            esac
+        fi
         log_warn "File already exists and was not overwritten: $_path"
+        cat > /dev/null
         return 0
     fi
     cat > "$_path"
     if [ "$_restricted" = "1" ]; then chmod 600 "$_path"; fi
     log_ok "Created file: $_path"
+}
+
+# write_generated_file: like write_new_file but always refreshes an
+# installer-generated code file (seed script, portAllocator) so a
+# repair run picks up installer fixes. Never used for secrets/data.
+write_generated_file() {
+    local _path="$1"
+    local _parent
+    _parent="$(dirname "$_path")"
+    [ -d "$_parent" ] || mkdir -p "$_parent"
+    cat > "$_path"
+    log_ok "Generated file written: $_path"
 }
 
 # ---------------------------------------------------------------------------
@@ -2135,6 +4618,9 @@ write_journal() {
   "machine_name": "$MACHINE_NAME",
   "dbug_root": "$DBUG_ROOT",
   "environment": "$ENV_VALUE",
+  "bugworld_year": $BUGWORLD_YEAR,
+  "safety_lock": true,
+  "bug_switch": true,
   "protocol_version": "$PROTOCOL_VERSION",
   "client_user_name": "$USER_NAME_JSON",
   "fork_mode": "$FORK_MODE", "pair_index": "${PAIR_INDEX:-}", "orchestrator_port": $ORCHESTRATOR_PORT, "ubi_port": $UBI_PORT,
@@ -2163,6 +4649,83 @@ EOF_JOURNAL
 # Only its public codes (GUID_BA/GUID_CA) are read back, from its printed
 # summary. Secret parts are never printed by either run.
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# GRADE 0 RECORDER (Dbug 2026-12-19). grade0_record <UBI|UCI> <grade>
+# <evidence> upserts the unelevated node's row in the CLIENT bugbase
+# (authoritative Grade 0 home) and mirrors it in the pair .bughub
+# bugbase node_pts when present. Written with Node's built-in sqlite so
+# registration/materialisation recording does not itself need Python.
+# grade TEXT: 0 registered, 0.1 materialised, 0.2 activated+verified.
+# Migration: CREATE TABLE IF NOT EXISTS (client) + ALTER TABLE ADD
+# COLUMN grade/... when an older node_pts already exists. PTS paths are
+# the deterministic PTS_PATH / UCI_PTS_PATH globals set in Step 5.
+# ---------------------------------------------------------------------------
+grade0_record() {
+    local _node="$1" _grade="$2" _evidence="$3" _base _type _pts _role
+    if [ "$_node" = "UBI" ]; then
+        _base="$GUID_BA"; _type="$UBI_NODE_TYPE"; _pts="$PTS_PATH"; _role="UNELEVATED_UBI"
+    else
+        _base="$GUID_CA"; _type="$UCI_NODE_TYPE"; _pts="$UCI_PTS_PATH"; _role="UNELEVATED_UCI"
+    fi
+    mkdir -p "$(dirname "$CLIENT_DB_PATH")"
+    node - "$CLIENT_DB_PATH" "$BUGHUB_DB_PATH" "$INSTANCE_ID" "$_node" "$_role" \
+        "$_base" "$_type" "$_pts" "$_grade" "$_evidence" "$DBUG_ROOT" <<'EOF_GRADE0'
+const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs'); const crypto = require('node:crypto');
+const [clientDb, pairDb, instanceId, node, role, base, type, pts, grade, evidence, rootPath] = process.argv.slice(2);
+if (!['0','0.1','0.2'].includes(grade)) { console.error('FATAL Grade 0 family only (0, 0.1, 0.2); got '+grade); process.exit(1); }
+const mat = grade === '0' ? 'not_materialized' : 'materialized';
+const now = new Date().toISOString();
+function resolveInstanceId(db) {
+  // Repair/overwrite (RUN4): the seed reuses the existing instance row
+  // by root_path, while this run generated a fresh instanceId. The
+  // pair bugbase node_pts FK would reject the fresh id, so resolve to
+  // the existing row (by root_path when given, else the pair's row).
+  try {
+    const cols = db.prepare('PRAGMA table_info(bugworld_instances)').all();
+    if (!cols.length) return instanceId;
+    if (db.prepare('SELECT instance_id FROM bugworld_instances WHERE instance_id=?').get(instanceId)) return instanceId;
+    if (rootPath) {
+      const byRoot = db.prepare('SELECT instance_id FROM bugworld_instances WHERE root_path=?').get(rootPath);
+      if (byRoot) return byRoot.instance_id;
+    }
+    const any = db.prepare('SELECT instance_id FROM bugworld_instances ORDER BY created_at LIMIT 1').get();
+    if (any) return any.instance_id;
+  } catch (e) { }
+  return instanceId;
+}
+function upsert(path, createTable) {
+  const db = new DatabaseSync(path);
+  if (createTable) db.exec(`CREATE TABLE IF NOT EXISTS node_pts (
+    pts_id TEXT PRIMARY KEY, instance_id TEXT NOT NULL, node_base_name TEXT NOT NULL,
+    node_classification TEXT NOT NULL, pts_type TEXT NOT NULL CHECK (pts_type IN ('UCI','UBI','OTHER')),
+    pts_path TEXT NOT NULL UNIQUE, materialization_state TEXT NOT NULL DEFAULT 'not_materialized',
+    materialized_at TEXT, grade TEXT NOT NULL DEFAULT '0', node_role TEXT,
+    elevation TEXT NOT NULL DEFAULT 'unelevated', grade_checked_at TEXT, grade_evidence TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+  const cols = db.prepare('PRAGMA table_info(node_pts)').all().map(r=>r.name);
+  if (!cols.length) { db.close(); return false; }
+  for (const [n,d] of [['grade',"TEXT NOT NULL DEFAULT '0'"],['node_role','TEXT'],
+      ['elevation',"TEXT NOT NULL DEFAULT 'unelevated'"],['grade_checked_at','TEXT'],['grade_evidence','TEXT']])
+    if (!cols.includes(n)) db.exec(`ALTER TABLE node_pts ADD COLUMN ${n} ${d}`);
+  const ex = db.prepare('SELECT pts_id FROM node_pts WHERE pts_path=?').get(pts);
+  if (ex) db.prepare(`UPDATE node_pts SET grade=?,node_role=?,elevation='unelevated',materialization_state=?,
+      materialized_at=CASE WHEN ?='materialized' THEN COALESCE(materialized_at,?) ELSE materialized_at END,
+      grade_checked_at=?,grade_evidence=?,updated_at=? WHERE pts_path=?`)
+    .run(grade,role,mat,mat,now,now,evidence,now,pts);
+  else db.prepare(`INSERT INTO node_pts (pts_id,instance_id,node_base_name,node_classification,pts_type,pts_path,
+      materialization_state,materialized_at,grade,node_role,elevation,grade_checked_at,grade_evidence,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(crypto.randomUUID(),resolveInstanceId(db),base,type,node,pts,mat,mat==='materialized'?now:null,grade,role,'unelevated',now,evidence,now,now);
+  db.close(); return true;
+}
+upsert(clientDb, true);
+let mirrored = false;
+try { if (fs.existsSync(pairDb)) mirrored = upsert(pairDb, false); } catch (e) { console.log('WARN Grade 0 mirror to pair bugbase failed: '+e.message); }
+console.log(`OK Grade 0 recorded: ${role} grade ${grade} (${evidence}) client=${clientDb}${mirrored?' mirrored=pair-bugbase':''}`);
+EOF_GRADE0
+}
+
 # ===========================================================================
 # MAIN FLOW
 # ===========================================================================
@@ -2237,6 +4800,7 @@ log_info "Your user name: $USER_NAME"
 log_info "Your tenancy's public code (GUID_BA - the public code that names your tenancy's folders): $GUID_BA"
 log_info "Your public client code (GUID_CA - the public code that names your client folders): $GUID_CA"
 log_info "Your display name: $DISPLAY_NAME (unelevated: $DBUG_DISPLAY_NAME; elevated: $ADMIN_DISPLAY_NAME)"
+if [ "$CHILD_TENANCY" != "true" ]; then offer_delete_stale_folders "$PAIR_PARENT"; fi
 log_info "Fork mode: $FORK_MODE. Pair index: ${PAIR_INDEX:-root}. Seniority: ${SENIORITY:-root}."
 log_info "Hierarchy: role $HIERARCHY_ROLE, rank $SENIORITY_RANK; dominant central hub $DOMINANT_BUGHUB_ROOT (Orchestrator port ${DOMINANT_ORCHESTRATOR_PORT:-unknown}) leases/releases ports."
 hierarchy_report "$PAIR_PARENT" "$HIERARCHY_ROLE"
@@ -2254,17 +4818,17 @@ printf '%s\n' "  3. Build your server's path (the PTS) and start your server on 
 printf '%s\n' "It will not switch on peer mode, and it will not overwrite any file that already exists."
 printf '\n'
 
-printf '\n%s\n' "One last check before anything is made. If you are happy with the plan above, type exactly this and press Enter:"
-printf '%s\n' "    INITIALIZE IPO REGIME"
-printf '%s\n' "Anything else stops the script safely and changes nothing."
-if [ "$CONFIRMED" = "true" ] || [ "$QUIET_TENANCY" = "true" ]; then
-    _confirmation="INITIALIZE IPO REGIME"
-else
-    printf 'Type the words to go ahead: '
-    read -r _confirmation || true
+# RUN16 fix: exactly one typed confirmation per install run. The
+# scenario-two parent already asked it; a child tenancy never
+# re-asks and does not even print the phrase. Only a standalone/root
+# run asks here, with re-prompt on a mis-type.
+if [ "$CONFIRMED" != "true" ] && [ "$CHILD_TENANCY" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
+    printf '\n%s\n' "One last check before anything is made. If you are happy with the plan above, type exactly this and press Enter:"
+    printf '%s\n' "Anything else stops the script safely and changes nothing."
+    confirm_typed_phrase "INITIALIZE IPO REGIME" || log_fatal "Those words did not match after 3 attempts, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME"
 fi
-if [ "$_confirmation" != "INITIALIZE IPO REGIME" ]; then
-    log_fatal "Those words did not match, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME"
+if [ "$CHILD_TENANCY" != "true" ]; then
+    purge_bugworld_ports "${UCI_PORT:-2004} ${UBI_PORT:-2005} ${ORCHESTRATOR_PORT:-2026}" || log_fatal "Scoped Bugworld port purge did not clear the ports this install needs. Nothing has been changed."
 fi
 
 
@@ -2277,8 +4841,8 @@ fi
 #   sessions/{GUID_CA}/{ENV}/db     : (empty)
 #   sessions/{GUID_CA}/{ENV}/logs   : (empty)
 #   workspace/.secrets/             : bugworld_session_vault.json (A-06),
-#                                     bugworld_session_<timestamp>.json
-#   workspace/.secrets/.archive/    : ipo-regime-journal-<timestamp>.json
+#                                     bugworld_session_<YYMMDD_HHMMSS_ffffff>.json
+#   workspace/.secrets/.archive/    : ipo_regime_journal_<YYMMDD_HHMMSS_ffffff>.json
 #   NOTE: no channel/ tree is created (A-07, OPEN-05).
 # ---------------------------------------------------------------------------
 log_section "Step 2 of 6 - Making your tenancy's folders"
@@ -2298,16 +4862,685 @@ make_dir "$CLIENT_CONFIG_ROOT"
 make_dir "$CLIENT_DB_ROOT"
 make_dir "$CLIENT_LOGS_ROOT"
 
+# Dashboard (Douglas, 2026-12-18): embedded copy of
+# dbug/workspace/dashboard.html from the dbug repo (15847 bytes),
+# materialised into EVERY instance; per-project config injected below
+# so each page shows ONLY its own three servers (modular design). Self-contained installer: a
+# new user does not need the dbug folder first.
+log_section "Writing the dashboard page (dbug/workspace/dashboard.html)"
+mkdir -p "$WORKSPACE_ROOT"
+if command -v base64 >/dev/null 2>&1; then
+    base64 -d > "$WORKSPACE_ROOT/dashboard.html" <<'EOF_DASHBOARD_B64'
+PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9IlVU
+Ri04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwg
+aW5pdGlhbC1zY2FsZT0xLjAiPgo8dGl0bGU+QlVHV09STEQg4oCUIEFnZW50IERhc2hib2FyZDwv
+dGl0bGU+CjwhLS0KICBCVUdXT1JMRCBBZ2VudCBEYXNoYm9hcmQg4oCUIHByZS1mb3VuZGF0aW9u
+LCBzY2VuYXJpbyB0d28uCiAgRG91Z2xhcyBydWxpbmcgMjAyNi0xMi0xOCAobW9kdWxhciBkZXNp
+Z24pOiBlYWNoIHByb2plY3QncyBwYWdlCiAgc2hvd3MgT05MWSBpdHMgb3duIHRocmVlIHNlcnZl
+cnMg4oCUIEJ1Z2h1YiBPcmNoZXN0cmF0b3IsIHVuZWxldmF0ZWQKICBVQkkgTUNQLCB1bmVsZXZh
+dGVkIFVDSSBNQ1Ag4oCUIDMgb2YgMy4gVGhlIGluc3RhbGxlciBpbmplY3RzIHRoaXMKICBpbnN0
+YW5jZSdzIGNvbmZpZyAobmFtZSwgcm9sZSwgcG9ydHMsIHNpYmxpbmcgbGluaykgYXQgaW5zdGFs
+bDsKICB0aGUgZGVmYXVsdCBiZWxvdyBpcyBidWd3b3JsZF9wcm9qZWN0XzAgZG9taW5hbnQuIFVD
+SSB1bmVsZXZhdGVkCiAgZW5kaW5nIDA0IChlbGV2YXRlZCBlbmRpbmcgMjQgTk9UIHN0YXJ0ZWQg
+aW4gcHJlLWZvdW5kYXRpb24pLgogIFN0YW5kYWxvbmUgc2luZ2xlIGZpbGUsIG5vIGV4dGVybmFs
+IGRlcGVuZGVuY2llczogQnVncyBhcmUgZnJlZSAhISEKICBEQlVHIGlzIHNwZWxsZWQgd2l0aG91
+dCBhbiBlLgoKICBDT1JTIG5vdGU6IGhlYWx0aCBpcyBwb2xsZWQgZnJvbSB0aGUgYnJvd3Nlci4g
+SWYgYSBzZXJ2ZXIgc2VuZHMgbm8KICBDT1JTIGhlYWRlcnMsIGEgbm9ybWFsIGZldGNoIGlzIGJs
+b2NrZWQgZXZlbiB0aG91Z2ggdGhlIHNlcnZlciBpcwogIHVwLCBzbyBlYWNoIGNoZWNrIGZhbGxz
+IGJhY2sgdG8gYSBuby1jb3JzICJvcGFxdWUiIHByb2JlOiBhIGxpdmUKICBwb3J0IGFuc3dlcnMg
+b3BhcXVlbHkgKHNob3duIE9OTElORSwgZGV0YWlsIG5vdGVzIENPUlMpLCBhIGRlYWQKICBwb3J0
+IHJlamVjdHMgKHNob3duIFVOUkVBQ0hBQkxFKS4gQWRkaW5nCiAgQWNjZXNzLUNvbnRyb2wtQWxs
+b3ctT3JpZ2luIHRvIHRoZSBoZWFsdGggZW5kcG9pbnRzIHdvdWxkIGxldCB0aGUKICBkYXNoYm9h
+cmQgcmVhZCB0aGUgSlNPTiBkZXRhaWwgZGlyZWN0bHkuCi0tPgo8c3R5bGU+Cjpyb290ey0tYmc6
+IzEwMTQxODstLXBhbmVsOiMxYTIwMjc7LS1ib3JkZXI6IzMzNDA0ZDstLXRleHQ6I2U2ZWRmMzst
+LW11dGVkOiM5YWE3YjQ7LS1hY2NlbnQ6IzAwODBGRjstLXN1Y2Nlc3M6IzJlYTA0MzstLXdhcm46
+I2QyOTkyMjstLWVycm9yOiNmODUxNDl9Cip7Ym94LXNpemluZzpib3JkZXItYm94fWJvZHl7YmFj
+a2dyb3VuZDp2YXIoLS1iZyk7Y29sb3I6dmFyKC0tdGV4dCk7Zm9udC1mYW1pbHk6J1NlZ29lIFVJ
+JyxzeXN0ZW0tdWksc2Fucy1zZXJpZjttYXJnaW46MDtwYWRkaW5nOjIwcHh9Ci5jb250YWluZXJ7
+bWF4LXdpZHRoOjEyMDBweDttYXJnaW46MCBhdXRvfS5oZWFkZXJ7ZGlzcGxheTpmbGV4O2p1c3Rp
+ZnktY29udGVudDpzcGFjZS1iZXR3ZWVuO2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6MTZweDtmbGV4
+LXdyYXA6d3JhcDtib3JkZXItYm90dG9tOjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO3BhZGRpbmct
+Ym90dG9tOjEycHg7bWFyZ2luLWJvdHRvbToyMHB4fQpoMXttYXJnaW46MDtmb250LXNpemU6MS43
+ZW19LmJhbGx7ZGlzcGxheTppbmxpbmUtYmxvY2s7d2lkdGg6MjJweDtoZWlnaHQ6MjJweDtib3Jk
+ZXItcmFkaXVzOjUwJTtiYWNrZ3JvdW5kOnJhZGlhbC1ncmFkaWVudChjaXJjbGUgYXQgMzUlIDMw
+JSwjYmZlMGZmIDAsIzAwODBGRiA0NSUsIzAwNWJiNSAxMDAlKTt2ZXJ0aWNhbC1hbGlnbjotM3B4
+O21hcmdpbi1yaWdodDo4cHh9Ci5iYWRnZXtiYWNrZ3JvdW5kOiMwZDJhNGE7cGFkZGluZzo2cHgg
+MTRweDtib3JkZXItcmFkaXVzOjIwcHg7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2Nv
+bG9yOiNiZmUwZmY7Zm9udC13ZWlnaHQ6NjAwfQoudGFic3tkaXNwbGF5OmZsZXg7Z2FwOjZweDtm
+bGV4LXdyYXA6d3JhcDttYXJnaW4tYm90dG9tOjB9LnRhYntwYWRkaW5nOjEwcHggMThweDtjdXJz
+b3I6cG9pbnRlcjtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtib3JkZXI6MXB4IHNvbGlkIHZhcigt
+LWJvcmRlcik7Ym9yZGVyLWJvdHRvbTpub25lO2JvcmRlci1yYWRpdXM6NnB4IDZweCAwIDA7Y29s
+b3I6dmFyKC0tbXV0ZWQpfQoudGFiLmFjdGl2ZXtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXItdG9w
+OjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2ZvbnQtd2VpZ2h0OjcwMH0KLnBhbmVse2Rpc3BsYXk6
+bm9uZTtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtwYWRkaW5nOjIwcHg7Ym9yZGVyOjFweCBzb2xp
+ZCB2YXIoLS1ib3JkZXIpO2JvcmRlci1yYWRpdXM6MCA2cHggNnB4IDZweH0ucGFuZWwuYWN0aXZl
+e2Rpc3BsYXk6YmxvY2t9CmJ1dHRvbntwYWRkaW5nOjhweCAxNnB4O2JhY2tncm91bmQ6dmFyKC0t
+YWNjZW50KTtjb2xvcjojZmZmO2JvcmRlcjpub25lO2JvcmRlci1yYWRpdXM6NnB4O2N1cnNvcjpw
+b2ludGVyO2ZvbnQtd2VpZ2h0OjYwMH0KdGFibGV7d2lkdGg6MTAwJTtib3JkZXItY29sbGFwc2U6
+Y29sbGFwc2U7bWFyZ2luLXRvcDoxNHB4fXRoLHRke3BhZGRpbmc6MTBweDt0ZXh0LWFsaWduOmxl
+ZnQ7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tYm9yZGVyKX10aHtjb2xvcjojYmZlMGZm
+fQoub2t7Y29sb3I6dmFyKC0tc3VjY2Vzcyk7Zm9udC13ZWlnaHQ6NzAwfS5lcnJ7Y29sb3I6dmFy
+KC0tZXJyb3IpO2ZvbnQtd2VpZ2h0OjcwMH0ud2Fybntjb2xvcjp2YXIoLS13YXJuKTtmb250LXdl
+aWdodDo3MDB9Lm11dGVke2NvbG9yOnZhcigtLW11dGVkKTtmb250LXNpemU6LjllbX0KLmdyaWR7
+ZGlzcGxheTpncmlkO2dyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoYXV0by1maXQsbWlubWF4
+KDI4MHB4LDFmcikpO2dhcDoxOHB4fS5jYXJke2JhY2tncm91bmQ6dmFyKC0tYmcpO3BhZGRpbmc6
+MTZweDtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo4cHh9LmNh
+cmQgaDN7bWFyZ2luLXRvcDowO2NvbG9yOiNiZmUwZmZ9CnByZXtiYWNrZ3JvdW5kOiMwYjBlMTE7
+cGFkZGluZzoxNHB4O2JvcmRlci1yYWRpdXM6NnB4O292ZXJmbG93OmF1dG87Ym9yZGVyOjFweCBz
+b2xpZCB2YXIoLS1ib3JkZXIpO21heC1oZWlnaHQ6MzIwcHh9CnNlbGVjdHtwYWRkaW5nOjhweDti
+YWNrZ3JvdW5kOnZhcigtLWJnKTtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXI6MXB4IHNvbGlkIHZh
+cigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo2cHg7bWFyZ2luLXJpZ2h0OjhweH0KZm9vdGVye21h
+cmdpbi10b3A6MjJweDtjb2xvcjp2YXIoLS1tdXRlZCk7dGV4dC1hbGlnbjpjZW50ZXJ9Ci5wcm9q
+ZWN0e21hcmdpbi10b3A6MjJweH0ucHJvamVjdCBoM3ttYXJnaW46MCAwIDRweDtjb2xvcjojYmZl
+MGZmfQoudGFne2Rpc3BsYXk6aW5saW5lLWJsb2NrO3BhZGRpbmc6MnB4IDEwcHg7Ym9yZGVyLXJh
+ZGl1czoxMnB4O2JvcmRlcjoxcHggc29saWQgdmFyKC0tYWNjZW50KTtjb2xvcjojYmZlMGZmO2Zv
+bnQtc2l6ZTouOGVtO2ZvbnQtd2VpZ2h0OjcwMDt2ZXJ0aWNhbC1hbGlnbjoycHg7bWFyZ2luLWxl
+ZnQ6OHB4fQoudGFnLnN1Yntib3JkZXItY29sb3I6dmFyKC0tYm9yZGVyKTtjb2xvcjp2YXIoLS1t
+dXRlZCl9Ci5zZXJ2ZXJze2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0
+KGF1dG8tZml0LG1pbm1heCgyNjBweCwxZnIpKTtnYXA6MTZweDttYXJnaW4tdG9wOjEycHh9Ci5z
+ZXJ2ZXJ7YmFja2dyb3VuZDp2YXIoLS1iZyk7cGFkZGluZzoxNnB4O2JvcmRlcjoxcHggc29saWQg
+dmFyKC0tYm9yZGVyKTtib3JkZXItcmFkaXVzOjhweH0KLnNlcnZlciBoNHttYXJnaW46MCAwIDZw
+eDtmb250LXNpemU6MS4wNWVtfQouZG90e2Rpc3BsYXk6aW5saW5lLWJsb2NrO3dpZHRoOjEycHg7
+aGVpZ2h0OjEycHg7Ym9yZGVyLXJhZGl1czo1MCU7YmFja2dyb3VuZDp2YXIoLS13YXJuKTt2ZXJ0
+aWNhbC1hbGlnbjotMXB4O21hcmdpbi1yaWdodDo4cHh9Ci5kb3Qub25saW5le2JhY2tncm91bmQ6
+dmFyKC0tc3VjY2Vzcyl9LmRvdC51bnJlYWNoYWJsZXtiYWNrZ3JvdW5kOnZhcigtLWVycm9yKX0K
+LnBvcnR7Zm9udC1zaXplOjEuNmVtO2ZvbnQtd2VpZ2h0OjgwMDtjb2xvcjojYmZlMGZmfQoubWV0
+YXtjb2xvcjp2YXIoLS1tdXRlZCk7Zm9udC1zaXplOi45ZW07bGluZS1oZWlnaHQ6MS41NTttYXJn
+aW4tdG9wOjhweH0KLnN1bW1hcnl7Zm9udC1zaXplOjEuMDVlbTttYXJnaW46MTBweCAwfQouY29u
+dHJvbHN7ZGlzcGxheTpmbGV4O2dhcDoxMnB4O2FsaWduLWl0ZW1zOmNlbnRlcjtmbGV4LXdyYXA6
+d3JhcDttYXJnaW4tdG9wOjEwcHh9Cjwvc3R5bGU+CjwvaGVhZD4KPGJvZHk+CjxkaXYgY2xhc3M9
+ImNvbnRhaW5lciI+CjxkaXYgY2xhc3M9ImhlYWRlciI+PGgxPjxzcGFuIGNsYXNzPSJiYWxsIj48
+L3NwYW4+QlVHV09STEQgQWdlbnQgRGFzaGJvYXJkPC9oMT48ZGl2IGNsYXNzPSJiYWRnZSI+REJV
+RyB3aXRob3V0IHRoZSBlIMK3IEJ1Z3MgYXJlIGZyZWUgISEhPC9kaXY+PC9kaXY+CjxkaXYgY2xh
+c3M9InRhYnMiPgo8ZGl2IGNsYXNzPSJ0YWIgYWN0aXZlIiBvbmNsaWNrPSJzaG93VGFiKCdzZXJ2
+aWNlcycsZXZlbnQpIj5TZXJ2aWNlczwvZGl2Pgo8ZGl2IGNsYXNzPSJ0YWIiIG9uY2xpY2s9InNo
+b3dUYWIoJ2dvdmVybmFuY2UnLGV2ZW50KSI+R292ZXJuYW5jZTwvZGl2Pgo8ZGl2IGNsYXNzPSJ0
+YWIiIG9uY2xpY2s9InNob3dUYWIoJ2NvbW1hbmRzJyxldmVudCkiPkNvbW1hbmRzPC9kaXY+Cjxk
+aXYgY2xhc3M9InRhYiIgb25jbGljaz0ic2hvd1RhYignYWJvdXQnLGV2ZW50KSI+QWJvdXQ8L2Rp
+dj4KPC9kaXY+Cgo8c2VjdGlvbiBpZD0ic2VydmljZXMiIGNsYXNzPSJwYW5lbCBhY3RpdmUiPgo8
+aDIgaWQ9InNlcnZpY2VzLWhlYWRpbmciPlByZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUIHRo
+aXMgcHJvamVjdCdzIHRocmVlIHNlcnZlcnM8L2gyPgo8cCBjbGFzcz0ibXV0ZWQiIGlkPSJzZXJ2
+aWNlcy1pbnRybyI+VGhpcyBwYWdlIHNob3dzIG9ubHkgdGhlIHRocmVlIHNlcnZlcnMgcnVubmlu
+ZyBmcm9tIHRoaXMgcHJvamVjdC48L3A+CjxkaXYgY2xhc3M9InN1bW1hcnkiIGlkPSJzdW1tYXJ5
+Ij5DaGVja2luZyB0aGUgdGhyZWUgc2VydmVyc+KApjwvZGl2Pgo8cCBjbGFzcz0ibXV0ZWQiIGlk
+PSJzaWJsaW5nLWxpbmsiPjwvcD4KPGRpdiBjbGFzcz0iY29udHJvbHMiPgo8YnV0dG9uIG9uY2xp
+Y2s9InBvbGxBbGwoKSI+UmVmcmVzaCBub3c8L2J1dHRvbj4KPGxhYmVsIGNsYXNzPSJtdXRlZCI+
+QXV0by1yZWZyZXNoCjxzZWxlY3QgaWQ9ImludGVydmFsIiBvbmNoYW5nZT0ic2V0SW50ZXJ2YWxN
+cyh0aGlzLnZhbHVlKSI+CjxvcHRpb24gdmFsdWU9IjAiPm9mZjwvb3B0aW9uPgo8b3B0aW9uIHZh
+bHVlPSIyMDAwIj5ldmVyeSAyIHNlY29uZHM8L29wdGlvbj4KPG9wdGlvbiB2YWx1ZT0iNTAwMCIg
+c2VsZWN0ZWQ+ZXZlcnkgNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjE1MDAwIj5l
+dmVyeSAxNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjYwMDAwIj5ldmVyeSA2MCBz
+ZWNvbmRzPC9vcHRpb24+Cjwvc2VsZWN0PjwvbGFiZWw+CjxzcGFuIGNsYXNzPSJtdXRlZCIgaWQ9
+Imxhc3QtY2hlY2tlZCI+TGFzdCBjaGVja2VkOiDigJQ8L3NwYW4+CjwvZGl2Pgo8ZGl2IGlkPSJw
+cm9qZWN0cyI+PC9kaXY+CjxwIGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6MThweCI+
+RWxldmF0ZWQgVUNJIChlbmRpbmcgMjQpIGFuZCB0aGUgY2Fub25pY2FsIHNlcnZpY2VzIGFyZSBu
+b3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbiDigJQgdGhlIHN1cGVydmlzb3IgY2hlY2sgc3Rh
+cnRzIG5vbmUgb2YgdGhlbSBieSBkZWZhdWx0LiBzZXJ2aWNlc19tYW5pZmVzdC5qc29uLCBpbiB0
+aGUgQnVnIFdvcmxkIGJyYW5jaCBvZiBzZXNzaW9ucyB1bmRlciBjb25maWcsIHJlY29yZHMgd2hp
+Y2ggc2VydmljZXMgYXJlIGF2YWlsYWJsZSBhcyBmb3VuZGF0aW9uIHN0YWdlcyBhcnJpdmUuPC9w
+Pgo8L3NlY3Rpb24+Cgo8c2VjdGlvbiBpZD0iZ292ZXJuYW5jZSIgY2xhc3M9InBhbmVsIj4KPGgy
+PkdvdmVybmFuY2Ug4oCUIHNpbXVsYXRlZCBhZG1pbiByb2xlczwvaDI+CjxkaXYgY2xhc3M9Imdy
+aWQiPgo8ZGl2IGNsYXNzPSJjYXJkIj48aDM+U2ltdWxhdGVkIGFkbWluIHJvbGVzIOKAlCBUZWFt
+IDI3Mjg3ODwvaDM+Cjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5Ob2RlPC90aD48dGg+Um9sZTwvdGg+
+PHRoPkFnZW50PC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pgo8dHI+PHRkPi1wPC90ZD48dGQ+c2lt
+dWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1wPC90ZD48L3RyPgo8dHI+PHRkPi1xPC90
+ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1xPC90ZD48L3RyPgo8dHI+
+PHRkPi1tPC90ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1tPC90ZD48
+L3RyPgo8L3Rib2R5PjwvdGFibGU+CjxwIGNsYXNzPSJtdXRlZCI+VGhlc2UgYWRtaW4gcm9sZXMg
+YXJlIHNpbXVsYXRlZCwgZm9yIFRlYW0gMjcyODc4LCB1bnRpbCB0aGUgdHJhbnNpdGlvbiB0byBG
+SVJTVCBGT1VOREFUSU9OLiBUaGV5IGFyZSBub3QgVGVhbSAwMDAwMDAsIGFuZCBub3QgdGhlIERh
+c2hib2FyZCBTZWNyZXQgQWdlbnRzLjwvcD48L2Rpdj4KPGRpdiBjbGFzcz0iY2FyZCI+PGgzPlJl
+c2VydmVkIHBvcnRzPC9oMz4KPHRhYmxlPjx0aGVhZD48dHI+PHRoPlBvcnQ8L3RoPjx0aD5Vc2U8
+L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+Cjx0cj48dGQ+MjAwMTwvdGQ+PHRkPnRpYW5nYW4tY29y
+ZTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDA0PC90ZD48dGQ+VU5FTEVWQVRFRF9VQ0ksIGNhbm9uaWNh
+bCAoc2NlbmFyaW8gdHdvOiA1MDA0IC8gNTEwNCk8L3RkPjwvdHI+Cjx0cj48dGQ+MjAwNTwvdGQ+
+PHRkPlVORUxFVkFURURfVUJJLCBjYW5vbmljYWwgKHNjZW5hcmlvIHR3bzogNTAwNSAvIDUxMDUp
+PC90ZD48L3RyPgo8dHI+PHRkPjIwMjA8L3RkPjx0ZD5FbWVyZ2VuY3kgcmVzZXJ2ZTwvdGQ+PC90
+cj4KPHRyPjx0ZD4yMDIx4oCTMjAyMzwvdGQ+PHRkPkVMRVZBVEVEX2RzYV8xLzIvMyDigJQgRGFz
+aGJvYXJkIFNlY3JldCBBZ2VudHMsIFRlYW0gMDAwMDAwIChGSVJTVCBGT1VOREFUSU9OKTwvdGQ+
+PC90cj4KPHRyPjx0ZD4yMDI0PC90ZD48dGQ+RUxFVkFURURfVUNJIChzY2VuYXJpbyB0d286IDUw
+MjQgLyA1MTI0IOKAlCBub3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbik8L3RkPjwvdHI+Cjx0
+cj48dGQ+MjAyNTwvdGQ+PHRkPkVMRVZBVEVEX1VCSTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDI2PC90
+ZD48dGQ+LmJ1Z2h1YiBvcmNoZXN0cmF0b3IsIGNhbm9uaWNhbCAoc2NlbmFyaW8gdHdvOiA1MDI2
+IGRvbWluYW50IC8gNTEyNiBzdWJzaWRpYXJ5KTwvdGQ+PC90cj4KPC90Ym9keT48L3RhYmxlPjwv
+ZGl2Pgo8L2Rpdj4KPC9zZWN0aW9uPgoKPHNlY3Rpb24gaWQ9ImNvbW1hbmRzIiBjbGFzcz0icGFu
+ZWwiPgo8aDI+Q29tbWFuZCBkaXNwYXRjaDwvaDI+CjxwIGNsYXNzPSJtdXRlZCIgaWQ9ImNvbW1h
+bmRzLWludHJvIj5Db21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yLiBOb3RoaW5nIGlzIHNlbnQgdW50aWwgeW91IHByZXNzIERpc3BhdGNoLjwvcD4KPHNl
+bGVjdCBpZD0iY21kLWFnZW50Ij4KPG9wdGlvbiB2YWx1ZT0idGlhbmdhbi1jb3JlIj50aWFuZ2Fu
+LWNvcmUgKDIwMDEpPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9ImFnZW50LWRhc2hib2FyZCI+YWdl
+bnQtZGFzaGJvYXJkPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9InRoZWlhLWJsdWVwcmludCI+dGhl
+aWEtYmx1ZXByaW50PC9vcHRpb24+Cjwvc2VsZWN0Pgo8c2VsZWN0IGlkPSJjbWQtYWN0aW9uIj48
+b3B0aW9uPnJlcG9ydEhlYWx0aDwvb3B0aW9uPjxvcHRpb24+cmVzdGFydDwvb3B0aW9uPjxvcHRp
+b24+Zmx1c2hDYWNoZTwvb3B0aW9uPjxvcHRpb24+cnVuU2NlbmFyaW88L29wdGlvbj48L3NlbGVj
+dD4KPGJ1dHRvbiBvbmNsaWNrPSJkaXNwYXRjaENvbW1hbmQoKSI+RGlzcGF0Y2g8L2J1dHRvbj4K
+PHByZSBpZD0iY21kLWxvZyI+Tm8gY29tbWFuZHMgZGlzcGF0Y2hlZC48L3ByZT4KPC9zZWN0aW9u
+PgoKPHNlY3Rpb24gaWQ9ImFib3V0IiBjbGFzcz0icGFuZWwiPgo8aDI+QWJvdXQgdGhpcyBkYXNo
+Ym9hcmQ8L2gyPgo8cCBpZD0iYWJvdXQtaW50cm8iPlRoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQuPC9wPgo8cD5QcmUtZm91bmRhdGlvbiBsZWFkcyBkZXRlcm1pbmlzdGlj
+YWxseSB0byBGSVJTVCBGT1VOREFUSU9OLCB0aGVuIFNFQ09ORCBGT1VOREFUSU9OLiBGSVJTVCBG
+T1VOREFUSU9OIGlzIEFUQSB3aXRoIG9uZSB0ZWFtLCBhbmQgdGhhdCB0ZWFtIG11c3QgYmUgVGVh
+bSAwMDAwMDAuIFNFQ09ORCBGT1VOREFUSU9OIGlzIERPVUJMRV9BVEE6IFRlYW0gMDAwMDAwIHBs
+dXMgYW55IG90aGVyIHNlY29uZCB0ZWFtIGluIGFkZGl0aW9uLiBVbnRpbCB0aGVuLCBhZG1pbi1w
+LCBhZG1pbi1xIGFuZCBhZG1pbi1tIGFyZSBzaW11bGF0ZWQgYWRtaW4gcm9sZXMgZm9yIFRlYW0g
+MjcyODc4LCBhbmQgdGhlIHN1cGVydmlzb3Igc3RhcnRzIG5vbmUgb2YgdGhlIGNhbm9uaWNhbCBz
+ZXJ2aWNlcyBieSBkZWZhdWx0LjwvcD4KPHA+PHN0cm9uZz5CdWdzIGFyZSBmcmVlICEhITwvc3Ry
+b25nPiBObyBwYWlkIHBsYW4sIG5vIGNhcmQsIG5vIGNoYXJnZS4gREJVRyBpcyBzcGVsbGVkIHdp
+dGhvdXQgYW4gZS48L3A+Cjwvc2VjdGlvbj4KPGZvb3Rlcj5CVUdXT1JMRCDCtyBhZ2VudC1kYXNo
+Ym9hcmQgwrcgQnVncyBhcmUgZnJlZSAhISE8L2Zvb3Rlcj4KPC9kaXY+CjxzY3JpcHQ+Cid1c2Ug
+c3RyaWN0JzsKLyogUGVyLXByb2plY3QgY29uZmlnIGluamVjdGVkIGJ5IHRoZSBpbnN0YWxsZXIg
+KERvdWdsYXMsIDIwMjYtMTItMTgpOgogICB0aGlzIHBhZ2Ugc2hvd3MgT05MWSB0aGlzIHByb2pl
+Y3QncyB0aHJlZSBzZXJ2ZXJzLiAqLwpjb25zdCBEQVNIQk9BUkRfQ09ORklHPS8qQlVHV09STERf
+Q09ORklHX1NUQVJUKi97Im5hbWUiOiJidWd3b3JsZF9wcm9qZWN0XzAiLCJyb2xlIjoiZG9taW5h
+bnQiLCJvcmNoZXN0cmF0b3JQb3J0Ijo1MDI2LCJ1YmlQb3J0Ijo1MDA1LCJ1Y2lQb3J0Ijo1MDA0
+LCJkb21pbmFudE9yY2hlc3RyYXRvclBvcnQiOjUwMjYsInNpYmxpbmdOYW1lIjoiYnVnd29ybGRf
+cHJvamVjdF8xIiwic2libGluZ0hyZWYiOiIuLi8uLi9idWd3b3JsZF9wcm9qZWN0XzEvZGJ1Zy93
+b3Jrc3BhY2UvZGFzaGJvYXJkLmh0bWwifS8qQlVHV09STERfQ09ORklHX0VORCovOwpjb25zdCBD
+Rkc9REFTSEJPQVJEX0NPTkZJRzsKY29uc3QgUFJPSkVDVD17bmFtZTpDRkcubmFtZSxyb2xlOkNG
+Ry5yb2xlLAogbm90ZTpDRkcucm9sZT09PSdkb21pbmFudCc/J0RvbWluYW50IGluc3RhbmNlIOKA
+lCBpdHMgT3JjaGVzdHJhdG9yIGhvbGRzIEdVSURfQSBhbmQgYWxsb2NhdGVzIHBvcnRzLic6J1N1
+YnNpZGlhcnkgaW5zdGFuY2Ug4oCUIGRlZmVycyB0byB0aGUgZG9taW5hbnQgT3JjaGVzdHJhdG9y
+IGZvciBwb3J0IGFsbG9jYXRpb24uJywKIHNlcnZlcnM6WwogIHtrZXk6J29yY2gnLG5hbWU6J0J1
+Z2h1YiBPcmNoZXN0cmF0b3InLG5vZGU6Jy5idWdodWInLGVsZXZhdGlvbjonb3JjaGVzdHJhdG9y
+Jyxwb3J0OkNGRy5vcmNoZXN0cmF0b3JQb3J0LHBhdGg6Jy9idWdodWIvdjEvaGVhbHRoJ30sCiAg
+e2tleTondWJpJyxuYW1lOidVQkkgTUNQIHNlcnZlcicsbm9kZTonVUJJIG5vZGUnLGVsZXZhdGlv
+bjondW5lbGV2YXRlZCcscG9ydDpDRkcudWJpUG9ydCxwYXRoOicvaGVhbHRoJ30sCiAge2tleTon
+dWNpJyxuYW1lOidVQ0kgTUNQIHNlcnZlcicsbm9kZTonVUNJIG5vZGUgKGNsaWVudCknLGVsZXZh
+dGlvbjondW5lbGV2YXRlZCcscG9ydDpDRkcudWNpUG9ydCxwYXRoOicvaGVhbHRoJ30KIF19Owpj
+b25zdCBQUk9KRUNUUz1bUFJPSkVDVF07CmNvbnN0IEFMTD1QUk9KRUNULnNlcnZlcnMubWFwKHM9
+Pih7Li4ucyxwcm9qZWN0OlBST0pFQ1QubmFtZSxwcm9qZWN0Um9sZTpQUk9KRUNULnJvbGV9KSk7
+CmRvY3VtZW50LnRpdGxlPSdCVUdXT1JMRCDigJQgJytDRkcubmFtZSsnIERhc2hib2FyZCc7CmRv
+Y3VtZW50LmdldEVsZW1lbnRCeUlkKCdzZXJ2aWNlcy1oZWFkaW5nJykudGV4dENvbnRlbnQ9J1By
+ZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUICcrQ0ZHLm5hbWUrJyAoJytDRkcucm9sZSsnKSwg
+aXRzIHRocmVlIHNlcnZlcnMnOwpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnc2VydmljZXMtaW50
+cm8nKS50ZXh0Q29udGVudD0nTW9kdWxhciBkZXNpZ246IHRoaXMgcGFnZSBzaG93cyBvbmx5IHRo
+ZSB0aHJlZSBzZXJ2ZXJzIHJ1bm5pbmcgZnJvbSAnK0NGRy5uYW1lKycg4oCUIEJ1Z2h1YiBPcmNo
+ZXN0cmF0b3IsIHVuZWxldmF0ZWQgVUJJIE1DUCBhbmQgdW5lbGV2YXRlZCBVQ0kgTUNQLiBIZWFs
+dGggaXMgY2hlY2tlZCBpbiB5b3VyIGJyb3dzZXIgYWdhaW5zdCAxMjcuMC4wLjE7IFVOUkVBQ0hB
+QkxFIHNpbXBseSBtZWFucyB0aGF0IHNlcnZlciBpcyBub3QgcnVubmluZyBoZXJlLic7CmlmKENG
+Ry5zaWJsaW5nSHJlZil7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3NpYmxpbmctbGluaycpLmlu
+bmVySFRNTD0nU2libGluZyBwcm9qZWN0OiA8YSBocmVmPSInK0NGRy5zaWJsaW5nSHJlZisnIiBz
+dHlsZT0iY29sb3I6I2JmZTBmZiI+JysoQ0ZHLnNpYmxpbmdOYW1lfHwnc2libGluZyBkYXNoYm9h
+cmQnKSsnIGRhc2hib2FyZDwvYT4g4oCUIGl0cyBvd24gcGFnZSBzaG93cyBpdHMgb3duIHRocmVl
+IHNlcnZlcnMuJzt9CmRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjb21tYW5kcy1pbnRybycpLnRl
+eHRDb250ZW50PSdDb21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yIG9uIHBvcnQgJytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycuIE5vdGhpbmcg
+aXMgc2VudCB1bnRpbCB5b3UgcHJlc3MgRGlzcGF0Y2guJzsKZG9jdW1lbnQuZ2V0RWxlbWVudEJ5
+SWQoJ2Fib3V0LWludHJvJykudGV4dENvbnRlbnQ9J1RoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQsIHNob3dpbmcgJytDRkcubmFtZSsnICgnK0NGRy5yb2xlKycpIG9ubHk6
+IGl0cyBCdWdodWIgT3JjaGVzdHJhdG9yLCB1bmVsZXZhdGVkIFVCSSBNQ1Agc2VydmVyIGFuZCB1
+bmVsZXZhdGVkIFVDSSBNQ1Agc2VydmVyIOKAlCB0aHJlZSBzZXJ2ZXJzLCBsaXZlIG9uIHRoZSBT
+ZXJ2aWNlcyB0YWIuIFRoZSBzaWJsaW5nIHByb2plY3QgaGFzIGl0cyBvd24gZGFzaGJvYXJkIHBh
+Z2UgZm9yIGl0cyBvd24gdGhyZWUuJzsKY29uc3Qgc3RhdGU9e307IC8vIGtleSAtPiB7c3RhdHVz
+OidjaGVja2luZyd8J29ubGluZSd8J3VucmVhY2hhYmxlJyxkZXRhaWwsY2hlY2tlZEF0LG1zfQps
+ZXQgdGltZXI9bnVsbDsKCmZ1bmN0aW9uIHJlbmRlcigpewogY29uc3QgaG9zdD1kb2N1bWVudC5n
+ZXRFbGVtZW50QnlJZCgncHJvamVjdHMnKTtob3N0LmlubmVySFRNTD0nJzsKIGZvcihjb25zdCBw
+IG9mIFBST0pFQ1RTKXsKICBjb25zdCBzZWM9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7
+c2VjLmNsYXNzTmFtZT0ncHJvamVjdCc7CiAgc2VjLmlubmVySFRNTD1gPGgzPiR7cC5uYW1lfTxz
+cGFuIGNsYXNzPSJ0YWcke3Aucm9sZT09PSdzdWJzaWRpYXJ5Jz8nIHN1Yic6Jyd9Ij4ke3Aucm9s
+ZS50b1VwcGVyQ2FzZSgpfTwvc3Bhbj48L2gzPjxkaXYgY2xhc3M9Im11dGVkIj4ke3Aubm90ZX08
+L2Rpdj5gOwogIGNvbnN0IGdyaWQ9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7Z3JpZC5j
+bGFzc05hbWU9J3NlcnZlcnMnOwogIGZvcihjb25zdCBzIG9mIHAuc2VydmVycyl7CiAgIGNvbnN0
+IHN0PXN0YXRlW3Mua2V5XXx8e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tpbmfigKYn
+fTsKICAgY29uc3QgbGFiZWw9c3Quc3RhdHVzPT09J29ubGluZSc/J09OTElORSc6c3Quc3RhdHVz
+PT09J3VucmVhY2hhYmxlJz8nVU5SRUFDSEFCTEUnOidDSEVDS0lOR+KApic7CiAgIGNvbnN0IGNs
+cz1zdC5zdGF0dXM9PT0nb25saW5lJz8nb2snOnN0LnN0YXR1cz09PSd1bnJlYWNoYWJsZSc/J2Vy
+cic6J3dhcm4nOwogICBjb25zdCBjYXJkPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2Nh
+cmQuY2xhc3NOYW1lPSdzZXJ2ZXInO2NhcmQuaWQ9J2NhcmQtJytzLmtleTsKICAgY2FyZC5pbm5l
+ckhUTUw9YDxoND48c3BhbiBjbGFzcz0iZG90ICR7c3Quc3RhdHVzfSI+PC9zcGFuPiR7cy5uYW1l
+fTwvaDQ+CiAgICA8ZGl2IGNsYXNzPSJwb3J0Ij4ke3MucG9ydH08L2Rpdj4KICAgIDxkaXYgY2xh
+c3M9IiR7Y2xzfSI+JHtsYWJlbH08L2Rpdj4KICAgIDxkaXYgY2xhc3M9Im1ldGEiPiR7cy5ub2Rl
+fSDCtyAke3MuZWxldmF0aW9ufTxicj4ke3AubmFtZX0gKCR7cC5yb2xlfSk8YnI+R0VUIDEyNy4w
+LjAuMToke3MucG9ydH0ke3MucGF0aH08YnI+JHtzdC5kZXRhaWx8fCcnfSR7c3QuY2hlY2tlZEF0
+P2A8YnI+Q2hlY2tlZCAke3N0LmNoZWNrZWRBdH0ke3N0Lm1zIT1udWxsP2AgwrcgJHtzdC5tc30g
+bXNgOicnfWA6Jyd9PC9kaXY+YDsKICAgZ3JpZC5hcHBlbmRDaGlsZChjYXJkKTsKICB9CiAgc2Vj
+LmFwcGVuZENoaWxkKGdyaWQpO2hvc3QuYXBwZW5kQ2hpbGQoc2VjKTsKIH0KIGNvbnN0IG9ubGlu
+ZT1BTEwuZmlsdGVyKHM9PihzdGF0ZVtzLmtleV18fHt9KS5zdGF0dXM9PT0nb25saW5lJykubGVu
+Z3RoOwogY29uc3QgZG9uZT1BTEwuZmlsdGVyKHM9PnN0YXRlW3Mua2V5XSYmc3RhdGVbcy5rZXld
+LnN0YXR1cyE9PSdjaGVja2luZycpLmxlbmd0aDsKIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdz
+dW1tYXJ5JykuaW5uZXJIVE1MPWRvbmU8QUxMLmxlbmd0aAogID9gQ2hlY2tpbmcgdGhlIHRocmVl
+IHNlcnZlcnPigKYgKCR7ZG9uZX0gb2YgMyBhbnN3ZXJlZClgCiAgOmA8c3Ryb25nIGNsYXNzPSIk
+e29ubGluZT09PTM/J29rJzpvbmxpbmU+MD8nd2Fybic6J2Vycid9Ij4ke29ubGluZX0gb2YgMyBz
+ZXJ2ZXJzIG9ubGluZTwvc3Ryb25nPiA8c3BhbiBjbGFzcz0ibXV0ZWQiPmZvciAke0NGRy5uYW1l
+fTwvc3Bhbj5gOwp9CmFzeW5jIGZ1bmN0aW9uIHByb2JlKHVybCxvcHRzLHRpbWVvdXRNcyl7CiBj
+b25zdCBjdHJsPW5ldyBBYm9ydENvbnRyb2xsZXIoKTtjb25zdCB0PXNldFRpbWVvdXQoKCk9PmN0
+cmwuYWJvcnQoKSx0aW1lb3V0TXMpOwogdHJ5e3JldHVybiBhd2FpdCBmZXRjaCh1cmwsey4uLm9w
+dHMsc2lnbmFsOmN0cmwuc2lnbmFsLGNhY2hlOiduby1zdG9yZSd9KTt9CiBmaW5hbGx5e2NsZWFy
+VGltZW91dCh0KTt9Cn0KYXN5bmMgZnVuY3Rpb24gY2hlY2socyl7CiBjb25zdCBzdGFydGVkPXBl
+cmZvcm1hbmNlLm5vdygpO2NvbnN0IHVybD1gaHR0cDovLzEyNy4wLjAuMToke3MucG9ydH0ke3Mu
+cGF0aH1gOwogY29uc3QgZmluaXNoPShzdGF0dXMsZGV0YWlsKT0+e3N0YXRlW3Mua2V5XT17c3Rh
+dHVzLGRldGFpbCxjaGVja2VkQXQ6bmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdC
+JyksbXM6TWF0aC5yb3VuZChwZXJmb3JtYW5jZS5ub3coKS1zdGFydGVkKX07cmVuZGVyKCk7fTsK
+IHRyeXsKICBjb25zdCByZXM9YXdhaXQgcHJvYmUodXJsLHt9LDI1MDApOwogIGlmKCFyZXMub2sp
+dGhyb3cgbmV3IEVycm9yKCdIVFRQICcrcmVzLnN0YXR1cyk7CiAgbGV0IGRldGFpbD0ncmVzcG9u
+ZGluZyc7CiAgdHJ5e2NvbnN0IGQ9YXdhaXQgcmVzLmpzb24oKTtkZXRhaWw9ZC5zdGF0dXN8fGQu
+aGVhbHRofHxkLnNlcnZpY2V8fCdyZXNwb25kaW5nJzt9Y2F0Y2goZSl7Lyogbm9uLUpTT04gaGVh
+bHRoIGlzIHN0aWxsIGEgcmVzcG9uc2UgKi99CiAgZmluaXNoKCdvbmxpbmUnLGRldGFpbCk7CiB9
+Y2F0Y2goZSl7CiAgLyogQ09SUyBmYWxsYmFjazogYSBsaXZlIHNlcnZlciB3aXRob3V0IENPUlMg
+aGVhZGVycyBibG9ja3MgdGhlCiAgICAgcmVhZGFibGUgZmV0Y2ggYWJvdmUsIGJ1dCBhbiBvcGFx
+dWUgbm8tY29ycyBwcm9iZSBzdGlsbCByZXNvbHZlcy4KICAgICBBIGRlYWQgcG9ydCByZWplY3Rz
+IGJvdGguICovCiAgdHJ5e2F3YWl0IHByb2JlKHVybCx7bW9kZTonbm8tY29ycyd9LDI1MDApO2Zp
+bmlzaCgnb25saW5lJywncmVzcG9uZGluZyAob3BhcXVlIOKAlCBubyBDT1JTIGhlYWRlcnMpJyk7
+fQogIGNhdGNoKGUyKXtmaW5pc2goJ3VucmVhY2hhYmxlJywnbm90IHJ1bm5pbmcgaGVyZScpO30K
+IH0KfQphc3luYyBmdW5jdGlvbiBwb2xsQWxsKCl7CiBmb3IoY29uc3QgcyBvZiBBTEwpaWYoIXN0
+YXRlW3Mua2V5XSlzdGF0ZVtzLmtleV09e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tp
+bmfigKYnfTsKIHJlbmRlcigpOwogYXdhaXQgUHJvbWlzZS5hbGwoQUxMLm1hcChjaGVjaykpOwog
+ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2xhc3QtY2hlY2tlZCcpLnRleHRDb250ZW50PSdMYXN0
+IGNoZWNrZWQ6ICcrbmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdCJyk7Cn0KZnVu
+Y3Rpb24gc2V0SW50ZXJ2YWxNcyh2KXsKIGlmKHRpbWVyKWNsZWFySW50ZXJ2YWwodGltZXIpO3Rp
+bWVyPW51bGw7CiBjb25zdCBtcz1wYXJzZUludCh2LDEwKTtpZihtcz4wKXRpbWVyPXNldEludGVy
+dmFsKHBvbGxBbGwsbXMpOwp9CmZ1bmN0aW9uIHNob3dUYWIoaWQsZXZ0KXtkb2N1bWVudC5xdWVy
+eVNlbGVjdG9yQWxsKCcudGFiJykuZm9yRWFjaCh0PT50LmNsYXNzTGlzdC5yZW1vdmUoJ2FjdGl2
+ZScpKTtkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcucGFuZWwnKS5mb3JFYWNoKHA9PnAuY2xh
+c3NMaXN0LnJlbW92ZSgnYWN0aXZlJykpO2V2dC50YXJnZXQuY2xhc3NMaXN0LmFkZCgnYWN0aXZl
+Jyk7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoaWQpLmNsYXNzTGlzdC5hZGQoJ2FjdGl2ZScpO2lm
+KGlkPT09J3NlcnZpY2VzJylwb2xsQWxsKCk7fQphc3luYyBmdW5jdGlvbiBkaXNwYXRjaENvbW1h
+bmQoKXtjb25zdCBhZ2VudD1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnY21kLWFnZW50JykudmFs
+dWUsYWN0aW9uPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtYWN0aW9uJykudmFsdWUsbG9n
+PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtbG9nJyk7bG9nLnRleHRDb250ZW50PSdEaXNw
+YXRjaGluZyB2aWEgZG9taW5hbnQgb3JjaGVzdHJhdG9yICgnK0NGRy5kb21pbmFudE9yY2hlc3Ry
+YXRvclBvcnQrJynigKYnO3RyeXtjb25zdCByZXM9YXdhaXQgZmV0Y2goJ2h0dHA6Ly8xMjcuMC4w
+LjE6JytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycvYWdlbnRzLycrZW5jb2RlVVJJQ29t
+cG9uZW50KGFnZW50KSsnL2NvbW1hbmQnLHttZXRob2Q6J1BPU1QnLGhlYWRlcnM6eydDb250ZW50
+LVR5cGUnOidhcHBsaWNhdGlvbi9qc29uJ30sYm9keTpKU09OLnN0cmluZ2lmeSh7YWN0aW9uLGNv
+cnJlbGF0aW9uSWQ6J2NtZC0nK0RhdGUubm93KCksdGltZXN0YW1wOm5ldyBEYXRlKCkudG9JU09T
+dHJpbmcoKX0pfSk7bG9nLnRleHRDb250ZW50PSdTdGF0dXM6ICcrcmVzLnN0YXR1cysnXG4nK2F3
+YWl0IHJlcy50ZXh0KCk7fWNhdGNoKGUpe2xvZy50ZXh0Q29udGVudD0nRXJyb3I6ICcrZS5tZXNz
+YWdlKydcbklzIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVzdHJhdG9yIHJ1bm5pbmcgb24gcG9y
+dCA1MDI2Pyc7fX0KcmVuZGVyKCk7cG9sbEFsbCgpO3NldEludGVydmFsTXMoZG9jdW1lbnQuZ2V0
+RWxlbWVudEJ5SWQoJ2ludGVydmFsJykudmFsdWUpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8
+L2h0bWw+
+Cg==
+EOF_DASHBOARD_B64
+else
+    python3 -c 'import base64,sys; open(sys.argv[1],"wb").write(base64.b64decode(sys.stdin.read()))' \
+        "$WORKSPACE_ROOT/dashboard.html" <<'EOF_DASHBOARD_B64_PY'
+PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9IlVU
+Ri04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwg
+aW5pdGlhbC1zY2FsZT0xLjAiPgo8dGl0bGU+QlVHV09STEQg4oCUIEFnZW50IERhc2hib2FyZDwv
+dGl0bGU+CjwhLS0KICBCVUdXT1JMRCBBZ2VudCBEYXNoYm9hcmQg4oCUIHByZS1mb3VuZGF0aW9u
+LCBzY2VuYXJpbyB0d28uCiAgRG91Z2xhcyBydWxpbmcgMjAyNi0xMi0xOCAobW9kdWxhciBkZXNp
+Z24pOiBlYWNoIHByb2plY3QncyBwYWdlCiAgc2hvd3MgT05MWSBpdHMgb3duIHRocmVlIHNlcnZl
+cnMg4oCUIEJ1Z2h1YiBPcmNoZXN0cmF0b3IsIHVuZWxldmF0ZWQKICBVQkkgTUNQLCB1bmVsZXZh
+dGVkIFVDSSBNQ1Ag4oCUIDMgb2YgMy4gVGhlIGluc3RhbGxlciBpbmplY3RzIHRoaXMKICBpbnN0
+YW5jZSdzIGNvbmZpZyAobmFtZSwgcm9sZSwgcG9ydHMsIHNpYmxpbmcgbGluaykgYXQgaW5zdGFs
+bDsKICB0aGUgZGVmYXVsdCBiZWxvdyBpcyBidWd3b3JsZF9wcm9qZWN0XzAgZG9taW5hbnQuIFVD
+SSB1bmVsZXZhdGVkCiAgZW5kaW5nIDA0IChlbGV2YXRlZCBlbmRpbmcgMjQgTk9UIHN0YXJ0ZWQg
+aW4gcHJlLWZvdW5kYXRpb24pLgogIFN0YW5kYWxvbmUgc2luZ2xlIGZpbGUsIG5vIGV4dGVybmFs
+IGRlcGVuZGVuY2llczogQnVncyBhcmUgZnJlZSAhISEKICBEQlVHIGlzIHNwZWxsZWQgd2l0aG91
+dCBhbiBlLgoKICBDT1JTIG5vdGU6IGhlYWx0aCBpcyBwb2xsZWQgZnJvbSB0aGUgYnJvd3Nlci4g
+SWYgYSBzZXJ2ZXIgc2VuZHMgbm8KICBDT1JTIGhlYWRlcnMsIGEgbm9ybWFsIGZldGNoIGlzIGJs
+b2NrZWQgZXZlbiB0aG91Z2ggdGhlIHNlcnZlciBpcwogIHVwLCBzbyBlYWNoIGNoZWNrIGZhbGxz
+IGJhY2sgdG8gYSBuby1jb3JzICJvcGFxdWUiIHByb2JlOiBhIGxpdmUKICBwb3J0IGFuc3dlcnMg
+b3BhcXVlbHkgKHNob3duIE9OTElORSwgZGV0YWlsIG5vdGVzIENPUlMpLCBhIGRlYWQKICBwb3J0
+IHJlamVjdHMgKHNob3duIFVOUkVBQ0hBQkxFKS4gQWRkaW5nCiAgQWNjZXNzLUNvbnRyb2wtQWxs
+b3ctT3JpZ2luIHRvIHRoZSBoZWFsdGggZW5kcG9pbnRzIHdvdWxkIGxldCB0aGUKICBkYXNoYm9h
+cmQgcmVhZCB0aGUgSlNPTiBkZXRhaWwgZGlyZWN0bHkuCi0tPgo8c3R5bGU+Cjpyb290ey0tYmc6
+IzEwMTQxODstLXBhbmVsOiMxYTIwMjc7LS1ib3JkZXI6IzMzNDA0ZDstLXRleHQ6I2U2ZWRmMzst
+LW11dGVkOiM5YWE3YjQ7LS1hY2NlbnQ6IzAwODBGRjstLXN1Y2Nlc3M6IzJlYTA0MzstLXdhcm46
+I2QyOTkyMjstLWVycm9yOiNmODUxNDl9Cip7Ym94LXNpemluZzpib3JkZXItYm94fWJvZHl7YmFj
+a2dyb3VuZDp2YXIoLS1iZyk7Y29sb3I6dmFyKC0tdGV4dCk7Zm9udC1mYW1pbHk6J1NlZ29lIFVJ
+JyxzeXN0ZW0tdWksc2Fucy1zZXJpZjttYXJnaW46MDtwYWRkaW5nOjIwcHh9Ci5jb250YWluZXJ7
+bWF4LXdpZHRoOjEyMDBweDttYXJnaW46MCBhdXRvfS5oZWFkZXJ7ZGlzcGxheTpmbGV4O2p1c3Rp
+ZnktY29udGVudDpzcGFjZS1iZXR3ZWVuO2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6MTZweDtmbGV4
+LXdyYXA6d3JhcDtib3JkZXItYm90dG9tOjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO3BhZGRpbmct
+Ym90dG9tOjEycHg7bWFyZ2luLWJvdHRvbToyMHB4fQpoMXttYXJnaW46MDtmb250LXNpemU6MS43
+ZW19LmJhbGx7ZGlzcGxheTppbmxpbmUtYmxvY2s7d2lkdGg6MjJweDtoZWlnaHQ6MjJweDtib3Jk
+ZXItcmFkaXVzOjUwJTtiYWNrZ3JvdW5kOnJhZGlhbC1ncmFkaWVudChjaXJjbGUgYXQgMzUlIDMw
+JSwjYmZlMGZmIDAsIzAwODBGRiA0NSUsIzAwNWJiNSAxMDAlKTt2ZXJ0aWNhbC1hbGlnbjotM3B4
+O21hcmdpbi1yaWdodDo4cHh9Ci5iYWRnZXtiYWNrZ3JvdW5kOiMwZDJhNGE7cGFkZGluZzo2cHgg
+MTRweDtib3JkZXItcmFkaXVzOjIwcHg7Ym9yZGVyOjFweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2Nv
+bG9yOiNiZmUwZmY7Zm9udC13ZWlnaHQ6NjAwfQoudGFic3tkaXNwbGF5OmZsZXg7Z2FwOjZweDtm
+bGV4LXdyYXA6d3JhcDttYXJnaW4tYm90dG9tOjB9LnRhYntwYWRkaW5nOjEwcHggMThweDtjdXJz
+b3I6cG9pbnRlcjtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtib3JkZXI6MXB4IHNvbGlkIHZhcigt
+LWJvcmRlcik7Ym9yZGVyLWJvdHRvbTpub25lO2JvcmRlci1yYWRpdXM6NnB4IDZweCAwIDA7Y29s
+b3I6dmFyKC0tbXV0ZWQpfQoudGFiLmFjdGl2ZXtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXItdG9w
+OjNweCBzb2xpZCB2YXIoLS1hY2NlbnQpO2ZvbnQtd2VpZ2h0OjcwMH0KLnBhbmVse2Rpc3BsYXk6
+bm9uZTtiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTtwYWRkaW5nOjIwcHg7Ym9yZGVyOjFweCBzb2xp
+ZCB2YXIoLS1ib3JkZXIpO2JvcmRlci1yYWRpdXM6MCA2cHggNnB4IDZweH0ucGFuZWwuYWN0aXZl
+e2Rpc3BsYXk6YmxvY2t9CmJ1dHRvbntwYWRkaW5nOjhweCAxNnB4O2JhY2tncm91bmQ6dmFyKC0t
+YWNjZW50KTtjb2xvcjojZmZmO2JvcmRlcjpub25lO2JvcmRlci1yYWRpdXM6NnB4O2N1cnNvcjpw
+b2ludGVyO2ZvbnQtd2VpZ2h0OjYwMH0KdGFibGV7d2lkdGg6MTAwJTtib3JkZXItY29sbGFwc2U6
+Y29sbGFwc2U7bWFyZ2luLXRvcDoxNHB4fXRoLHRke3BhZGRpbmc6MTBweDt0ZXh0LWFsaWduOmxl
+ZnQ7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tYm9yZGVyKX10aHtjb2xvcjojYmZlMGZm
+fQoub2t7Y29sb3I6dmFyKC0tc3VjY2Vzcyk7Zm9udC13ZWlnaHQ6NzAwfS5lcnJ7Y29sb3I6dmFy
+KC0tZXJyb3IpO2ZvbnQtd2VpZ2h0OjcwMH0ud2Fybntjb2xvcjp2YXIoLS13YXJuKTtmb250LXdl
+aWdodDo3MDB9Lm11dGVke2NvbG9yOnZhcigtLW11dGVkKTtmb250LXNpemU6LjllbX0KLmdyaWR7
+ZGlzcGxheTpncmlkO2dyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoYXV0by1maXQsbWlubWF4
+KDI4MHB4LDFmcikpO2dhcDoxOHB4fS5jYXJke2JhY2tncm91bmQ6dmFyKC0tYmcpO3BhZGRpbmc6
+MTZweDtib3JkZXI6MXB4IHNvbGlkIHZhcigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo4cHh9LmNh
+cmQgaDN7bWFyZ2luLXRvcDowO2NvbG9yOiNiZmUwZmZ9CnByZXtiYWNrZ3JvdW5kOiMwYjBlMTE7
+cGFkZGluZzoxNHB4O2JvcmRlci1yYWRpdXM6NnB4O292ZXJmbG93OmF1dG87Ym9yZGVyOjFweCBz
+b2xpZCB2YXIoLS1ib3JkZXIpO21heC1oZWlnaHQ6MzIwcHh9CnNlbGVjdHtwYWRkaW5nOjhweDti
+YWNrZ3JvdW5kOnZhcigtLWJnKTtjb2xvcjp2YXIoLS10ZXh0KTtib3JkZXI6MXB4IHNvbGlkIHZh
+cigtLWJvcmRlcik7Ym9yZGVyLXJhZGl1czo2cHg7bWFyZ2luLXJpZ2h0OjhweH0KZm9vdGVye21h
+cmdpbi10b3A6MjJweDtjb2xvcjp2YXIoLS1tdXRlZCk7dGV4dC1hbGlnbjpjZW50ZXJ9Ci5wcm9q
+ZWN0e21hcmdpbi10b3A6MjJweH0ucHJvamVjdCBoM3ttYXJnaW46MCAwIDRweDtjb2xvcjojYmZl
+MGZmfQoudGFne2Rpc3BsYXk6aW5saW5lLWJsb2NrO3BhZGRpbmc6MnB4IDEwcHg7Ym9yZGVyLXJh
+ZGl1czoxMnB4O2JvcmRlcjoxcHggc29saWQgdmFyKC0tYWNjZW50KTtjb2xvcjojYmZlMGZmO2Zv
+bnQtc2l6ZTouOGVtO2ZvbnQtd2VpZ2h0OjcwMDt2ZXJ0aWNhbC1hbGlnbjoycHg7bWFyZ2luLWxl
+ZnQ6OHB4fQoudGFnLnN1Yntib3JkZXItY29sb3I6dmFyKC0tYm9yZGVyKTtjb2xvcjp2YXIoLS1t
+dXRlZCl9Ci5zZXJ2ZXJze2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0
+KGF1dG8tZml0LG1pbm1heCgyNjBweCwxZnIpKTtnYXA6MTZweDttYXJnaW4tdG9wOjEycHh9Ci5z
+ZXJ2ZXJ7YmFja2dyb3VuZDp2YXIoLS1iZyk7cGFkZGluZzoxNnB4O2JvcmRlcjoxcHggc29saWQg
+dmFyKC0tYm9yZGVyKTtib3JkZXItcmFkaXVzOjhweH0KLnNlcnZlciBoNHttYXJnaW46MCAwIDZw
+eDtmb250LXNpemU6MS4wNWVtfQouZG90e2Rpc3BsYXk6aW5saW5lLWJsb2NrO3dpZHRoOjEycHg7
+aGVpZ2h0OjEycHg7Ym9yZGVyLXJhZGl1czo1MCU7YmFja2dyb3VuZDp2YXIoLS13YXJuKTt2ZXJ0
+aWNhbC1hbGlnbjotMXB4O21hcmdpbi1yaWdodDo4cHh9Ci5kb3Qub25saW5le2JhY2tncm91bmQ6
+dmFyKC0tc3VjY2Vzcyl9LmRvdC51bnJlYWNoYWJsZXtiYWNrZ3JvdW5kOnZhcigtLWVycm9yKX0K
+LnBvcnR7Zm9udC1zaXplOjEuNmVtO2ZvbnQtd2VpZ2h0OjgwMDtjb2xvcjojYmZlMGZmfQoubWV0
+YXtjb2xvcjp2YXIoLS1tdXRlZCk7Zm9udC1zaXplOi45ZW07bGluZS1oZWlnaHQ6MS41NTttYXJn
+aW4tdG9wOjhweH0KLnN1bW1hcnl7Zm9udC1zaXplOjEuMDVlbTttYXJnaW46MTBweCAwfQouY29u
+dHJvbHN7ZGlzcGxheTpmbGV4O2dhcDoxMnB4O2FsaWduLWl0ZW1zOmNlbnRlcjtmbGV4LXdyYXA6
+d3JhcDttYXJnaW4tdG9wOjEwcHh9Cjwvc3R5bGU+CjwvaGVhZD4KPGJvZHk+CjxkaXYgY2xhc3M9
+ImNvbnRhaW5lciI+CjxkaXYgY2xhc3M9ImhlYWRlciI+PGgxPjxzcGFuIGNsYXNzPSJiYWxsIj48
+L3NwYW4+QlVHV09STEQgQWdlbnQgRGFzaGJvYXJkPC9oMT48ZGl2IGNsYXNzPSJiYWRnZSI+REJV
+RyB3aXRob3V0IHRoZSBlIMK3IEJ1Z3MgYXJlIGZyZWUgISEhPC9kaXY+PC9kaXY+CjxkaXYgY2xh
+c3M9InRhYnMiPgo8ZGl2IGNsYXNzPSJ0YWIgYWN0aXZlIiBvbmNsaWNrPSJzaG93VGFiKCdzZXJ2
+aWNlcycsZXZlbnQpIj5TZXJ2aWNlczwvZGl2Pgo8ZGl2IGNsYXNzPSJ0YWIiIG9uY2xpY2s9InNo
+b3dUYWIoJ2dvdmVybmFuY2UnLGV2ZW50KSI+R292ZXJuYW5jZTwvZGl2Pgo8ZGl2IGNsYXNzPSJ0
+YWIiIG9uY2xpY2s9InNob3dUYWIoJ2NvbW1hbmRzJyxldmVudCkiPkNvbW1hbmRzPC9kaXY+Cjxk
+aXYgY2xhc3M9InRhYiIgb25jbGljaz0ic2hvd1RhYignYWJvdXQnLGV2ZW50KSI+QWJvdXQ8L2Rp
+dj4KPC9kaXY+Cgo8c2VjdGlvbiBpZD0ic2VydmljZXMiIGNsYXNzPSJwYW5lbCBhY3RpdmUiPgo8
+aDIgaWQ9InNlcnZpY2VzLWhlYWRpbmciPlByZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUIHRo
+aXMgcHJvamVjdCdzIHRocmVlIHNlcnZlcnM8L2gyPgo8cCBjbGFzcz0ibXV0ZWQiIGlkPSJzZXJ2
+aWNlcy1pbnRybyI+VGhpcyBwYWdlIHNob3dzIG9ubHkgdGhlIHRocmVlIHNlcnZlcnMgcnVubmlu
+ZyBmcm9tIHRoaXMgcHJvamVjdC48L3A+CjxkaXYgY2xhc3M9InN1bW1hcnkiIGlkPSJzdW1tYXJ5
+Ij5DaGVja2luZyB0aGUgdGhyZWUgc2VydmVyc+KApjwvZGl2Pgo8cCBjbGFzcz0ibXV0ZWQiIGlk
+PSJzaWJsaW5nLWxpbmsiPjwvcD4KPGRpdiBjbGFzcz0iY29udHJvbHMiPgo8YnV0dG9uIG9uY2xp
+Y2s9InBvbGxBbGwoKSI+UmVmcmVzaCBub3c8L2J1dHRvbj4KPGxhYmVsIGNsYXNzPSJtdXRlZCI+
+QXV0by1yZWZyZXNoCjxzZWxlY3QgaWQ9ImludGVydmFsIiBvbmNoYW5nZT0ic2V0SW50ZXJ2YWxN
+cyh0aGlzLnZhbHVlKSI+CjxvcHRpb24gdmFsdWU9IjAiPm9mZjwvb3B0aW9uPgo8b3B0aW9uIHZh
+bHVlPSIyMDAwIj5ldmVyeSAyIHNlY29uZHM8L29wdGlvbj4KPG9wdGlvbiB2YWx1ZT0iNTAwMCIg
+c2VsZWN0ZWQ+ZXZlcnkgNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjE1MDAwIj5l
+dmVyeSAxNSBzZWNvbmRzPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9IjYwMDAwIj5ldmVyeSA2MCBz
+ZWNvbmRzPC9vcHRpb24+Cjwvc2VsZWN0PjwvbGFiZWw+CjxzcGFuIGNsYXNzPSJtdXRlZCIgaWQ9
+Imxhc3QtY2hlY2tlZCI+TGFzdCBjaGVja2VkOiDigJQ8L3NwYW4+CjwvZGl2Pgo8ZGl2IGlkPSJw
+cm9qZWN0cyI+PC9kaXY+CjxwIGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6MThweCI+
+RWxldmF0ZWQgVUNJIChlbmRpbmcgMjQpIGFuZCB0aGUgY2Fub25pY2FsIHNlcnZpY2VzIGFyZSBu
+b3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbiDigJQgdGhlIHN1cGVydmlzb3IgY2hlY2sgc3Rh
+cnRzIG5vbmUgb2YgdGhlbSBieSBkZWZhdWx0LiBzZXJ2aWNlc19tYW5pZmVzdC5qc29uLCBpbiB0
+aGUgQnVnIFdvcmxkIGJyYW5jaCBvZiBzZXNzaW9ucyB1bmRlciBjb25maWcsIHJlY29yZHMgd2hp
+Y2ggc2VydmljZXMgYXJlIGF2YWlsYWJsZSBhcyBmb3VuZGF0aW9uIHN0YWdlcyBhcnJpdmUuPC9w
+Pgo8L3NlY3Rpb24+Cgo8c2VjdGlvbiBpZD0iZ292ZXJuYW5jZSIgY2xhc3M9InBhbmVsIj4KPGgy
+PkdvdmVybmFuY2Ug4oCUIHNpbXVsYXRlZCBhZG1pbiByb2xlczwvaDI+CjxkaXYgY2xhc3M9Imdy
+aWQiPgo8ZGl2IGNsYXNzPSJjYXJkIj48aDM+U2ltdWxhdGVkIGFkbWluIHJvbGVzIOKAlCBUZWFt
+IDI3Mjg3ODwvaDM+Cjx0YWJsZT48dGhlYWQ+PHRyPjx0aD5Ob2RlPC90aD48dGg+Um9sZTwvdGg+
+PHRoPkFnZW50PC90aD48L3RyPjwvdGhlYWQ+PHRib2R5Pgo8dHI+PHRkPi1wPC90ZD48dGQ+c2lt
+dWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1wPC90ZD48L3RyPgo8dHI+PHRkPi1xPC90
+ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1xPC90ZD48L3RyPgo8dHI+
+PHRkPi1tPC90ZD48dGQ+c2ltdWxhdGVkIGFkbWluIHJvbGU8L3RkPjx0ZD5hZG1pbi1tPC90ZD48
+L3RyPgo8L3Rib2R5PjwvdGFibGU+CjxwIGNsYXNzPSJtdXRlZCI+VGhlc2UgYWRtaW4gcm9sZXMg
+YXJlIHNpbXVsYXRlZCwgZm9yIFRlYW0gMjcyODc4LCB1bnRpbCB0aGUgdHJhbnNpdGlvbiB0byBG
+SVJTVCBGT1VOREFUSU9OLiBUaGV5IGFyZSBub3QgVGVhbSAwMDAwMDAsIGFuZCBub3QgdGhlIERh
+c2hib2FyZCBTZWNyZXQgQWdlbnRzLjwvcD48L2Rpdj4KPGRpdiBjbGFzcz0iY2FyZCI+PGgzPlJl
+c2VydmVkIHBvcnRzPC9oMz4KPHRhYmxlPjx0aGVhZD48dHI+PHRoPlBvcnQ8L3RoPjx0aD5Vc2U8
+L3RoPjwvdHI+PC90aGVhZD48dGJvZHk+Cjx0cj48dGQ+MjAwMTwvdGQ+PHRkPnRpYW5nYW4tY29y
+ZTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDA0PC90ZD48dGQ+VU5FTEVWQVRFRF9VQ0ksIGNhbm9uaWNh
+bCAoc2NlbmFyaW8gdHdvOiA1MDA0IC8gNTEwNCk8L3RkPjwvdHI+Cjx0cj48dGQ+MjAwNTwvdGQ+
+PHRkPlVORUxFVkFURURfVUJJLCBjYW5vbmljYWwgKHNjZW5hcmlvIHR3bzogNTAwNSAvIDUxMDUp
+PC90ZD48L3RyPgo8dHI+PHRkPjIwMjA8L3RkPjx0ZD5FbWVyZ2VuY3kgcmVzZXJ2ZTwvdGQ+PC90
+cj4KPHRyPjx0ZD4yMDIx4oCTMjAyMzwvdGQ+PHRkPkVMRVZBVEVEX2RzYV8xLzIvMyDigJQgRGFz
+aGJvYXJkIFNlY3JldCBBZ2VudHMsIFRlYW0gMDAwMDAwIChGSVJTVCBGT1VOREFUSU9OKTwvdGQ+
+PC90cj4KPHRyPjx0ZD4yMDI0PC90ZD48dGQ+RUxFVkFURURfVUNJIChzY2VuYXJpbyB0d286IDUw
+MjQgLyA1MTI0IOKAlCBub3Qgc3RhcnRlZCBpbiBwcmUtZm91bmRhdGlvbik8L3RkPjwvdHI+Cjx0
+cj48dGQ+MjAyNTwvdGQ+PHRkPkVMRVZBVEVEX1VCSTwvdGQ+PC90cj4KPHRyPjx0ZD4yMDI2PC90
+ZD48dGQ+LmJ1Z2h1YiBvcmNoZXN0cmF0b3IsIGNhbm9uaWNhbCAoc2NlbmFyaW8gdHdvOiA1MDI2
+IGRvbWluYW50IC8gNTEyNiBzdWJzaWRpYXJ5KTwvdGQ+PC90cj4KPC90Ym9keT48L3RhYmxlPjwv
+ZGl2Pgo8L2Rpdj4KPC9zZWN0aW9uPgoKPHNlY3Rpb24gaWQ9ImNvbW1hbmRzIiBjbGFzcz0icGFu
+ZWwiPgo8aDI+Q29tbWFuZCBkaXNwYXRjaDwvaDI+CjxwIGNsYXNzPSJtdXRlZCIgaWQ9ImNvbW1h
+bmRzLWludHJvIj5Db21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yLiBOb3RoaW5nIGlzIHNlbnQgdW50aWwgeW91IHByZXNzIERpc3BhdGNoLjwvcD4KPHNl
+bGVjdCBpZD0iY21kLWFnZW50Ij4KPG9wdGlvbiB2YWx1ZT0idGlhbmdhbi1jb3JlIj50aWFuZ2Fu
+LWNvcmUgKDIwMDEpPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9ImFnZW50LWRhc2hib2FyZCI+YWdl
+bnQtZGFzaGJvYXJkPC9vcHRpb24+CjxvcHRpb24gdmFsdWU9InRoZWlhLWJsdWVwcmludCI+dGhl
+aWEtYmx1ZXByaW50PC9vcHRpb24+Cjwvc2VsZWN0Pgo8c2VsZWN0IGlkPSJjbWQtYWN0aW9uIj48
+b3B0aW9uPnJlcG9ydEhlYWx0aDwvb3B0aW9uPjxvcHRpb24+cmVzdGFydDwvb3B0aW9uPjxvcHRp
+b24+Zmx1c2hDYWNoZTwvb3B0aW9uPjxvcHRpb24+cnVuU2NlbmFyaW88L29wdGlvbj48L3NlbGVj
+dD4KPGJ1dHRvbiBvbmNsaWNrPSJkaXNwYXRjaENvbW1hbmQoKSI+RGlzcGF0Y2g8L2J1dHRvbj4K
+PHByZSBpZD0iY21kLWxvZyI+Tm8gY29tbWFuZHMgZGlzcGF0Y2hlZC48L3ByZT4KPC9zZWN0aW9u
+PgoKPHNlY3Rpb24gaWQ9ImFib3V0IiBjbGFzcz0icGFuZWwiPgo8aDI+QWJvdXQgdGhpcyBkYXNo
+Ym9hcmQ8L2gyPgo8cCBpZD0iYWJvdXQtaW50cm8iPlRoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQuPC9wPgo8cD5QcmUtZm91bmRhdGlvbiBsZWFkcyBkZXRlcm1pbmlzdGlj
+YWxseSB0byBGSVJTVCBGT1VOREFUSU9OLCB0aGVuIFNFQ09ORCBGT1VOREFUSU9OLiBGSVJTVCBG
+T1VOREFUSU9OIGlzIEFUQSB3aXRoIG9uZSB0ZWFtLCBhbmQgdGhhdCB0ZWFtIG11c3QgYmUgVGVh
+bSAwMDAwMDAuIFNFQ09ORCBGT1VOREFUSU9OIGlzIERPVUJMRV9BVEE6IFRlYW0gMDAwMDAwIHBs
+dXMgYW55IG90aGVyIHNlY29uZCB0ZWFtIGluIGFkZGl0aW9uLiBVbnRpbCB0aGVuLCBhZG1pbi1w
+LCBhZG1pbi1xIGFuZCBhZG1pbi1tIGFyZSBzaW11bGF0ZWQgYWRtaW4gcm9sZXMgZm9yIFRlYW0g
+MjcyODc4LCBhbmQgdGhlIHN1cGVydmlzb3Igc3RhcnRzIG5vbmUgb2YgdGhlIGNhbm9uaWNhbCBz
+ZXJ2aWNlcyBieSBkZWZhdWx0LjwvcD4KPHA+PHN0cm9uZz5CdWdzIGFyZSBmcmVlICEhITwvc3Ry
+b25nPiBObyBwYWlkIHBsYW4sIG5vIGNhcmQsIG5vIGNoYXJnZS4gREJVRyBpcyBzcGVsbGVkIHdp
+dGhvdXQgYW4gZS48L3A+Cjwvc2VjdGlvbj4KPGZvb3Rlcj5CVUdXT1JMRCDCtyBhZ2VudC1kYXNo
+Ym9hcmQgwrcgQnVncyBhcmUgZnJlZSAhISE8L2Zvb3Rlcj4KPC9kaXY+CjxzY3JpcHQ+Cid1c2Ug
+c3RyaWN0JzsKLyogUGVyLXByb2plY3QgY29uZmlnIGluamVjdGVkIGJ5IHRoZSBpbnN0YWxsZXIg
+KERvdWdsYXMsIDIwMjYtMTItMTgpOgogICB0aGlzIHBhZ2Ugc2hvd3MgT05MWSB0aGlzIHByb2pl
+Y3QncyB0aHJlZSBzZXJ2ZXJzLiAqLwpjb25zdCBEQVNIQk9BUkRfQ09ORklHPS8qQlVHV09STERf
+Q09ORklHX1NUQVJUKi97Im5hbWUiOiJidWd3b3JsZF9wcm9qZWN0XzAiLCJyb2xlIjoiZG9taW5h
+bnQiLCJvcmNoZXN0cmF0b3JQb3J0Ijo1MDI2LCJ1YmlQb3J0Ijo1MDA1LCJ1Y2lQb3J0Ijo1MDA0
+LCJkb21pbmFudE9yY2hlc3RyYXRvclBvcnQiOjUwMjYsInNpYmxpbmdOYW1lIjoiYnVnd29ybGRf
+cHJvamVjdF8xIiwic2libGluZ0hyZWYiOiIuLi8uLi9idWd3b3JsZF9wcm9qZWN0XzEvZGJ1Zy93
+b3Jrc3BhY2UvZGFzaGJvYXJkLmh0bWwifS8qQlVHV09STERfQ09ORklHX0VORCovOwpjb25zdCBD
+Rkc9REFTSEJPQVJEX0NPTkZJRzsKY29uc3QgUFJPSkVDVD17bmFtZTpDRkcubmFtZSxyb2xlOkNG
+Ry5yb2xlLAogbm90ZTpDRkcucm9sZT09PSdkb21pbmFudCc/J0RvbWluYW50IGluc3RhbmNlIOKA
+lCBpdHMgT3JjaGVzdHJhdG9yIGhvbGRzIEdVSURfQSBhbmQgYWxsb2NhdGVzIHBvcnRzLic6J1N1
+YnNpZGlhcnkgaW5zdGFuY2Ug4oCUIGRlZmVycyB0byB0aGUgZG9taW5hbnQgT3JjaGVzdHJhdG9y
+IGZvciBwb3J0IGFsbG9jYXRpb24uJywKIHNlcnZlcnM6WwogIHtrZXk6J29yY2gnLG5hbWU6J0J1
+Z2h1YiBPcmNoZXN0cmF0b3InLG5vZGU6Jy5idWdodWInLGVsZXZhdGlvbjonb3JjaGVzdHJhdG9y
+Jyxwb3J0OkNGRy5vcmNoZXN0cmF0b3JQb3J0LHBhdGg6Jy9idWdodWIvdjEvaGVhbHRoJ30sCiAg
+e2tleTondWJpJyxuYW1lOidVQkkgTUNQIHNlcnZlcicsbm9kZTonVUJJIG5vZGUnLGVsZXZhdGlv
+bjondW5lbGV2YXRlZCcscG9ydDpDRkcudWJpUG9ydCxwYXRoOicvaGVhbHRoJ30sCiAge2tleTon
+dWNpJyxuYW1lOidVQ0kgTUNQIHNlcnZlcicsbm9kZTonVUNJIG5vZGUgKGNsaWVudCknLGVsZXZh
+dGlvbjondW5lbGV2YXRlZCcscG9ydDpDRkcudWNpUG9ydCxwYXRoOicvaGVhbHRoJ30KIF19Owpj
+b25zdCBQUk9KRUNUUz1bUFJPSkVDVF07CmNvbnN0IEFMTD1QUk9KRUNULnNlcnZlcnMubWFwKHM9
+Pih7Li4ucyxwcm9qZWN0OlBST0pFQ1QubmFtZSxwcm9qZWN0Um9sZTpQUk9KRUNULnJvbGV9KSk7
+CmRvY3VtZW50LnRpdGxlPSdCVUdXT1JMRCDigJQgJytDRkcubmFtZSsnIERhc2hib2FyZCc7CmRv
+Y3VtZW50LmdldEVsZW1lbnRCeUlkKCdzZXJ2aWNlcy1oZWFkaW5nJykudGV4dENvbnRlbnQ9J1By
+ZS1mb3VuZGF0aW9uIElQTyByZWdpbWUg4oCUICcrQ0ZHLm5hbWUrJyAoJytDRkcucm9sZSsnKSwg
+aXRzIHRocmVlIHNlcnZlcnMnOwpkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnc2VydmljZXMtaW50
+cm8nKS50ZXh0Q29udGVudD0nTW9kdWxhciBkZXNpZ246IHRoaXMgcGFnZSBzaG93cyBvbmx5IHRo
+ZSB0aHJlZSBzZXJ2ZXJzIHJ1bm5pbmcgZnJvbSAnK0NGRy5uYW1lKycg4oCUIEJ1Z2h1YiBPcmNo
+ZXN0cmF0b3IsIHVuZWxldmF0ZWQgVUJJIE1DUCBhbmQgdW5lbGV2YXRlZCBVQ0kgTUNQLiBIZWFs
+dGggaXMgY2hlY2tlZCBpbiB5b3VyIGJyb3dzZXIgYWdhaW5zdCAxMjcuMC4wLjE7IFVOUkVBQ0hB
+QkxFIHNpbXBseSBtZWFucyB0aGF0IHNlcnZlciBpcyBub3QgcnVubmluZyBoZXJlLic7CmlmKENG
+Ry5zaWJsaW5nSHJlZil7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ3NpYmxpbmctbGluaycpLmlu
+bmVySFRNTD0nU2libGluZyBwcm9qZWN0OiA8YSBocmVmPSInK0NGRy5zaWJsaW5nSHJlZisnIiBz
+dHlsZT0iY29sb3I6I2JmZTBmZiI+JysoQ0ZHLnNpYmxpbmdOYW1lfHwnc2libGluZyBkYXNoYm9h
+cmQnKSsnIGRhc2hib2FyZDwvYT4g4oCUIGl0cyBvd24gcGFnZSBzaG93cyBpdHMgb3duIHRocmVl
+IHNlcnZlcnMuJzt9CmRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjb21tYW5kcy1pbnRybycpLnRl
+eHRDb250ZW50PSdDb21tYW5kcyBnbyB0aHJvdWdoIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVz
+dHJhdG9yIG9uIHBvcnQgJytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycuIE5vdGhpbmcg
+aXMgc2VudCB1bnRpbCB5b3UgcHJlc3MgRGlzcGF0Y2guJzsKZG9jdW1lbnQuZ2V0RWxlbWVudEJ5
+SWQoJ2Fib3V0LWludHJvJykudGV4dENvbnRlbnQ9J1RoZSBhZ2VudC1kYXNoYm9hcmQgc2Vydmlj
+ZSBmb3IgQlVHV09STEQsIHNob3dpbmcgJytDRkcubmFtZSsnICgnK0NGRy5yb2xlKycpIG9ubHk6
+IGl0cyBCdWdodWIgT3JjaGVzdHJhdG9yLCB1bmVsZXZhdGVkIFVCSSBNQ1Agc2VydmVyIGFuZCB1
+bmVsZXZhdGVkIFVDSSBNQ1Agc2VydmVyIOKAlCB0aHJlZSBzZXJ2ZXJzLCBsaXZlIG9uIHRoZSBT
+ZXJ2aWNlcyB0YWIuIFRoZSBzaWJsaW5nIHByb2plY3QgaGFzIGl0cyBvd24gZGFzaGJvYXJkIHBh
+Z2UgZm9yIGl0cyBvd24gdGhyZWUuJzsKY29uc3Qgc3RhdGU9e307IC8vIGtleSAtPiB7c3RhdHVz
+OidjaGVja2luZyd8J29ubGluZSd8J3VucmVhY2hhYmxlJyxkZXRhaWwsY2hlY2tlZEF0LG1zfQps
+ZXQgdGltZXI9bnVsbDsKCmZ1bmN0aW9uIHJlbmRlcigpewogY29uc3QgaG9zdD1kb2N1bWVudC5n
+ZXRFbGVtZW50QnlJZCgncHJvamVjdHMnKTtob3N0LmlubmVySFRNTD0nJzsKIGZvcihjb25zdCBw
+IG9mIFBST0pFQ1RTKXsKICBjb25zdCBzZWM9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7
+c2VjLmNsYXNzTmFtZT0ncHJvamVjdCc7CiAgc2VjLmlubmVySFRNTD1gPGgzPiR7cC5uYW1lfTxz
+cGFuIGNsYXNzPSJ0YWcke3Aucm9sZT09PSdzdWJzaWRpYXJ5Jz8nIHN1Yic6Jyd9Ij4ke3Aucm9s
+ZS50b1VwcGVyQ2FzZSgpfTwvc3Bhbj48L2gzPjxkaXYgY2xhc3M9Im11dGVkIj4ke3Aubm90ZX08
+L2Rpdj5gOwogIGNvbnN0IGdyaWQ9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7Z3JpZC5j
+bGFzc05hbWU9J3NlcnZlcnMnOwogIGZvcihjb25zdCBzIG9mIHAuc2VydmVycyl7CiAgIGNvbnN0
+IHN0PXN0YXRlW3Mua2V5XXx8e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tpbmfigKYn
+fTsKICAgY29uc3QgbGFiZWw9c3Quc3RhdHVzPT09J29ubGluZSc/J09OTElORSc6c3Quc3RhdHVz
+PT09J3VucmVhY2hhYmxlJz8nVU5SRUFDSEFCTEUnOidDSEVDS0lOR+KApic7CiAgIGNvbnN0IGNs
+cz1zdC5zdGF0dXM9PT0nb25saW5lJz8nb2snOnN0LnN0YXR1cz09PSd1bnJlYWNoYWJsZSc/J2Vy
+cic6J3dhcm4nOwogICBjb25zdCBjYXJkPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2Nh
+cmQuY2xhc3NOYW1lPSdzZXJ2ZXInO2NhcmQuaWQ9J2NhcmQtJytzLmtleTsKICAgY2FyZC5pbm5l
+ckhUTUw9YDxoND48c3BhbiBjbGFzcz0iZG90ICR7c3Quc3RhdHVzfSI+PC9zcGFuPiR7cy5uYW1l
+fTwvaDQ+CiAgICA8ZGl2IGNsYXNzPSJwb3J0Ij4ke3MucG9ydH08L2Rpdj4KICAgIDxkaXYgY2xh
+c3M9IiR7Y2xzfSI+JHtsYWJlbH08L2Rpdj4KICAgIDxkaXYgY2xhc3M9Im1ldGEiPiR7cy5ub2Rl
+fSDCtyAke3MuZWxldmF0aW9ufTxicj4ke3AubmFtZX0gKCR7cC5yb2xlfSk8YnI+R0VUIDEyNy4w
+LjAuMToke3MucG9ydH0ke3MucGF0aH08YnI+JHtzdC5kZXRhaWx8fCcnfSR7c3QuY2hlY2tlZEF0
+P2A8YnI+Q2hlY2tlZCAke3N0LmNoZWNrZWRBdH0ke3N0Lm1zIT1udWxsP2AgwrcgJHtzdC5tc30g
+bXNgOicnfWA6Jyd9PC9kaXY+YDsKICAgZ3JpZC5hcHBlbmRDaGlsZChjYXJkKTsKICB9CiAgc2Vj
+LmFwcGVuZENoaWxkKGdyaWQpO2hvc3QuYXBwZW5kQ2hpbGQoc2VjKTsKIH0KIGNvbnN0IG9ubGlu
+ZT1BTEwuZmlsdGVyKHM9PihzdGF0ZVtzLmtleV18fHt9KS5zdGF0dXM9PT0nb25saW5lJykubGVu
+Z3RoOwogY29uc3QgZG9uZT1BTEwuZmlsdGVyKHM9PnN0YXRlW3Mua2V5XSYmc3RhdGVbcy5rZXld
+LnN0YXR1cyE9PSdjaGVja2luZycpLmxlbmd0aDsKIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdz
+dW1tYXJ5JykuaW5uZXJIVE1MPWRvbmU8QUxMLmxlbmd0aAogID9gQ2hlY2tpbmcgdGhlIHRocmVl
+IHNlcnZlcnPigKYgKCR7ZG9uZX0gb2YgMyBhbnN3ZXJlZClgCiAgOmA8c3Ryb25nIGNsYXNzPSIk
+e29ubGluZT09PTM/J29rJzpvbmxpbmU+MD8nd2Fybic6J2Vycid9Ij4ke29ubGluZX0gb2YgMyBz
+ZXJ2ZXJzIG9ubGluZTwvc3Ryb25nPiA8c3BhbiBjbGFzcz0ibXV0ZWQiPmZvciAke0NGRy5uYW1l
+fTwvc3Bhbj5gOwp9CmFzeW5jIGZ1bmN0aW9uIHByb2JlKHVybCxvcHRzLHRpbWVvdXRNcyl7CiBj
+b25zdCBjdHJsPW5ldyBBYm9ydENvbnRyb2xsZXIoKTtjb25zdCB0PXNldFRpbWVvdXQoKCk9PmN0
+cmwuYWJvcnQoKSx0aW1lb3V0TXMpOwogdHJ5e3JldHVybiBhd2FpdCBmZXRjaCh1cmwsey4uLm9w
+dHMsc2lnbmFsOmN0cmwuc2lnbmFsLGNhY2hlOiduby1zdG9yZSd9KTt9CiBmaW5hbGx5e2NsZWFy
+VGltZW91dCh0KTt9Cn0KYXN5bmMgZnVuY3Rpb24gY2hlY2socyl7CiBjb25zdCBzdGFydGVkPXBl
+cmZvcm1hbmNlLm5vdygpO2NvbnN0IHVybD1gaHR0cDovLzEyNy4wLjAuMToke3MucG9ydH0ke3Mu
+cGF0aH1gOwogY29uc3QgZmluaXNoPShzdGF0dXMsZGV0YWlsKT0+e3N0YXRlW3Mua2V5XT17c3Rh
+dHVzLGRldGFpbCxjaGVja2VkQXQ6bmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdC
+JyksbXM6TWF0aC5yb3VuZChwZXJmb3JtYW5jZS5ub3coKS1zdGFydGVkKX07cmVuZGVyKCk7fTsK
+IHRyeXsKICBjb25zdCByZXM9YXdhaXQgcHJvYmUodXJsLHt9LDI1MDApOwogIGlmKCFyZXMub2sp
+dGhyb3cgbmV3IEVycm9yKCdIVFRQICcrcmVzLnN0YXR1cyk7CiAgbGV0IGRldGFpbD0ncmVzcG9u
+ZGluZyc7CiAgdHJ5e2NvbnN0IGQ9YXdhaXQgcmVzLmpzb24oKTtkZXRhaWw9ZC5zdGF0dXN8fGQu
+aGVhbHRofHxkLnNlcnZpY2V8fCdyZXNwb25kaW5nJzt9Y2F0Y2goZSl7Lyogbm9uLUpTT04gaGVh
+bHRoIGlzIHN0aWxsIGEgcmVzcG9uc2UgKi99CiAgZmluaXNoKCdvbmxpbmUnLGRldGFpbCk7CiB9
+Y2F0Y2goZSl7CiAgLyogQ09SUyBmYWxsYmFjazogYSBsaXZlIHNlcnZlciB3aXRob3V0IENPUlMg
+aGVhZGVycyBibG9ja3MgdGhlCiAgICAgcmVhZGFibGUgZmV0Y2ggYWJvdmUsIGJ1dCBhbiBvcGFx
+dWUgbm8tY29ycyBwcm9iZSBzdGlsbCByZXNvbHZlcy4KICAgICBBIGRlYWQgcG9ydCByZWplY3Rz
+IGJvdGguICovCiAgdHJ5e2F3YWl0IHByb2JlKHVybCx7bW9kZTonbm8tY29ycyd9LDI1MDApO2Zp
+bmlzaCgnb25saW5lJywncmVzcG9uZGluZyAob3BhcXVlIOKAlCBubyBDT1JTIGhlYWRlcnMpJyk7
+fQogIGNhdGNoKGUyKXtmaW5pc2goJ3VucmVhY2hhYmxlJywnbm90IHJ1bm5pbmcgaGVyZScpO30K
+IH0KfQphc3luYyBmdW5jdGlvbiBwb2xsQWxsKCl7CiBmb3IoY29uc3QgcyBvZiBBTEwpaWYoIXN0
+YXRlW3Mua2V5XSlzdGF0ZVtzLmtleV09e3N0YXR1czonY2hlY2tpbmcnLGRldGFpbDonY2hlY2tp
+bmfigKYnfTsKIHJlbmRlcigpOwogYXdhaXQgUHJvbWlzZS5hbGwoQUxMLm1hcChjaGVjaykpOwog
+ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2xhc3QtY2hlY2tlZCcpLnRleHRDb250ZW50PSdMYXN0
+IGNoZWNrZWQ6ICcrbmV3IERhdGUoKS50b0xvY2FsZVRpbWVTdHJpbmcoJ2VuLUdCJyk7Cn0KZnVu
+Y3Rpb24gc2V0SW50ZXJ2YWxNcyh2KXsKIGlmKHRpbWVyKWNsZWFySW50ZXJ2YWwodGltZXIpO3Rp
+bWVyPW51bGw7CiBjb25zdCBtcz1wYXJzZUludCh2LDEwKTtpZihtcz4wKXRpbWVyPXNldEludGVy
+dmFsKHBvbGxBbGwsbXMpOwp9CmZ1bmN0aW9uIHNob3dUYWIoaWQsZXZ0KXtkb2N1bWVudC5xdWVy
+eVNlbGVjdG9yQWxsKCcudGFiJykuZm9yRWFjaCh0PT50LmNsYXNzTGlzdC5yZW1vdmUoJ2FjdGl2
+ZScpKTtkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcucGFuZWwnKS5mb3JFYWNoKHA9PnAuY2xh
+c3NMaXN0LnJlbW92ZSgnYWN0aXZlJykpO2V2dC50YXJnZXQuY2xhc3NMaXN0LmFkZCgnYWN0aXZl
+Jyk7ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoaWQpLmNsYXNzTGlzdC5hZGQoJ2FjdGl2ZScpO2lm
+KGlkPT09J3NlcnZpY2VzJylwb2xsQWxsKCk7fQphc3luYyBmdW5jdGlvbiBkaXNwYXRjaENvbW1h
+bmQoKXtjb25zdCBhZ2VudD1kb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnY21kLWFnZW50JykudmFs
+dWUsYWN0aW9uPWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtYWN0aW9uJykudmFsdWUsbG9n
+PWRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdjbWQtbG9nJyk7bG9nLnRleHRDb250ZW50PSdEaXNw
+YXRjaGluZyB2aWEgZG9taW5hbnQgb3JjaGVzdHJhdG9yICgnK0NGRy5kb21pbmFudE9yY2hlc3Ry
+YXRvclBvcnQrJynigKYnO3RyeXtjb25zdCByZXM9YXdhaXQgZmV0Y2goJ2h0dHA6Ly8xMjcuMC4w
+LjE6JytDRkcuZG9taW5hbnRPcmNoZXN0cmF0b3JQb3J0KycvYWdlbnRzLycrZW5jb2RlVVJJQ29t
+cG9uZW50KGFnZW50KSsnL2NvbW1hbmQnLHttZXRob2Q6J1BPU1QnLGhlYWRlcnM6eydDb250ZW50
+LVR5cGUnOidhcHBsaWNhdGlvbi9qc29uJ30sYm9keTpKU09OLnN0cmluZ2lmeSh7YWN0aW9uLGNv
+cnJlbGF0aW9uSWQ6J2NtZC0nK0RhdGUubm93KCksdGltZXN0YW1wOm5ldyBEYXRlKCkudG9JU09T
+dHJpbmcoKX0pfSk7bG9nLnRleHRDb250ZW50PSdTdGF0dXM6ICcrcmVzLnN0YXR1cysnXG4nK2F3
+YWl0IHJlcy50ZXh0KCk7fWNhdGNoKGUpe2xvZy50ZXh0Q29udGVudD0nRXJyb3I6ICcrZS5tZXNz
+YWdlKydcbklzIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVzdHJhdG9yIHJ1bm5pbmcgb24gcG9y
+dCA1MDI2Pyc7fX0KcmVuZGVyKCk7cG9sbEFsbCgpO3NldEludGVydmFsTXMoZG9jdW1lbnQuZ2V0
+RWxlbWVudEJ5SWQoJ2ludGVydmFsJykudmFsdWUpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8
+L2h0bWw+
+Cg==
+EOF_DASHBOARD_B64_PY
+fi
+
+# Per-project dashboard (Douglas, 2026-12-18; PSP 2026-12-19): each
+# page shows only its own project's three servers, with sibling link,
+# all read from the runtime config at open time — nothing embedded.
+_DASH_NAME="$(basename "$PAIR_PARENT")"
+# B07 relative triangle: index.html lives in EVERY pair's workspace
+# (memory-wall rule, Dbug forensic ruling 2026-12-21; the scenario-
+# two parent writes it into every pair, a standalone/root pair
+# writes its own), so dashboard/tutorials always link to the index
+# beside them. Sibling dashboard hrefs still go up-and-across.
+# All hrefs relative (PSP).
+_INDEX_HREF="index.html"
+if [ "${PAIR_INDEX:-}" = "1" ]; then
+    _DASH_SIBLING="bugworld_project_1"; _DASH_HREF="../../bugworld_project_1/dbug/workspace/dashboard.html"
+elif [ -n "${PAIR_INDEX:-}" ]; then
+    _DASH_SIBLING="$TOP_FOLDER_NAME"; _DASH_HREF="../../../dbug/workspace/dashboard.html"
+else
+    _DASH_SIBLING=""; _DASH_HREF=""
+fi
+# PSP + Option B: values go to the runtime config; the relative
+# sessions path to it is baked into the dashboard page.
+write_runtime_config "$_DASH_NAME" "$_DASH_SIBLING" "$_DASH_HREF"
+python3 - "$WORKSPACE_ROOT/dashboard.html" "$_INDEX_HREF" "sessions/$GUID_BA/$ENV_VALUE/config/bugworld-runtime.js" <<'EOF_DASHCFG'
+import re, sys
+path, index_href, runtime_rel_js = sys.argv[1], sys.argv[2], sys.argv[3]
+html = open(path).read()
+# Replace the install-time injected config block (which embedded this
+# pair's name/role/ports/sibling) with runtime derivation from
+# window.BUGWORLD_RUNTIME (Option B sessions path, loaded below).
+runtime_cfg = (
+  "(function(){var r=window.BUGWORLD_RUNTIME||{};"
+  "return {name:r.name||'Bugworld',role:r.role||'',"
+  "orchestratorPort:r.orchestratorPort||0,ubiPort:r.ubiPort||0,"
+  "uciPort:r.uciPort||0,"
+  "dominantOrchestratorPort:r.dominantOrchestratorPort||r.orchestratorPort||0,"
+  "siblingName:r.siblingName||'',siblingHref:r.siblingHref||''};})()")
+html2 = re.sub(r"/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/",
+               runtime_cfg, html, flags=re.S)
+assert html2 != html, "dashboard config marker not found"
+html2 = html2.replace("config/bugworld-runtime.js", runtime_rel_js)
+if runtime_rel_js not in html2:
+    html2 = html2.replace("<script>\n'use strict';",
+        '<script src="' + runtime_rel_js + '"></script>\n<script>\n\'use strict\';', 1)
+# Canonical-table / dispatch literals naming one installation's ports:
+# make them schema-generic (year port = Bugworld year ending).
+html2 = html2.replace(
+  ".bughub orchestrator, canonical (scenario two: 5026 dominant / 5126 subsidiary)",
+  ".bughub orchestrator, canonical year port (scenario two: 50<yy> dominant / 51<yy> subsidiary, yy = Bugworld year ending)")
+html2 = html2.replace(
+  "Is the dominant Bughub Orchestrator running on port 5026?",
+  "Is the dominant Bughub Orchestrator running on its runtime-config port?")
+html = html2
+if "bugworld-triangle-nav" not in html2:
+    html2 = html2.replace("</body>", '<p id="bugworld-triangle-nav" style="margin:1rem 0"><a href="' + index_href + '">BUGWORLD Index</a> &middot; <a href="dashboard.html">Dashboard</a> &middot; <a href="tutorials.html">BUGWORLD Tutorials</a></p></body>', 1)
+# Grade 0 panel (Dbug 2026-12-19): per unelevated node show grade +
+# running/not running, probed live from /health (answering = Grade 0.2
+# activated; not answering = Grade 0.1 materialised, not running, e.g.
+# no Python yet). The recorded grade lives in the client bugbase
+# node_pts.grade. Services (Orchestrator) are NOT graded: running /
+# not running only. Static text already states Grade 0 / 0.1 / not
+# running so the page is truthful before/without JavaScript probing.
+if "grade0-panel" not in html2:
+    panel = (
+      '<section id="grade0-panel" style="margin:1rem 0;padding:1rem;border:1px solid #30363d;border-radius:10px">'
+      '<h2>Grade 0 &mdash; unelevated nodes (pre-foundation, not admin_role)</h2>'
+      '<p>Grade 0 = registered in the client bugbase; Grade 0.1 = materialised '
+      '(server.py written at its PTS) but not running; Grade 0.2 = registered + '
+      'materialised + activated (server verified running). Grades 1/2/3 are '
+      'admin_role only. Services are not graded.</p>'
+      '<p>UNELEVATED_UBI: <strong id="grade0-ubi">Grade 0.1 &mdash; not running (checking&hellip;)</strong></p>'
+      '<p>UNELEVATED_UCI: <strong id="grade0-uci">Grade 0.1 &mdash; not running (checking&hellip;)</strong></p>'
+      '<p>Orchestrator service (not graded): <strong id="grade0-orch">checking&hellip;</strong></p>'
+      '<p>If a server is not running (for example Python is not installed yet), '
+      'the node stays safely at Grade 0.1. See <a href="tutorials.html">BUGWORLD '
+      'Tutorials</a> &mdash; Grade 0 / no Python / opening a terminal &mdash; for '
+      'copy-paste next steps.</p>'
+      '<script>(function(){'
+      'async function probe(port,path){if(!port)return false;try{var r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){try{await fetch("http://127.0.0.1:"+port+path,{mode:"no-cors"});return true;}catch(e2){return false;}}}'
+      'async function node(id,port){var el=document.getElementById(id);if(!el)return;'
+      'el.textContent=(await probe(port,"/health"))?"Grade 0.2 \u2014 running (activated, health verified)":"Grade 0.1 \u2014 not running (materialised; see tutorials.html)";}'
+      'async function svc(id,port){var el=document.getElementById(id);if(!el)return;'
+      'el.textContent=(await probe(port,"/bughub/v1/health"))?"running":"not running";}'
+      'var R=window.BUGWORLD_RUNTIME||{};'
+      'function refresh(){node("grade0-ubi",R.ubiPort||(R.ports&&R.ports.unelevated_ubi));node("grade0-uci",R.uciPort||(R.ports&&R.ports.unelevated_uci));svc("grade0-orch",R.orchestratorPort||(R.ports&&R.ports.orchestrator)||R.dominantOrchestratorPort||(R.instances&&R.instances[0]&&R.instances[0].orchestrator_port));}'
+      'refresh();setInterval(refresh,5000);})();</script></section>')
+    html2 = html2.replace("</body>", panel + "</body>", 1)
+open(path, "w").write(html2)
+print("OK dashboard: ports/name/role from " + runtime_rel_js + " at runtime (Option B sessions path baked in)")
+EOF_DASHCFG
+log_ok "Dashboard written (per-project, own three servers): $WORKSPACE_ROOT/dashboard.html"
+write_tutorials_page "$WORKSPACE_ROOT/tutorials.html" "$_INDEX_HREF"
+
 log_section "Writing the safety journal (a note of what this run did, so it can be undone if needed)"
 mkdir -p "$(dirname "$JOURNAL_PATH")"
 write_journal "in_progress" "$BUGHUB_CREATED" false false false
 log_ok "Safety journal written: $JOURNAL_PATH"
 
 log_section "Making the locked vault for your secret codes, and the public record (which holds only your public tenancy code)"
-# Master vault, schema v2 (port of initialize_ipo_regime.ps1; filename A-06).
+# Master vault, schema v3 (Dbug 2026-12-21 evening: explicit
+# bugworld_year plus safety_lock/bug_switch Booleans, both true;
+# protocol_version retained for compatibility; no GUID_D/E/F yet).
 write_new_file "$MASTER_VAULT_PATH" 1 <<EOF_VAULT
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "created_at": "$TIMESTAMP_ISO",
   "GUID_A": "$GUID_A",
   "GUID_B": "$GUID_B",
@@ -2315,6 +5548,9 @@ write_new_file "$MASTER_VAULT_PATH" 1 <<EOF_VAULT
   "GUID_BA": "$GUID_BA",
   "GUID_CA": "$GUID_CA",
   "environment": "$ENV_VALUE",
+  "bugworld_year": $BUGWORLD_YEAR,
+  "safety_lock": true,
+  "bug_switch": true,
   "protocol_version": "$PROTOCOL_VERSION",
   "client_user_name": "$USER_NAME_JSON",
   "client_profile_schema_version": 1,
@@ -2346,7 +5582,12 @@ EOF_GUIDCA
 
 # Peer-channel identity, schema v2 (port of initialize_ipo_regime.ps1).
 # Placed in the BA session config per the scaffold (A-07, OPEN-05).
-# listen_port 0 and peer_mode_enabled false: peer mode is disabled.
+# listen_port is the real (DBPA-resolved) unelevated UBI port;
+# peer_mode_enabled false: peer mode is disabled. dbug_root is
+# RELATIVE (Dbug forensic ruling 2026-12-21): identity.json sits in
+# dbug/workspace/sessions/<GUID_BA>/<ENV>/config, five levels below
+# dbug/, so "../../../../.." resolves to dbug/ in any transplant.
+# (The safety journal's dbug_root is unchanged - not ruled.)
 write_new_file "$IDENTITY_PATH" 0 <<EOF_IDENTITY
 {
   "schema_version": 2,
@@ -2355,16 +5596,16 @@ write_new_file "$IDENTITY_PATH" 0 <<EOF_IDENTITY
   "guid_ca": "$GUID_CA",
   "environment": "$ENV_VALUE",
   "protocol_version": "$PROTOCOL_VERSION",
-  "dbug_root": "$DBUG_ROOT",
+  "dbug_root": "../../../../..",
   "listen_host": "127.0.0.1",
-  "listen_port": 0,
+  "listen_port": $UBI_PORT,
   "peer_mode_enabled": false,
   "created_at": "$TIMESTAMP_ISO",
   "updated_at": "$TIMESTAMP_ISO"
 }
 EOF_IDENTITY
 
-log_section "Making your profile and the empty checklist"
+log_section "Making your profile and the checklist"
 # Client profile, schema v1 (port of initialize_ipo_regime.ps1).
 write_new_file "$CLIENT_PROFILE_PATH" 0 <<EOF_PROFILE
 {
@@ -2381,11 +5622,15 @@ write_new_file "$CLIENT_PROFILE_PATH" 0 <<EOF_PROFILE
 }
 EOF_PROFILE
 
-# Empty IPO validator (port of initialize_ipo_regime.ps1: empty content).
-# The scaffold places ata_state.json in BOTH session configs.
+# IPO validator / ATA state (Dbug forensic ruling 2026-12-21):
+# ata_state.json holds {} (valid empty JSON object), not zero bytes;
+# its EXISTENCE is the pre-foundation marker. The scaffold places
+# ata_state.json in BOTH session configs.
 write_new_file "$IPO_VALIDATOR_BA_PATH" 0 <<'EOF_ATA_BA'
+{}
 EOF_ATA_BA
 write_new_file "$IPO_VALIDATOR_CA_PATH" 0 <<'EOF_ATA_CA'
+{}
 EOF_ATA_CA
 log_ok "Done: your tenancy's folders, secret codes and profile are made. Next: the control service's folders and files."
 
@@ -2399,8 +5644,7 @@ log_ok "Done: your tenancy's folders, secret codes and profile are made. Next: t
 #   runtime/initialize-bugbase.json (ports of initialize_bughub.ps1)
 #   runtime/seed-ipo-bootstrap-lease.js (NEW in v2: seeds the 5005 lease)
 #   runtime/record-pts.js (NEW in v2: records the PTS in node_pts)
-#   src/service.manifest.json, src/package.json, src/config/defaults.json,
-#   src/config.js, src/database.js, src/logger.js, src/portAllocator.js,
+#   src/service.manifest.json, src/package.json, src/config.js, src/database.js, src/logger.js, src/portAllocator.js,
 #   src/routes/*.js, src/serviceFactory.js, src/main.js
 #   (ports of build_bughub_orchestrator.ps1; adaptations A-01/A-02/A-03)
 #   NOTE: the scaffold says src/main.ts (OPEN-03); this draft writes
@@ -2415,7 +5659,6 @@ make_dir "$BUGHUB_RUNTIME_ROOT"
 make_dir "$BUGHUB_ARCHIVE_ROOT"
 make_dir "$BUGHUB_ARCHIVE_DOWNLOADS_ROOT"
 make_dir "$BUGHUB_SRC_ROOT"
-make_dir "$BUGHUB_SRC_CONFIG_ROOT"
 make_dir "$BUGHUB_SRC_ROUTES_ROOT"
 make_dir "$BUGHUB_SRC_ARCHIVE_ROOT"
 
@@ -2442,7 +5685,7 @@ write_new_file "$BUGHUB_CONFIG_PATH" 0 <<EOF_BUGHUBJSON
     "year_port": $BUGWORLD_YEAR,
     "rollover": {
       "new_year_port": 2027,
-      "iso_instant": "2027-02-06T15:56:07.253204Z",
+      "iso_instant": "2027-02-06T15:56:07.253000Z",
       "prior_year_port": 2026, "fork_mode": "$FORK_MODE",
       "source": "local_config",
       "grace_days": 7
@@ -2471,7 +5714,7 @@ write_new_file "$BUGHUB_CONFIG_PATH" 0 <<EOF_BUGHUBJSON
     "orchestrator_port": $ORCHESTRATOR_PORT,
     "unelevated_ubi_port": $UBI_PORT,
     "dbpa_bump": 10000, "bugworld_year": $BUGWORLD_YEAR, "orchestrator_year_ending": ${ORCH_YEAR_ENDING:-26},
-    "cells": {"direction": "downward", "max_cells": 6, "tens_digits": [9,8,7,6,5,4], "zero_port_reserved": true},
+    "cells": {"direction": "downward", "max_cells": 5, "tens_digits": [9,8,7,6,5], "zero_port_reserved": true},
     "secondary_lease_range_start": null,
     "secondary_lease_range_end": null,
     "unpromoted_uci_port": 2004,
@@ -2621,6 +5864,11 @@ CREATE TABLE IF NOT EXISTS node_pts (
     pts_path TEXT NOT NULL UNIQUE,
     materialization_state TEXT NOT NULL DEFAULT 'not_materialized' CHECK (materialization_state IN ('not_materialized', 'materialized', 'materialization_failed')),
     materialized_at TEXT,
+    grade TEXT NOT NULL DEFAULT '0',
+    node_role TEXT,
+    elevation TEXT NOT NULL DEFAULT 'unelevated',
+    grade_checked_at TEXT,
+    grade_evidence TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
@@ -2791,9 +6039,13 @@ try {
 }
 EOF_INITJS
 
-# Initializer config — port of New-BughubConfigFile (initialize_bughub.ps1),
+# Initializer config - port of New-BughubConfigFile (initialize_bughub.ps1),
 # with databasePath under db/ (A-04) instead of the .bughub root.
-write_new_file "$INITIALIZER_CONFIG_PATH" 0 <<EOF_INITJSON
+# One-shot helper input (2026-12-21): written fresh every run (parity
+# with the .ps1 Write-TextFile; a stale copy must never be reused)
+# and deleted once the database step below has succeeded.
+mkdir -p "$(dirname "$INITIALIZER_CONFIG_PATH")"
+cat > "$INITIALIZER_CONFIG_PATH" <<EOF_INITJSON
 {
   "databasePath": "$BUGHUB_DB_PATH",
   "schemaPath": "$SCHEMA_PATH",
@@ -2810,7 +6062,7 @@ log_section "Writing the bootstrap-lease seeder and the PTS recorder"
 # row for cell 5000-5009 (mode ipo_bootstrap), one allocation row for
 # port 5005, and one lifecycle_events row. Idempotent: if port 5005
 # already holds an active lease, it leaves it alone.
-write_new_file "$SEED_SCRIPT_PATH" 0 <<'EOF_SEEDJS'
+write_generated_file "$SEED_SCRIPT_PATH" <<'EOF_SEEDJS'
 'use strict';
 
 // seed-ipo-bootstrap-lease.js — NEW in v2.
@@ -2892,24 +6144,39 @@ ensureColumn(database, 'bugworld_instances', 'registered_at', 'TEXT');
 ensureColumn(database, 'bugworld_instances', 'last_heartbeat_at', 'TEXT');
 ensureColumn(database, 'bugworld_instances', 'deregistered_at', 'TEXT');
 
-const existing = database.prepare(`
-    SELECT allocation_id, block_id
-    FROM port_allocations
-    WHERE port = ?
-      AND lease_state = 'active'
-`).get(config.ubiPort);
-
-if (existing) {
-    console.log('WARN Port ' + config.ubiPort + ' already has an active lease (block ' + existing.block_id + '); leaving it alone.');
+// RUN4 (2026-12-20): seed BOTH bootstrap leases - unelevated UBI
+// (canonical 2005 / ending 05) and unelevated UCI (canonical 2004 /
+// ending 04, config.uciPort, default ubiPort-1) - in the same cell
+// block. Idempotent per port: an existing active lease is left alone
+// and only the missing port is seeded.
+const seedPorts = [
+    { port: Number(config.ubiPort), service: 'ubi-bootstrap', label: 'UBI' },
+    { port: Number(config.uciPort || (Number(config.ubiPort) - 1)), service: 'uci-bootstrap', label: 'UCI' }
+].filter((entry, index, all) => entry.port > 0 && all.findIndex(e => e.port === entry.port) === index);
+const existingByPort = new Map();
+for (const entry of seedPorts) {
+    const row = database.prepare(`
+        SELECT allocation_id, block_id
+        FROM port_allocations
+        WHERE port = ?
+          AND lease_state = 'active'
+    `).get(entry.port);
+    if (row) {
+        existingByPort.set(entry.port, row);
+        console.log('WARN Port ' + entry.port + ' (' + entry.label + ') already has an active lease (block ' + row.block_id + '); leaving it alone.');
+    }
+}
+const missingPorts = seedPorts.filter(entry => !existingByPort.has(entry.port));
+if (!missingPorts.length) {
     database.close();
     process.exit(0);
 }
-
 const now = new Date().toISOString();
-const blockId = crypto.randomUUID();
-
+let blockId = null;
+for (const row of existingByPort.values()) { if (row.block_id) { blockId = row.block_id; break; } }
+const reuseBlock = Boolean(blockId);
+if (!blockId) blockId = crypto.randomUUID();
 database.exec('BEGIN');
-
 try {
     database.prepare(`
         INSERT OR IGNORE INTO bugworld_instances (
@@ -2919,60 +6186,50 @@ try {
             created_at, updated_at, registered_at, last_heartbeat_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'registered', 'unknown', ?, ?, ?, ?)
     `).run(
-        config.instanceId,
-        config.instanceName,
-        config.rootPath,
-        config.workspaceRoot,
-        config.guidBa,
-        config.guidCa,
-        config.protocolVersion,
-        now, now, now, now
+        config.instanceId, config.instanceName, config.rootPath,
+        config.workspaceRoot, config.guidBa, config.guidCa,
+        config.protocolVersion, now, now, now, now
     );
-
-    // Reuse the existing row if this root path was already registered
-    // (a re-run, or a database from an earlier install).
     const instanceRow = database.prepare(`
-        SELECT instance_id
-        FROM bugworld_instances
-        WHERE root_path = ?
+        SELECT instance_id FROM bugworld_instances WHERE root_path = ?
     `).get(config.rootPath);
-
     const instanceId = instanceRow.instance_id;
-
-    database.prepare(`
-        INSERT INTO port_allocation_blocks (
-            block_id, instance_id, start_port, end_port,
-            service_count, allocation_mode, lease_state, allocated_at
-         ) VALUES (?, ?, ?, ?, 1, 'ipo_bootstrap', 'active', ?)
-    `).run(blockId, instanceId, Math.floor(config.ubiPort/10)*10, Math.floor(config.ubiPort/10)*10+9, now);
-
-    database.prepare(`
-        INSERT INTO port_allocations (
-            allocation_id, instance_id, service_name, port, protocol,
-            allocation_mode, lease_state, allocated_at, block_id
-        ) VALUES (?, ?, 'ubi-bootstrap', ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
-    `).run(crypto.randomUUID(), instanceId, config.ubiPort, now, blockId);
-
+    if (!reuseBlock) {
+        const cellStart = Math.floor(seedPorts[0].port / 10) * 10;
+        database.prepare(`
+            INSERT INTO port_allocation_blocks (
+                block_id, instance_id, start_port, end_port,
+                service_count, allocation_mode, lease_state, allocated_at
+            ) VALUES (?, ?, ?, ?, ?, 'ipo_bootstrap', 'active', ?)
+        `).run(blockId, instanceId, cellStart, cellStart + 9, seedPorts.length, now);
+    }
+    for (const entry of missingPorts) {
+        database.prepare(`
+            INSERT INTO port_allocations (
+                allocation_id, instance_id, service_name, port, protocol,
+                allocation_mode, lease_state, allocated_at, block_id
+            ) VALUES (?, ?, ?, ?, 'tcp', 'ipo_bootstrap', 'active', ?, ?)
+        `).run(crypto.randomUUID(), instanceId, entry.service, entry.port, now, blockId);
+    }
     database.prepare(`
         INSERT INTO lifecycle_events (
             event_id, instance_id, event_type, event_status, payload_json, created_at
         ) VALUES (?, ?, 'ipo_bootstrap_lease_seeded', 'recorded', ?, ?)
     `).run(
-        crypto.randomUUID(),
-        instanceId,
-        JSON.stringify({ block_id: blockId, port: config.ubiPort, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
+        crypto.randomUUID(), instanceId,
+        JSON.stringify({ block_id: blockId, ports: missingPorts.map(e => e.port), ubi_port: seedPorts[0].port, uci_port: seedPorts.length > 1 ? seedPorts[1].port : null, pair_index: config.pairIndex, fork_mode: config.forkMode, allocation_mode: 'ipo_bootstrap' }),
         now
     );
-
     database.exec('COMMIT');
 }
 catch (error) {
     database.exec('ROLLBACK');
     fail(error.message);
 }
-
-ok('IPO bootstrap lease seeded for port ' + config.ubiPort + ' (block ' + blockId + ').');
-info('Port ' + config.ubiPort + ' is held for the UBI server.');
+for (const entry of missingPorts) {
+    ok('IPO bootstrap lease seeded for ' + entry.label + ' port ' + entry.port + ' (block ' + blockId + ').');
+    info('Port ' + entry.port + ' is held for the unelevated ' + entry.label + ' server.');
+}
 database.close();
 EOF_SEEDJS
 
@@ -2981,76 +6238,70 @@ EOF_SEEDJS
 # path is already recorded, it leaves it alone. mcp_activations is
 # recorded by server.py itself on bind, with heartbeat (OPEN-28
 # resolved 2026-12-16), not here.
-write_new_file "$RECORD_PTS_SCRIPT_PATH" 0 <<'EOF_RECORDPTSJS'
+write_generated_file "$RECORD_PTS_SCRIPT_PATH" <<'EOF_RECORDPTSJS'
 'use strict';
-
-// record-pts.js — NEW in v2.
-//
-// Records the materialized UBI Path To Server (PTS) in the node_pts
-// table of the machine database (OPEN-15, partial).
-//
-// Idempotent: if the PTS path is already recorded, the script leaves
-// it alone and exits 0.
-//
-// mcp_activations is recorded by server.py itself on bind, with a
-// 2-second heartbeat (OPEN-28 resolved 2026-12-16), not here.
-//
+// record-pts.js — records an unelevated node's PTS + Grade 0 state in
+// node_pts (OPEN-15 partial; Grade 0 Dbug 2026-12-19). Idempotent
+// upsert by pts_path: re-recording updates grade/materialisation
+// instead of leaving a stale row. Migration: ALTER TABLE adds grade /
+// node_role / elevation / grade_checked_at / grade_evidence when an
+// older node_pts table already exists. Grade is TEXT: '0' registered,
+// '0.1' materialised, '0.2' activated+verified running. Grades 1/2/3
+// are admin_role only and are never written here.
 // Usage: node record-pts.js <config.json>
 // Config: databasePath, instanceId, nodeBaseName, nodeClassification,
-// ptsPath.
-
+// ptsPath, ptsType ('UBI'|'UCI'), nodeRole, grade, gradeEvidence.
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
-
-function fail(message) { console.error('FATAL ' + message); process.exit(1); }
-
+function fail(m){ console.error('FATAL '+m); process.exit(1); }
 const configPath = process.argv[2];
-
 if (!configPath) fail('Configuration path was not supplied.');
-if (!fs.existsSync(configPath)) fail('Configuration file not found: ' + configPath);
-
-const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-
-for (const key of ['databasePath', 'instanceId', 'nodeBaseName', 'nodeClassification', 'ptsPath']) {
-    if (!config[key]) fail('Configuration is missing ' + key + '.');
-}
-
-const database = new DatabaseSync(config.databasePath);
-
-database.exec('PRAGMA foreign_keys = ON;');
-
-const existing = database.prepare(`
-    SELECT pts_id
-    FROM node_pts
-    WHERE pts_path = ?
-`).get(config.ptsPath);
-
-if (existing) {
-    console.log('WARN PTS already recorded: ' + config.ptsPath);
-    database.close();
-    process.exit(0);
-}
-
+if (!fs.existsSync(configPath)) fail('Configuration file not found: '+configPath);
+const config = JSON.parse(fs.readFileSync(configPath,'utf8'));
+for (const k of ['databasePath','instanceId','nodeBaseName','nodeClassification','ptsPath'])
+  if (!config[k]) fail('Configuration is missing '+k+'.');
+const ptsType = config.ptsType || 'UBI';
+const grade = String(config.grade ?? '0.1');
+if (!['0','0.1','0.2'].includes(grade)) fail('Grade 0 family only here (0, 0.1, 0.2); got '+grade);
+const matState = grade === '0' ? 'not_materialized' : 'materialized';
 const now = new Date().toISOString();
-
-database.prepare(`
-    INSERT INTO node_pts (
-        pts_id, instance_id, node_base_name, node_classification,
-        pts_type, pts_path, materialization_state, materialized_at,
-        created_at, updated_at
-    ) VALUES (?, ?, ?, ?, 'UBI', ?, 'materialized', ?, ?, ?)
-`).run(
-    crypto.randomUUID(),
-    config.instanceId,
-    config.nodeBaseName,
-    config.nodeClassification,
-    config.ptsPath,
-    now, now, now
-);
-
-console.log('OK PTS recorded: ' + config.ptsPath);
-database.close();
+const db = new DatabaseSync(config.databasePath);
+db.exec('PRAGMA foreign_keys = ON;');
+const cols = db.prepare("PRAGMA table_info(node_pts)").all().map(r=>r.name);
+for (const [name,def] of [['grade',"TEXT NOT NULL DEFAULT '0'"],['node_role','TEXT'],
+    ['elevation',"TEXT NOT NULL DEFAULT 'unelevated'"],['grade_checked_at','TEXT'],['grade_evidence','TEXT']])
+  if (!cols.includes(name)) db.exec(`ALTER TABLE node_pts ADD COLUMN ${name} ${def}`);
+// Repair/overwrite (RUN4): resolve fresh run instanceId to the
+// existing instance row reused by root_path (seed), else node_pts FK fails.
+let resolvedInstanceId = config.instanceId;
+try {
+  const instCols = db.prepare('PRAGMA table_info(bugworld_instances)').all();
+  if (instCols.length && !db.prepare('SELECT instance_id FROM bugworld_instances WHERE instance_id=?').get(config.instanceId)) {
+    let row = null;
+    if (config.rootPath) row = db.prepare('SELECT instance_id FROM bugworld_instances WHERE root_path=?').get(config.rootPath);
+    if (!row) row = db.prepare('SELECT instance_id FROM bugworld_instances ORDER BY created_at LIMIT 1').get();
+    if (row) resolvedInstanceId = row.instance_id;
+  }
+} catch (e) { }
+const existing = db.prepare('SELECT pts_id FROM node_pts WHERE pts_path = ?').get(config.ptsPath);
+if (existing) {
+  db.prepare(`UPDATE node_pts SET grade=?, node_role=?, elevation='unelevated',
+    materialization_state=?, materialized_at=CASE WHEN ?='materialized' THEN COALESCE(materialized_at,?) ELSE materialized_at END,
+    grade_checked_at=?, grade_evidence=?, updated_at=? WHERE pts_path=?`)
+    .run(grade, config.nodeRole||null, matState, matState, now, now, config.gradeEvidence||null, now, config.ptsPath);
+  console.log(`OK PTS grade updated: ${ptsType} grade ${grade} ${config.ptsPath}`);
+} else {
+  db.prepare(`INSERT INTO node_pts (pts_id, instance_id, node_base_name, node_classification,
+      pts_type, pts_path, materialization_state, materialized_at, grade, node_role,
+      elevation, grade_checked_at, grade_evidence, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(crypto.randomUUID(), resolvedInstanceId, config.nodeBaseName, config.nodeClassification,
+      ptsType, config.ptsPath, matState, matState==='materialized'?now:null, grade,
+      config.nodeRole||null, 'unelevated', now, config.gradeEvidence||null, now, now);
+  console.log(`OK PTS recorded: ${ptsType} grade ${grade} ${config.ptsPath}`);
+}
+db.close();
 EOF_RECORDPTSJS
 
 log_section "Setting up the control service's database"
@@ -3061,8 +6312,17 @@ if [ ! -e "$BUGHUB_DB_PATH" ]; then
 else
     log_warn "Database already exists: $BUGHUB_DB_PATH"
 fi
+# One-shot helper input cleanup (2026-12-21): initialize-bugbase.json
+# holds absolute paths and is only an input to the helper above, so
+# it is deleted once that step has succeeded (or was not needed). On
+# failure log_fatal exits first and the file remains for diagnosis;
+# a retry rewrites it fresh. Same rule for the seed/record-pts
+# inputs below. delete-in-progress.json is NOT one-shot installer
+# input: it is the delete marker supervise honours, semantics
+# unchanged.
+rm -f -- "$INITIALIZER_CONFIG_PATH"
 
-log_section "Recording the bootstrap lease for port $UBI_PORT"
+log_section "Recording the bootstrap leases for UBI port $UBI_PORT and UCI port $((UBI_PORT - 1)) (canonical 2004)"
 # The prior lease agreement for the UBI bootstrap port, hard-coded into
 # the machine database from the beginning (Douglas's ruling 2026-12-07
 # ~21:22 GMT; v2 working draft: "UBI on the leased 5005"). The seed
@@ -3080,13 +6340,15 @@ cat > "$SEED_CONFIG_PATH" <<EOF_SEEDJSON
   "guidCa": "$GUID_CA",
   "protocolVersion": "$PROTOCOL_VERSION",
   "ubiPort": $UBI_PORT,
+  "uciPort": $((UBI_PORT - 1)),
   "pairIndex": ${PAIR_INDEX:-null},
   "forkMode": "$FORK_MODE"
 }
 EOF_SEEDJSON
 chmod 600 "$SEED_CONFIG_PATH"
 node "$SEED_SCRIPT_PATH" "$SEED_CONFIG_PATH" || log_fatal "The bootstrap lease for port $UBI_PORT could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help."
-log_ok "Bootstrap lease recorded for port $UBI_PORT."
+rm -f -- "$SEED_CONFIG_PATH"
+log_ok "Bootstrap leases recorded for UBI port $UBI_PORT and UCI port $((UBI_PORT - 1)) (one-shot seed input deleted)."
 
 # Hierarchy declaration in bugbase.db (design decision, NOT confirmed):
 # this pair's role/rank/dominant/parent plus the canonical services map
@@ -3136,6 +6398,11 @@ if [ ! -e "$SESSION_DB_PATH" ]; then
 else
     log_warn "Session database already exists: $SESSION_DB_PATH"
 fi
+# Bugworld-fork state (Dbug 2026-12-21 evening): year + safety lock +
+# bug switch live on the Bugworld side, so a client reset cannot lose
+# them. Idempotent singleton row; initialize records both switches on.
+node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.argv[1]);const year=Number(process.argv[2]);db.exec('CREATE TABLE IF NOT EXISTS bugworld_state (id INTEGER PRIMARY KEY CHECK (id = 1), bugworld_year INTEGER NOT NULL, safety_lock INTEGER NOT NULL CHECK (safety_lock IN (0,1)), bug_switch INTEGER NOT NULL CHECK (bug_switch IN (0,1)), recorded_at TEXT NOT NULL)');const cols=db.prepare('PRAGMA table_info(bugworld_state)').all().map(r=>r.name);for(const [n,d] of [['bugworld_year','INTEGER NOT NULL DEFAULT 2026'],['safety_lock','INTEGER NOT NULL DEFAULT 1'],['bug_switch','INTEGER NOT NULL DEFAULT 1'],['recorded_at','TEXT NOT NULL DEFAULT \'\'']]){if(!cols.includes(n))db.exec('ALTER TABLE bugworld_state ADD COLUMN '+n+' '+d);}db.prepare('INSERT OR REPLACE INTO bugworld_state (id,bugworld_year,safety_lock,bug_switch,recorded_at) VALUES (1,?,1,1,?)').run(year,new Date().toISOString());db.close();" "$SESSION_DB_PATH" "$BUGWORLD_YEAR" || log_fatal "Bugworld state could not be recorded in $SESSION_DB_PATH."
+log_ok "Bugworld state recorded (year $BUGWORLD_YEAR, safety_lock on, bug_switch on): $SESSION_DB_PATH"
 
 log_section "Writing the control service's description file"
 # service.manifest.json — port of build_bughub_orchestrator.ps1, adapted:
@@ -3156,29 +6423,22 @@ write_new_file "$BUGHUB_SRC_ROOT/service.manifest.json" 0 <<'EOF_MANIFEST'
   "language": "javascript",
   "entry": "main.js",
   "listen_host": "127.0.0.1",
-  "listen_port": 2026,
+  "listen_port": null,
+  "listen_port_source": "PSP cascade/runtime config: .bughub/config/bughub.json control.listen_port (dbug/workspace/sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json ports.orchestrator)",
   "port_class": "machine_control_plane",
   "health_path": "/bughub/v1/health",
   "api_prefix": "/bughub/v1",
   "database": {
     "scope": "machine",
-    "path": "$HOME/.bughub/db/bugbase.db",
+    "path": "../db/bugbase.db",
+    "path_source": "relative to this manifest (src/); PSP cascade derives the pair root",
     "driver": "node:sqlite"
   },
   "logging": "winston-daily-rotate",
   "dependencies": []
 }
 EOF_MANIFEST
-if [ "$_manifest_existed" = "false" ]; then
-    python3 - "$BUGHUB_SRC_ROOT/service.manifest.json" "$BUGHUB_DB_ROOT/bugbase.db" "$ORCHESTRATOR_PORT" <<'EOF_MANIFESTFIX'
-import json, sys
-path, dbpath, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
-data = json.load(open(path, encoding='utf-8'))
-data['listen_port'] = port
-data['database']['path'] = dbpath
-json.dump(data, open(path, 'w', encoding='utf-8'), indent=2)
-EOF_MANIFESTFIX
-fi
+# PSP: manifest stays generic (no port/absolute path written into it).
 
 log_section "Writing the control service's package list"
 # package.json — port of build_bughub_orchestrator.ps1, adapted (A-02):
@@ -3201,38 +6461,15 @@ write_new_file "$BUGHUB_SRC_ROOT/package.json" 0 <<'EOF_PACKAGE'
 }
 EOF_PACKAGE
 
-log_section "Writing the control service's default settings"
-# config/defaults.json — port of build_bughub_orchestrator.ps1, adapted:
-# listen_port 19001 -> 2026 (A-01).
-write_new_file "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" 0 <<'EOF_DEFAULTS'
-{
-  "listen_host": "127.0.0.1",
-  "listen_port": 2026,
-  "api_prefix": "/bughub/v1",
-  "secondary_lease_range_start": 5000,
-  "secondary_lease_range_end": 5999,
-  "allocation_modes": {
-    "100x10": 10,
-    "10x100": 100,
-    "1x1000": 1000
-  }
-}
-EOF_DEFAULTS
-python3 - "$BUGHUB_SRC_CONFIG_ROOT/defaults.json" "$ORCHESTRATOR_PORT" "$UBI_PORT" "${PAIR_INDEX:-}" "${SENIORITY:-root}" "$HIERARCHY_ROLE" "$SENIORITY_RANK" "$DOMINANT_BUGHUB_ROOT" "$DOMINANT_ORCHESTRATOR_PORT" <<'EOF_DEFAULTSFIX'
-import json, sys
-path, orch, ubi, pair, seniority = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5]
-role, rank, dom_root, dom_port = sys.argv[6], int(sys.argv[7]), sys.argv[8], sys.argv[9]
-data = {"listen_host": "127.0.0.1", "listen_port": orch, "orchestrator_port": orch,
-        "unelevated_ubi_port": ubi, "pair_index": int(pair) if pair else None,
-        "seniority": seniority, "hierarchy_role": role, "seniority_rank": rank,
-        "central_hub": role == "dominant", "dominant_bughub_root": dom_root,
-        "dominant_orchestrator_port": int(dom_port) if dom_port else None,
-        "api_prefix": "/bughub/v1",
-        "secondary_lease_range_start": None, "secondary_lease_range_end": None,
-        "allocation_modes": {"6x9": 54}, "max_cells_per_instance": 6,
-        "cell_tens_digits_downward": [9,8,7,6,5,4], "usable_ports_per_cell": 9}
-json.dump(data, open(path, 'w', encoding='utf-8'), indent=2)
-EOF_DEFAULTSFIX
+# defaults.json removed (Dbug 2026-12-21 evening): it was a stale
+# duplicate; only allocation_modes was read, now derived in config.js
+# from portAllocator constants. Remove a stale copy left by an
+# old-layout install, and src/config only if it is then empty.
+if [ -f "$BUGHUB_SRC_ROOT/config/defaults.json" ]; then
+    rm -f -- "$BUGHUB_SRC_ROOT/config/defaults.json"
+    log_ok "Stale src/config/defaults.json removed (allocation_modes now derived from portAllocator constants)."
+fi
+rmdir "$BUGHUB_SRC_ROOT/config" 2>/dev/null || true
 
 log_section "Writing the control service's settings reader"
 # src/config.js — port of build_bughub_orchestrator.ps1, adapted (A-02, A-03):
@@ -3246,11 +6483,12 @@ log_section "Writing the control service's settings reader"
 # must still name the right folder. The .ps1 does the same .Replace.
 _configjs_existed=false
 [ -e "$BUGHUB_SRC_ROOT/config.js" ] && _configjs_existed=true
-write_new_file "$BUGHUB_SRC_ROOT/config.js" 0 <<'EOF_CONFIGJS'
+write_generated_file "$BUGHUB_SRC_ROOT/config.js" <<'EOF_CONFIGJS'
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { ALLOCATION_MODE, MAX_SERVICES_PER_INSTANCE } = require('./portAllocator');
 
 function readJsonFile(filePath) {
     if (!fs.existsSync(filePath)) {
@@ -3260,18 +6498,102 @@ function readJsonFile(filePath) {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
+// PSP cascade (Portable Services Principle of Bugworld): this file is
+// generic. The .bughub root is derived from this file's own location
+// (src/config.js -> ../) unless BUGHUB_ROOT overrides; GUID_BA / ENV /
+// GUID_CA / Bugworld year come from the runtime config beside it
+// (../dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+// bugworld_runtime.json; Option B, Dbug 2026-12-21 - no
+// dbug/workspace/config directory) cross-checked by
+// cascade: secrets-file presence (existence only) ->
+// sessions/<GUID_BA>/<ENV>/config/guid_ca.json ->
+// sessions/<GUID_CA>/<ENV>/config/ata_state.json existence. A copy
+// transplanted into another Bugworld resolves that Bugworld's values.
+function findRuntime(workspace, hint) {
+  // Option B (Dbug 2026-12-21): authoritative runtime config lives at
+  // sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+  // dbug/workspace/config directory. A reader that does not know
+  // GUID_BA scans sessions/*/*/config/, preferring a hint match
+  // (own guid base, or this pair's Orchestrator port), then the
+  // newest file (a repair writes a fresh session). The pre-rename
+  // bugworld-runtime.json name and the pre-Option-B
+  // workspace/config location are read-only legacy fallbacks.
+  hint = hint || {};
+  if (hint.beside) {
+    for (const name of ['bugworld_runtime.json', 'bugworld-runtime.json']) {
+      const beside = readJsonFile(path.join(hint.beside, name));
+      if (beside) return beside;
+    }
+  }
+  const sessions = path.join(workspace, 'sessions');
+  const cands = [];
+  if (fs.existsSync(sessions)) {
+    for (const b of fs.readdirSync(sessions)) {
+      const bDir = path.join(sessions, b);
+      let envs = [];
+      try { if (!fs.statSync(bDir).isDirectory()) continue; envs = fs.readdirSync(bDir); } catch (e) { continue; }
+      for (const e of envs) {
+        for (const name of ['bugworld_runtime.json', 'bugworld-runtime.json']) {
+          const p = path.join(bDir, e, 'config', name);
+          const data = readJsonFile(p);
+          if (data) { let m = 0; try { m = fs.statSync(p).mtimeMs; } catch (err) {} cands.push({ p, data, m }); }
+        }
+      }
+    }
+  }
+  if (cands.length) {
+    cands.sort((a, b) => a.m - b.m);
+    for (let i = cands.length - 1; i >= 0; i--) {  // newest hint match
+      const c = cands[i];
+      if (hint.base && (c.data.guid_ba === hint.base || c.data.guid_ca === hint.base)
+          && (!hint.env || String(c.data.env) === String(hint.env))) return c.data;
+      if (hint.orchPort && c.data.ports && Number(c.data.ports.orchestrator) === Number(hint.orchPort)) return c.data;
+    }
+    return cands[cands.length - 1].data;
+  }
+  // Legacy pre-Option-B location + pre-rename name (read-only).
+  return readJsonFile(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
+}
+function pspCascade(bughubRoot) {
+    const pairRoot = path.dirname(bughubRoot);
+    const workspace = path.join(pairRoot, 'dbug', 'workspace');
+    const secretsPresent = fs.existsSync(path.join(
+        workspace, '.secrets', 'bugworld_session_vault.json'));
+    const machine = readJsonFile(path.join(
+        bughubRoot, 'config', 'bughub.json')) || {};
+    const runtime = findRuntime(workspace, {
+        orchPort: machine.control && machine.control.listen_port });
+    // Runtime config first (RUN4 repair fix: stale sessions may remain).
+    let guidBa = runtime.guid_ba || null, env = runtime.env || null, guidCa = runtime.guid_ca || null;
+    const sessions = path.join(workspace, 'sessions');
+    if (!guidCa && fs.existsSync(sessions)) {
+        outer: for (const b of fs.readdirSync(sessions).sort()) {
+            const bDir = path.join(sessions, b);
+            if (!fs.statSync(bDir).isDirectory()) continue;
+            for (const e of fs.readdirSync(bDir).sort()) {
+                const data = readJsonFile(path.join(bDir, e, 'config', 'guid_ca.json'));
+                if (data && data.GUID_CA) { guidBa = b; env = e; guidCa = data.GUID_CA; break outer; }
+            }
+        }
+    }
+    if (!guidCa) { guidBa = runtime.guid_ba || null; guidCa = runtime.guid_ca || null; env = runtime.env || null; }
+    const ataStatePresent = (guidCa && env !== null) ? fs.existsSync(path.join(
+        workspace, 'sessions', guidCa, String(env), 'config', 'ata_state.json')) : false;
+    return { pairRoot, secretsPresent, guidBa, guidCa,
+             env: env === null ? null : String(env),
+             bugworldYear: runtime.bugworld_year || null,
+             ataStatePresent, runtime };
+}
+
 function resolveConfig() {
-    const bughubRoot = process.env.BUGHUB_ROOT || '$HOME/.bughub';
+    const bughubRoot = process.env.BUGHUB_ROOT || path.resolve(__dirname, '..');
+    const psp = pspCascade(bughubRoot);
     const configPath = path.join(bughubRoot, 'config', 'bughub.json');
     const machineConfig = readJsonFile(configPath);
 
     if (!machineConfig) {
         throw new Error(`BUGHUB machine configuration not found: ${configPath}`);
     }
-
-    const serviceRoot = path.join(bughubRoot, 'src');
-    const defaultsPath = path.join(serviceRoot, 'config', 'defaults.json');
-    const serviceDefaults = readJsonFile(defaultsPath) || {};
 
     const databasePath = path.join(bughubRoot, 'db', 'bugbase.db');
 
@@ -3304,24 +6626,20 @@ function resolveConfig() {
         orchestratorPort: machineConfig.control.listen_port,
         secondaryLeaseRangeStart: null,
         secondaryLeaseRangeEnd: null,
-        allocationModes: serviceDefaults.allocation_modes || {},
+        allocationModes: { [ALLOCATION_MODE]: MAX_SERVICES_PER_INSTANCE },
+        psp,
+        guidBa: psp.guidBa, guidCa: psp.guidCa, env: psp.env,
+        bugworldYear: psp.bugworldYear,
         dryRun: process.argv.includes('--dry-run')
     };
 }
 
 module.exports = {
-    resolveConfig
+    resolveConfig,
+    pspCascade
 };
 EOF_CONFIGJS
-if [ "$_configjs_existed" = "false" ]; then
-    python3 - "$BUGHUB_SRC_ROOT/config.js" "$BUGHUB_ROOT" <<'EOF_CONFIGJSFIX'
-import sys
-path, root = sys.argv[1], sys.argv[2]
-text = open(path, encoding='utf-8').read()
-text = text.replace("'$HOME/.bughub'", "'" + root + "'")
-open(path, 'w', encoding='utf-8').write(text)
-EOF_CONFIGJSFIX
-fi
+# PSP: no absolute path is written into config.js; it derives its root.
 
 log_section "Writing the control service's database file"
 # src/database.js — port of the REAL file (workspace/user/files/database.js),
@@ -3414,13 +6732,1251 @@ log_section "Writing the control service's port-handling file"
 # the cellular allocator (10-port cells, live bind checks, any count 1-1000,
 # contiguous rejected). Replaces the draft's contiguous allocator (Q3).
 # The real file is the authority: the live database shows cellular rows.
-write_new_file "$BUGHUB_SRC_ROOT/portAllocator.js" 0 <<'EOF_ALLOCATORJS'
+write_generated_file "$BUGHUB_SRC_ROOT/portAllocator.js" <<'EOF_ALLOCATORJS'
 'use strict';
 
+/*
+ * portAllocator.js -- NEW v2.2 allocator (Dbug ruling 2026-12-20).
+ * Merged 2026-12-20 (Dbug approval): M Pro amended allocator
+ * (header, bugswitch-control, year range to 2049,
+ * topOrchestratorPort/cellsForProject helpers) merged with the
+ * Muse Productions scan-cache exclusions (Edge/Chrome/VS Code
+ * AppData, B09) and scan root-stats/unknown_truncated handling
+ * from the PS1-embedded copy. Existing lease API unchanged.
+ *
+ * CELL MAP -- five lease cells per project, 45 usable ports each.
+ * Project n (bugworld_project_0 .. bugworld_project_9) owns the
+ * hundred-block 5000+100n .. 5099+100n. Lease cells (endings):
+ *   50-59, 60-69, 70-79, 80-89, 90-99
+ * leased downward 90s first. The 0-ending port of each cell
+ * (x50, x60, x70, x80, x90) is emergency reserve, never allocated,
+ * leaving 9 usable ports per cell, 45 per project.
+ *   bugworld_project_0: 5050-5099 cells in block 5000-5099
+ *   bugworld_project_1: 5150-5199 cells in block 5100-5199
+ *   ... through ...
+ *   bugworld_project_9: 5950-5999 cells in block 5900-5999
+ * Endings 00-49 of each block are never leased as cells: UCI x04,
+ * UBI x05 and the Orchestrator year ending live there.
+ *
+ * TOP-SENIORITY ORCHESTRATOR -- yearly port = Bugworld year:
+ * 2026..2049 (topOrchestratorPort). Bugworld years turn at the
+ * precise Chinese New Year new-moon moment, not 1 January;
+ * 2026 -> 2027 at 2027-02-06T15:56:07.253000Z (canonical;
+ * exact root-find .253204Z, rounded by Dbug ruling 2026-12-19).
+ * Subsidiary Orchestrators mirror the year ending in their block
+ * (5026/5126/... in 2026). Endings 26-49 stay clear of the lease
+ * cells above, which is why cells start at ending 50.
+ *
+ * PRINCIPLES: PTL Please Tread Lightly; RUP Respect Unknown
+ * Processes; PSP Portable Services Principle. This allocator
+ * never terminates unrelated/unknown processes.
+ *
+ * DBPA (Deterministic Bump Port Allocation) scope, Dbug
+ * 2026-12-20: if our own canonical port is bound by a stale
+ * process we instigated, purge that holder first and bind the
+ * canonical port where it is expected -- do not reflexively bump
+ * 2005 -> 12005. DBPA +10,000 is for foreign/unresolvable
+ * collisions. (Purging is the installer's job, not this file's.)
+ */
+
+/*
+ * DRAFT v2.2 -- pre-foundation -- Bugworld 2026 -- NOT LOCKED.
+ * Hard-lock date: 2026-12-22. Do not deploy over the running
+ * .bughub/src/portAllocator.js without Dbug Pro's approval.
+ *
+ * Design settled by Dbug on 2026-12-16:
+ *
+ * - At most ten sibling pairs on a machine, in the 5000 series.
+ *   Pair n (1-10) binds unelevated UBI 5005+(n-1)*100 and the
+ *   Bughub Orchestrator 5026+(n-1)*100:
+ *   pair 1: 5005/5026, pair 2: 5105/5126, ... pair 10: 5905/5926.
+ * - Those sibling-pair ports are RESERVED. This allocator no longer
+ *   has the right to allocate any port in 5000-5999 freely; the old
+ *   whole-range (5000-5999) allocation is deprecated.
+ * - If a pair's bound ports are occupied, apply the DBPA strategy
+ *   (Deterministic Bump Port Allocation): bump by 10,000
+ *   (5005 -> 15005 -> 25005), within the real TCP range.
+ * - Further allocations to an instance come only through its Bughub
+ *   Orchestrator (its immediate neighbour, or deferring to a more
+ *   senior Orchestrator; the root/home pair has top seniority), as
+ *   leases under that jurisdiction. A lease is a better chance of
+ *   no collision, not an absolute guarantee; if a collision still
+ *   happens, DBPA applies.
+ * - Cells are reused, working DOWN. A cell is 10 ports, tens-aligned,
+ *   and the 0-ending port is held in reserve for emergencies and is
+ *   never allocated. Within an instance's hundred-block only cells
+ *   with tens digit 5-9 may be leased (endings 50-99): five cells (Douglas ruling 2026-12-18; ending 49 reserved for Orchestrator year-port to 5049 in 2049)
+ *   maximum, because the years 2026-2031 are reserved (the Bugworld
+ *   2026...2031 organisations exist; in Bugworld 2027 the ending
+ *   becomes 27, not 26 -- hence working down, away from the years).
+ *   Worked example, pair 2 (5105/5126): cells 5190-5199, 5180-5189,
+ *   5170-5179, 5160-5169, 5150-5159, in that order.
+ *   That's it; don't give any more.
+ * - Five cells = 50 ports, 45 usable once the five reserved
+ *   0-ending ports are excluded.
+ *
+ * Everything goes through the Bughub DB, bugbase.db: leases in
+ * port_allocation_blocks/port_allocations, reservations in
+ * port_reservations, sibling pairs in sibling_pairs, DBPA bumps in
+ * port_bumps, and an audit trail in lifecycle_events. Schema
+ * additions are drafted in bugbase-schema.v2.2-draft.sql and are
+ * also ensured idempotently here so the draft can run against a
+ * throwaway copy of the current database.
+ *
+ * Interface: createPortAllocator(database, config, logger) and the
+ * five lease methods keep their original names and response shape
+ * ({ status, body }). Changes are listed in
+ * portAllocator-v2.2-draft-notes.md; the headline one is that a
+ * lease request must now resolve to a pair index (options.pair_index,
+ * bugworld_instances.pair_index if that column exists, or
+ * config.pairIndex), because cells are leased inside one pair's
+ * hundred-block and nowhere else.
+ *
+ * Hierarchy (Dbug, 2026-12-16): one central hub manages bindings.
+ * A .bughub at the root has priority -- top, most senior dominant,
+ * "number one boss". Otherwise the bugworld_project_0 (or
+ * user-renamed top folder) Orchestrator is most senior dominant.
+ * Subsidiary, less-dominant Orchestrators defer directly to the dominant: they
+ * answer their own allocations but check up the line, and the
+ * dominant leases ports and releases them to avoid collision. A
+ * renamed top folder is determined by looking UP (is there a root
+ * .bughub / parent pair above?) and INSIDE (are flat
+ * bugworld_project_1..9 siblings inside?).
+ *
+ * Redraft (Dbug, 2026-12-16): scenario two forces a minimum of TWO
+ * embedded instances (2-10) -- outer folder renameable, inner exactly
+ * bugworld_project_1, the findable marker. Before install and
+ * before delete the scripts scan the whole machine (bounded;
+ * system dirs excluded; permission errors tolerated; contents
+ * verified, never outer name) for the top / port-leasing authority:
+ * verified root pair outranks, else the verified scenario-two
+ * outer. scanMachineHierarchy below is the same scan for the
+ * Orchestrator; it is NOT run on every startup (install/delete run
+ * it), so a running Orchestrator never rescans the machine.
+ *
+ * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ * declared at install (config/bughub.json port_doctrine, mirrored
+ * in bugbase.db) was Muse's proposal. This draft implements it as
+ * a declaration that is VERIFIED by the look-up/down filesystem
+ * check; the filesystem wins. On a declared-vs-verified mismatch
+ * the allocator fails closed (409, no lease) and records the
+ * mismatch in bugbase.db, rather than self-promoting to dominant
+ * or leasing under a stale declaration. A subsidiary whose
+ * dominant is unreachable also fails closed (503, no local lease).
+ * Both behaviours need Dbug's ruling before lock.
+ */
+
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
+const path = require('node:path');
 
 const CELL_SIZE = 10;
+const USABLE_PORTS_PER_CELL = 9; // the 0-ending port is emergency reserve
+const MAX_PAIRS = 10;
+const SCENARIO_TWO_MIN_INSTANCES = 2; // outer + bugworld_project_1 marker
+const SCENARIO_TWO_MAX_INSTANCES = 10;
+const SERIES_START = 5000;
+const SERIES_END = 5999;
+const UBI_BASE_PORT = 5005;
+const ORCHESTRATOR_BASE_PORT = 5026; // derived: 5000 + Bugworld year ending
+const PAIR_STEP = 100;
+const CELL_TENS_DIGITS_DOWNWARD = [9, 8, 7, 6, 5]; // five cells, endings 90-99 down to 50-59
+const MAX_CELLS_PER_INSTANCE = CELL_TENS_DIGITS_DOWNWARD.length; // five
+const MAX_SERVICES_PER_INSTANCE = MAX_CELLS_PER_INSTANCE * USABLE_PORTS_PER_CELL; // 45
+const DBPA_BUMP = 10000;
+const MAX_TCP_PORT = 65535;
+const ALLOCATION_STRATEGY = 'sibling_pair_cellular_downward_v2_2';
+const ALLOCATION_MODE = '5x9';
+// Bugworld year drives the Orchestrator port ending (5026 in 2026,
+// 5027 in 2027, ...). It is NOT derived from the calendar date:
+// Bugworld years turn at the Chinese New Year new moon, so the
+// year is declared in config (port_doctrine.bugworld_year).
+const DEFAULT_BUGWORLD_YEAR = 2026;
+
+/*
+ * Canonical root services (Dbug, 2026-12-16). 2000/2010/2020 are
+ * emergency-reserved. The Orchestrator port follows the Bugworld
+ * year (2026, then 2027, ...); every other allocation is fixed.
+ * Scenario-two instances mirror the same offsets in their pair
+ * hundred-block (5000-5040, 5100-5140, ... 5900-5940), so e.g.
+ * tiangan-core is 5001 in pair 1 and 5101 in pair 2, UBI is
+ * 5005/5105, and the Orchestrator is 5026/5126 in Bugworld 2026.
+ */
+const CANONICAL_SERVICES = [
+    { name: 'emergency-reserve-2000', root_port: 2000, emergency_reserve: true },
+    { name: 'tiangan-core', root_port: 2001 },
+    { name: 'agent-dashboard', root_port: 2002 },
+    { name: 'alias-monitor', root_port: 2003 },
+    { name: 'uci', root_port: 2004 },
+    { name: 'ubi', root_port: 2005 },
+    { name: 'script-writer', root_port: 2006 },
+    { name: 'peer-api', root_port: 2007 },
+    { name: 'bugswitch-control', root_port: 2008 },
+    { name: 'first-foundation', root_port: 2009 },
+    { name: 'emergency-reserve-2010', root_port: 2010, emergency_reserve: true },
+    { name: 'theia-blueprint', root_port: 2011 },
+    { name: 'gaia-machine', root_port: 2012 },
+    { name: 'operations-report', root_port: 2013 },
+    { name: 'encoder-model', root_port: 2014 },
+    { name: 'secret-moon', root_port: 2015 },
+    { name: 'bbc-book-editor', root_port: 2016 },
+    { name: 'multiplayer-api', root_port: 2017 },
+    { name: 'bank-account-manager', root_port: 2018 },
+    { name: 'second-foundation', root_port: 2019 },
+    { name: 'emergency-reserve-2020', root_port: 2020, emergency_reserve: true },
+    { name: 'dsa1', root_port: 2021 },
+    { name: 'bughub-orchestrator', root_port: 2026, follows_bugworld_year: true }
+];
+
+function orchestratorEndingForYear(bugworldYear) {
+    const year = bugworldYear === undefined || bugworldYear === null
+        ? DEFAULT_BUGWORLD_YEAR
+        : bugworldYear;
+
+    if (!Number.isInteger(year) || year < 2026 || year > 2049) {
+        throw new RangeError(
+            `bugworld_year must be an integer between 2026 and 2049: ${year}`
+        );
+    }
+
+    return year % 100;
+}
+
+function canonicalRootServices(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const ending = orchestratorEndingForYear(bugworldYear);
+
+    return CANONICAL_SERVICES.map(service => ({
+        name: service.name,
+        port: service.follows_bugworld_year ? 2000 + ending : service.root_port,
+        emergency_reserve: service.emergency_reserve === true,
+        follows_bugworld_year: service.follows_bugworld_year === true
+    }));
+}
+
+function canonicalServicesForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const pair = siblingPairPorts(pairIndex, bugworldYear);
+
+    return canonicalRootServices(bugworldYear).map(service => ({
+        name: service.name,
+        // Mirror the root offset (2001 -> +1) into the pair block
+        // (5001, 5101, ...). The Orchestrator offset is the year
+        // ending, which siblingPairPorts already applied.
+        port: pair.block_start + (service.port - 2000),
+        emergency_reserve: service.emergency_reserve,
+        follows_bugworld_year: service.follows_bugworld_year
+    }));
+}
+
+function isValidPairIndex(pairIndex) {
+    return Number.isInteger(pairIndex) && pairIndex >= 1 && pairIndex <= MAX_PAIRS;
+}
+
+function siblingPairPorts(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!isValidPairIndex(pairIndex)) {
+        throw new RangeError(`pair_index must be an integer between 1 and ${MAX_PAIRS}`);
+    }
+
+    const offset = (pairIndex - 1) * PAIR_STEP;
+    const blockStart = SERIES_START + offset;
+
+    return {
+        pair_index: pairIndex,
+        bugworld_year: bugworldYear,
+        block_start: blockStart,
+        block_end: blockStart + 99,
+        unelevated_ubi_port: UBI_BASE_PORT + offset,
+        // Orchestrator ending follows the Bugworld year:
+        // 5026/5126/.../5926 in 2026, 5027/5127/... in 2027.
+        orchestrator_port: blockStart + orchestratorEndingForYear(bugworldYear)
+    };
+}
+
+function siblingPairTable(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const table = [];
+
+    for (let pairIndex = 1; pairIndex <= MAX_PAIRS; pairIndex++) {
+        table.push(siblingPairPorts(pairIndex, bugworldYear));
+    }
+
+    return table;
+}
+
+function reservedSiblingPorts(bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const ports = [];
+
+    for (const pair of siblingPairTable(bugworldYear)) {
+        ports.push(pair.unelevated_ubi_port, pair.orchestrator_port);
+    }
+
+    return ports.sort((a, b) => a - b);
+}
+
+function isReservedSiblingPort(port, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    return reservedSiblingPorts(bugworldYear).includes(port);
+}
+
+function isEmergencyReservePort(port) {
+    return Number.isInteger(port) && port % CELL_SIZE === 0;
+}
+
+/*
+ * The five leasable cells of a pair's hundred-block, in lease order:
+ * working down from the top, tens digit 9 first, 5 last. Cells with
+ * tens digit 0-4 are never leased; year endings 26-49 live there.
+ */
+function cellsForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    const pair = siblingPairPorts(pairIndex, bugworldYear);
+
+    return CELL_TENS_DIGITS_DOWNWARD.map(tensDigit => {
+        const cellStart = pair.block_start + tensDigit * CELL_SIZE;
+
+        return {
+            cell_start: cellStart,
+            cell_end: cellStart + CELL_SIZE - 1,
+            emergency_reserve_port: cellStart,
+            usable_ports: usablePortsInCell(cellStart)
+        };
+    });
+}
+
+/*
+ * Usable ports of a cell, in allocation order: working down from the
+ * top of the cell (for example 5199 down to 5191), never touching
+ * the 0-ending emergency reserve port (5190).
+ */
+function usablePortsInCell(cellStart) {
+    const ports = [];
+
+    for (let port = cellStart + CELL_SIZE - 1; port > cellStart; port--) {
+        ports.push(port);
+    }
+
+    return ports;
+}
+
+function isLeasableCellPort(pairIndex, port, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!isValidPairIndex(pairIndex) || !Number.isInteger(port)) {
+        return false;
+    }
+
+    if (isEmergencyReservePort(port) || isReservedSiblingPort(port, bugworldYear)) {
+        return false;
+    }
+
+    return cellsForPair(pairIndex, bugworldYear).some(cell =>
+        port >= cell.cell_start && port <= cell.cell_end
+    );
+}
+
+/*
+ * DBPA strategy: bump by 10,000 until the port is free or the TCP
+ * range runs out. Pure sequence first, then the checked resolver.
+ */
+function dbpaSequence(port, maxBumps = 6) {
+    const sequence = [port];
+
+    for (let bump = 1; bump <= maxBumps; bump++) {
+        const bumped = port + bump * DBPA_BUMP;
+
+        if (bumped > MAX_TCP_PORT) {
+            break;
+        }
+
+        sequence.push(bumped);
+    }
+
+    return sequence;
+}
+
+async function resolveDbpaPort(port, isAvailable) {
+    for (const candidate of dbpaSequence(port)) {
+        if (await isAvailable(candidate)) {
+            return {
+                requested_port: port,
+                bound_port: candidate,
+                bumps: (candidate - port) / DBPA_BUMP,
+                dbpa_applied: candidate !== port
+            };
+        }
+    }
+
+    return {
+        requested_port: port,
+        bound_port: null,
+        bumps: null,
+        dbpa_applied: true,
+        error: `No DBPA bump of port ${port} is available within ${MAX_TCP_PORT}`
+    };
+}
+
+
+/*
+ * ------------------------------------------------------------------
+ * Port-allocation hierarchy determination (Dbug, 2026-12-16).
+ *
+ * One central hub manages bindings. Dominance, most senior first:
+ *   1. a .bughub at the root ("number one boss");
+ *   2. otherwise the bugworld_project_0 Orchestrator, or the
+ *      user-renamed top folder's Orchestrator;
+ *   3. subsidiary Orchestrators flat inside the top folder
+ *      (bugworld_project_1 .. bugworld_project_9 side by side, NOT
+ *      nested inside each other), each deferring directly to the
+ *      dominant.
+ *
+ * Determination is by looking UP and DOWN the filesystem from this
+ * pair's .bughub directory. Only directory existence is checked;
+ * no ancestor config, database or vault contents are read.
+ *   - Look up: every ancestor folder that itself contains a
+ *     .bughub is a senior pair folder. The nearest is the parent,
+ *     the topmost is the dominant. This finds a root .bughub above
+ *     a bugworld_project_0, and the top folder above a subsidiary.
+ *   - Look inside: a bugworld_project_1/.bughub inside this
+ *     pair folder confirms this folder is the top of a scenario-two
+ *     flat layout -- which is how a renamed top folder (not literally
+ *     called bugworld_project_0) is recognised as top.
+ *
+ * DESIGN DECISION, FLAGGED, NOT CONFIRMED BY DBUG: seniority
+ * declared at install in config/bughub.json port_doctrine (and
+ * mirrored in bugbase.db) was Muse's proposal. Here the
+ * declaration is treated as a claim to be verified by look-up/down;
+ * the filesystem wins, and a mismatch is reported (and, in the
+ * allocator, fails closed) instead of being silently obeyed.
+ * ------------------------------------------------------------------
+ */
+
+const PROJECT_FOLDER_PATTERN = /^bugworld_project_([0-9])$/;
+
+function projectIndexForFolderName(folderName) {
+    const match = PROJECT_FOLDER_PATTERN.exec(folderName || '');
+
+    return match ? Number(match[1]) : null;
+}
+
+function normalizeDeclaredHierarchy(declared) {
+    if (!declared) {
+        return null;
+    }
+
+    if (typeof declared === 'string') {
+        return { seniority: declared };
+    }
+
+    return {
+        role: declared.role || null,
+        seniority: declared.seniority === undefined ? null : declared.seniority,
+        depth: declared.depth === undefined ? null : declared.depth,
+        pair_index: declared.pair_index === undefined ? null : declared.pair_index,
+        parent_bughub_root: declared.parent_bughub_root || null,
+        dominant_bughub_root: declared.dominant_bughub_root || null
+    };
+}
+
+function declaredDominanceClaim(declared) {
+    if (!declared) {
+        return null;
+    }
+
+    const words = [declared.role, declared.seniority]
+        .filter(value => typeof value === 'string')
+        .map(value => value.toLowerCase());
+
+    if (words.some(word =>
+        ['dominant', 'root', 'top', 'most_senior', 'number_one_boss'].includes(word))) {
+        return 'dominant';
+    }
+
+    if (words.some(word =>
+        ['subsidiary', 'junior', 'less_dominant', 'deferring'].includes(word))) {
+        return 'subsidiary';
+    }
+
+    // Legacy labels such as 'pair-2' name a pair, not a dominance
+    // claim, so they neither confirm nor contradict verification.
+    return null;
+}
+
+
+/*
+ * Whole-machine scan (Dbug, 2026-12-16), mirroring machine_scan in
+ * the install/delete shell drafts exactly in semantics:
+ *   1. verified root pair at a scan root outranks everything;
+ *   2. else verified scenario-two outer (any name; contents prove
+ *      it: .bughub + dbug markers AND child exactly
+ *      bugworld_project_1 holding its own verified pair);
+ *   3. a pair without the bugworld_project_1 marker is a legacy
+ *      single pair (pre-minimum-two), never a scenario-two top.
+ * Bounded: roots (default ['/']; BUGWORLD_SCAN_ROOTS colon-list or
+ * options.roots for tests), maxSeconds 30, maxEntries 200000,
+ * maxDepth 12. Excluded: /proc /sys /dev /run /usr /bin /sbin /lib
+ * /lib64 /etc /snap /boot, any node_modules/.git/target/.cache/
+ * __pycache__/.secrets (secret vault never read or descended into),
+ * symlinks not followed, verified pair interiors not descended
+ * into. Permission errors counted and tolerated. Truncation is
+ * reported, never silently treated as absence.
+ */
+const SCAN_EXCLUDED_ABS = new Set(['/proc', '/sys', '/dev', '/run',
+    '/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc', '/snap', '/boot']);
+const SCAN_EXCLUDED_NAMES = new Set(['node_modules', '.git', 'target',
+    '.cache', '__pycache__', '.secrets', '.bughub', 'dbug',
+    // B09: browser/editor cache trees (RUN7) - blind crawl only;
+    // position checks and explicit paths are never excluded.
+    'user data', '.vscode', 'appdata', 'code cache', 'gpucache',
+    'cache_storage', 'service worker', 'cacheddata', 'crashpad',
+    '.theia-ide', '.theia', 'site-packages', 'dist-packages',
+    'accountpictures', '.venv', 'venv', '.nuget', '.m2',
+    '.gradle', '.cargo', '.rustup', '.npm', '.yarn',
+    'globalstorage', 'workspacestorage',
+    'windows', 'program files', 'program files (x86)', 'programdata',
+    '$recycle.bin', 'system volume information', 'recovery']);
+const SCAN_NODE_TYPES = ['agent', 'alias', 'id', 'openid', 'superid'];
+
+function scanIsDir(candidate) {
+    try {
+        return fs.lstatSync(candidate).isDirectory();
+    } catch {
+        return false;
+    }
+}
+
+function verifiedPair(folder) {
+    const hub = path.join(folder, '.bughub');
+    const tenancy = path.join(folder, 'dbug');
+    if (!scanIsDir(hub) || !scanIsDir(tenancy)) return false;
+    const hubOk = ['config/bughub.json', 'config.json',
+        'db/bugbase.db', 'src/main.js']
+        .some(marker => fs.existsSync(path.join(hub, marker)));
+    const tenancyOk = scanIsDir(path.join(tenancy, 'workspace'))
+        || SCAN_NODE_TYPES.some(t => scanIsDir(path.join(tenancy, t)));
+    return hubOk && tenancyOk;
+}
+
+function scanMachineHierarchy(options = {}) {
+    const roots = (options.roots
+        || (process.env.BUGWORLD_SCAN_ROOTS
+            ? process.env.BUGWORLD_SCAN_ROOTS.split(':').filter(Boolean)
+            : ['/'])).map(r => path.resolve(r));
+    const maxSeconds = options.maxSeconds ?? 30;
+    const maxEntries = options.maxEntries ?? 200000;
+    const maxDepth = options.maxDepth ?? 12;
+    const started = Date.now();
+    let visited = 0;
+    let permissionErrors = 0;
+    let excluded = 0;
+    let truncated = false;
+    const candidates = [];
+
+    const rootStats = [];
+    for (const root of roots) {
+        const rootStarted = Date.now();
+        const rootVisited0 = visited;
+        const rootExcluded0 = excluded;
+        const rootPerm0 = permissionErrors;
+        let rootTruncated = false;
+        const stack = [[root, 0, false]]; let stackHead = 0;
+        while (stackHead < stack.length) {
+            if (visited >= maxEntries
+                || (Date.now() - started) / 1000 > maxSeconds) {
+                truncated = true;
+                rootTruncated = true;
+                break;
+            }
+            let [folder, depth, suppressed] = stack[stackHead++];
+            visited += 1;
+            if (verifiedPair(folder)) {
+                const inner = path.join(folder, 'bugworld_project_1');
+                const hasMarker = scanIsDir(inner) && verifiedPair(inner);
+                const kind = folder === root
+                    ? 'root_pair'
+                    : hasMarker ? 'scenario_two_outer' : 'legacy_single_pair';
+                if (!suppressed) candidates.push({ kind, path: folder });
+                // Pair interiors never scanned (.bughub/dbug
+                // excluded below); outer descendants are the
+                // subsidiary chain, root descendants still count.
+                if (kind !== 'root_pair') suppressed = true;
+            }
+            if (depth >= maxDepth) continue;
+            let entries;
+            try {
+                entries = fs.readdirSync(folder, { withFileTypes: true });
+            } catch {
+                permissionErrors += 1;
+                continue;
+            }
+            entries.sort((a, b) => {
+                const prio = n => n.toLowerCase().startsWith('bugworld') ? 0
+                    : n.toLowerCase().startsWith('dbug') ? 1 : 2;
+                return prio(a.name) - prio(b.name)
+                    || a.name.localeCompare(b.name);
+            });
+            let examined = 0;
+            for (const entry of entries) {
+                examined += 1;
+                if (examined % 128 === 0
+                    && (Date.now() - started) / 1000 > maxSeconds) {
+                    truncated = true; rootTruncated = true; break;
+                }
+                const lname = entry.name.toLowerCase();
+                if (SCAN_EXCLUDED_NAMES.has(lname)
+                    || lname.startsWith('python3')
+                    || lname.startsWith('python-')) {
+                    excluded += 1;
+                    continue;
+                }
+                if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+                const child = path.join(folder, entry.name);
+                if (SCAN_EXCLUDED_ABS.has(child)) {
+                    excluded += 1;
+                    continue;
+                }
+                stack.push([child, depth + 1, suppressed]);
+            }
+        }
+        rootStats.push({ root, visited: visited - rootVisited0,
+            permission_errors: permissionErrors - rootPerm0,
+            excluded: excluded - rootExcluded0,
+            truncated: rootTruncated,
+            elapsed_seconds: (Date.now() - rootStarted) / 1000 });
+    }
+    const unique = [...new Map(candidates.map(c => [c.path, c])).values()];
+    const rootPairs = unique.filter(c => c.kind === 'root_pair');
+    const outers = unique.filter(c => c.kind === 'scenario_two_outer');
+    let topKind = 'none';
+    let topPath = null;
+    if (rootPairs.length > 0) {
+        topKind = 'root_pair'; topPath = rootPairs[0].path;
+    } else if (outers.length === 1) {
+        topKind = 'scenario_two_outer'; topPath = outers[0].path;
+    } else if (outers.length > 1) {
+        topKind = 'ambiguous_multiple';
+    } else if (truncated) {
+        // B09: truncated means unknown beyond the bound, never 'none'.
+        topKind = 'unknown_truncated';
+    }
+    return {
+        top_kind: topKind,
+        top_path: topPath,
+        candidates: unique,
+        stats: {
+            visited,
+            permission_errors: permissionErrors,
+            excluded,
+            truncated,
+            elapsed_seconds: (Date.now() - started) / 1000,
+            root_stats: rootStats,
+            roots,
+            bounds: { max_seconds: maxSeconds, max_entries: maxEntries,
+                max_depth: maxDepth }
+        },
+        scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
+        scenario_two_max_instances: SCENARIO_TWO_MAX_INSTANCES
+    };
+}
+
+function isValidScenarioTwoInstanceCount(count) {
+    return Number.isInteger(count)
+        && count >= SCENARIO_TWO_MIN_INSTANCES
+        && count <= SCENARIO_TWO_MAX_INSTANCES;
+}
+
+function determineHierarchy(options = {}) {
+    const exists = options.existsSync || fs.existsSync;
+    const declared = normalizeDeclaredHierarchy(options.declared);
+
+    if (!options.bughubRoot) {
+        return {
+            determined: false,
+            verification: 'unverified_no_bughub_root',
+            role: null,
+            is_dominant: null,
+            depth: null,
+            declared,
+            mismatch: null,
+            evidence: {}
+        };
+    }
+
+    const bughubRoot = path.resolve(options.bughubRoot);
+
+    if (path.basename(bughubRoot) !== '.bughub') {
+        // BUGHUB_ROOT is expected to be the .bughub directory
+        // itself. Anything else (e.g. a test boot root mimicking
+        // .bughub contents) cannot be placed in the hierarchy by
+        // look-up/down, so say so rather than guessing dominance.
+        return {
+            determined: false,
+            verification: 'unverified_bughub_root_not_dot_bughub',
+            bughub_root: bughubRoot,
+            role: null,
+            is_dominant: null,
+            depth: null,
+            declared,
+            mismatch: null,
+            evidence: { bughub_root_basename: path.basename(bughubRoot) }
+        };
+    }
+
+    const pairFolder = path.dirname(bughubRoot);
+    const pairFolderName = path.basename(pairFolder);
+    const projectIndex = projectIndexForFolderName(pairFolderName);
+
+    // Flat layout (corrected 2026-12-17): bugworld_project_1..9 are
+    // siblings inside the top folder, NOT nested inside each other.
+    // Look inside: a top folder holds bugworld_project_1; a subsidiary
+    // bugworld_project_N looks sideways for bugworld_project_{N+1}
+    // beside it in the same top folder.
+    const nestedProject1 = exists(path.join(pairFolder, 'bugworld_project_1', '.bughub'));
+    const nestedNextProject = projectIndex === null || projectIndex === 0
+        ? nestedProject1
+        : exists(path.join(
+            path.dirname(pairFolder),
+            `bugworld_project_${projectIndex + 1}`, '.bughub'));
+    const siblingDbug = exists(path.join(pairFolder, 'dbug'));
+
+    // Look up: senior pair folders above us, nearest first. An
+    // ancestor containing a .bughub is a senior pair; the topmost
+    // such ancestor is the dominant (root .bughub if there is one,
+    // otherwise the top project folder).
+    const seniorAncestors = [];
+    let ancestor = path.dirname(pairFolder);
+
+    while (true) {
+        if (exists(path.join(ancestor, '.bughub'))) {
+            seniorAncestors.push({
+                pair_folder: ancestor,
+                bughub_root: path.join(ancestor, '.bughub'),
+                folder_name: path.basename(ancestor),
+                project_index: projectIndexForFolderName(path.basename(ancestor))
+            });
+        }
+
+        const parent = path.dirname(ancestor);
+
+        if (parent === ancestor) {
+            break;
+        }
+
+        ancestor = parent;
+    }
+
+    const depth = seniorAncestors.length;
+    const isDominant = depth === 0;
+    const parentNode = seniorAncestors[0] || null;
+    const dominantNode = seniorAncestors[seniorAncestors.length - 1] || null;
+
+    let role;
+    let dominantKind = null;
+
+    if (!isDominant) {
+        role = 'subsidiary';
+    } else if (projectIndex === 0) {
+        role = 'dominant';
+        dominantKind = 'bugworld_project_0_top';
+    } else if (projectIndex !== null) {
+        // Named bugworld_project_N (N>=1) but no senior ancestor:
+        // the top folder above is missing (moved/orphaned install).
+        role = 'dominant';
+        dominantKind = 'orphaned_project_top';
+    } else if (nestedProject1) {
+        role = 'dominant';
+        dominantKind = 'renamed_top_folder';
+    } else {
+        // A lone .bughub+dbug pair with nothing nested below is
+        // dominant either way, but since the 2026-12-16 redraft a
+        // scenario-two top MUST embed bugworld_project_1 (minimum
+        // two instances), so a lone pair is either the root pair
+        // or a legacy single-instance install -- never a verified
+        // scenario-two top. The machine scan classifies it
+        // legacy_single_pair unless it sits at a scan root.
+        role = 'dominant';
+        dominantKind = 'root_or_standalone_top';
+    }
+
+    if (!isDominant) {
+        const dominantProjectIndex = dominantNode.project_index;
+
+        dominantKind = dominantProjectIndex === 0
+            ? 'bugworld_project_0_top'
+            : dominantProjectIndex !== null
+                ? 'project_top'
+                : exists(path.join(dominantNode.pair_folder, 'bugworld_project_1', '.bughub'))
+                    ? 'renamed_top_folder'
+                    : 'root';
+    }
+
+    // Pair index inferred from position: project_N is pair N+1;
+    // a renamed/standalone top is pair 1; a root .bughub is the
+    // canonical root pair and is not assigned a 5000-series pair
+    // index here (open question for Dbug when root and
+    // bugworld_project_0 coexist).
+    const inferredPairIndex = projectIndex !== null
+        ? projectIndex + 1
+        : dominantKind === 'renamed_top_folder'
+            ? 1
+            : null;
+
+    const verification = !isDominant || projectIndex === 0 || nestedProject1
+        ? 'verified_look_up_down'
+        : dominantKind === 'orphaned_project_top'
+            ? 'partially_verified_orphaned_project'
+            : 'partially_verified_no_nested_project_1';
+
+    const hierarchy = {
+        determined: true,
+        verification,
+        bughub_root: bughubRoot,
+        pair_folder: pairFolder,
+        pair_folder_name: pairFolderName,
+        project_index: projectIndex,
+        inferred_pair_index: inferredPairIndex,
+        role,
+        is_dominant: isDominant,
+        dominant_kind: dominantKind,
+        depth,
+        parent_bughub_root: parentNode ? parentNode.bughub_root : null,
+        parent_pair_folder: parentNode ? parentNode.pair_folder : null,
+        dominant_bughub_root: isDominant ? bughubRoot : dominantNode.bughub_root,
+        dominant_pair_folder: isDominant ? pairFolder : dominantNode.pair_folder,
+        chain_bughub_roots: [
+            ...seniorAncestors.map(node => node.bughub_root).reverse(),
+            bughubRoot
+        ],
+        declared,
+        mismatch: null,
+        evidence: {
+            look_up_senior_ancestors: seniorAncestors.map(node => node.bughub_root),
+            look_down_nested_bugworld_project_1: nestedProject1,
+            bugworld_project_1_marker_present: nestedProject1,
+            look_inside_flat_bugworld_project_1: nestedProject1,
+            scenario_two_min_instances: SCENARIO_TWO_MIN_INSTANCES,
+            scenario_two_minimum_met: nestedProject1,
+            look_down_nested_next_project: nestedNextProject,
+            sibling_dbug_present: siblingDbug
+        }
+    };
+
+    hierarchy.mismatch = hierarchyMismatch(hierarchy, declared);
+
+    return hierarchy;
+}
+
+function hierarchyMismatch(hierarchy, declared) {
+    if (!declared || !hierarchy.determined) {
+        return null;
+    }
+
+    const reasons = [];
+    const claim = declaredDominanceClaim(declared);
+
+    if (claim === 'dominant' && !hierarchy.is_dominant) {
+        reasons.push('declared_dominant_but_senior_orchestrator_exists_above');
+    }
+
+    if (claim === 'subsidiary' && hierarchy.is_dominant) {
+        reasons.push('declared_subsidiary_but_verified_dominant');
+    }
+
+    if (declared.depth !== null && declared.depth !== hierarchy.depth) {
+        reasons.push(
+            `declared_depth_${declared.depth}_but_verified_depth_${hierarchy.depth}`);
+    }
+
+    if (declared.pair_index !== null
+        && hierarchy.inferred_pair_index !== null
+        && declared.pair_index !== hierarchy.inferred_pair_index) {
+        reasons.push(
+            `declared_pair_index_${declared.pair_index}_but_inferred_${hierarchy.inferred_pair_index}`);
+    }
+
+    for (const [field, verified] of [
+        ['parent_bughub_root', hierarchy.parent_bughub_root],
+        ['dominant_bughub_root', hierarchy.dominant_bughub_root]
+    ]) {
+        if (declared[field]
+            && path.resolve(declared[field]) !== (verified ? path.resolve(verified) : null)) {
+            reasons.push(`declared_${field}_does_not_match_verified`);
+        }
+    }
+
+    return reasons.length === 0 ? null : { reasons, declared };
+}
+
+function tableExists(database, tableName) {
+    return database.prepare(`
+        SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?
+    `).get(tableName) !== undefined;
+}
+
+function ensureColumn(database, tableName, columnName, columnDefinition) {
+    if (!tableExists(database, tableName)) {
+        return;
+    }
+
+    const columns = database.prepare(`
+        PRAGMA table_info(${tableName})
+    `).all().map(column => column.name);
+
+    if (!columns.includes(columnName)) {
+        database.exec(`
+            ALTER TABLE ${tableName}
+            ADD COLUMN ${columnName} ${columnDefinition}
+        `);
+    }
+}
+
+/*
+ * v2.2 schema additions, ensured idempotently. The same DDL is
+ * drafted for review in bugbase-schema.v2.2-draft.sql. Existing
+ * tables already carry leases (port_allocation_blocks,
+ * port_allocations), reservations (port_reservations) and audit
+ * events (lifecycle_events); what they cannot yet say is pair
+ * index, seniority, cell direction, the zero-reserve, or a DBPA
+ * bump. Those are the additions below.
+ */
+function ensureV22Schema(database) {
+    ensureColumn(database, 'bugworld_instances', 'pair_index', 'INTEGER');
+    ensureColumn(database, 'bugworld_instances', 'seniority', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'parent_bughub_root', 'TEXT');
+    ensureColumn(database, 'bugworld_instances', 'dominant_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'pair_index', 'INTEGER');
+    ensureColumn(database, 'port_allocation_blocks', 'cell_direction', "TEXT DEFAULT 'downward'");
+    ensureColumn(database, 'port_allocation_blocks', 'jurisdiction_authority', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'seniority', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'dominant_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocation_blocks', 'deferred_from_bughub_root', 'TEXT');
+    ensureColumn(database, 'port_allocations', 'pair_index', 'INTEGER');
+    ensureColumn(database, 'port_allocations', 'cell_start', 'INTEGER');
+
+    database.exec(`
+        CREATE TABLE IF NOT EXISTS sibling_pairs (
+            pair_index INTEGER PRIMARY KEY CHECK (pair_index BETWEEN 1 AND 10),
+            block_start INTEGER NOT NULL,
+            block_end INTEGER NOT NULL,
+            unelevated_ubi_port INTEGER NOT NULL UNIQUE,
+            orchestrator_port INTEGER NOT NULL UNIQUE,
+            seniority TEXT,
+            instance_id TEXT,
+            reserved_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS port_bumps (
+            bump_id TEXT PRIMARY KEY,
+            instance_id TEXT,
+            pair_index INTEGER,
+            service_name TEXT,
+            requested_port INTEGER NOT NULL,
+            bound_port INTEGER,
+            bumps INTEGER,
+            reason TEXT,
+            recorded_at TEXT NOT NULL,
+            FOREIGN KEY (instance_id) REFERENCES bugworld_instances (instance_id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_sibling_pairs_instance
+            ON sibling_pairs (instance_id);
+        CREATE INDEX IF NOT EXISTS idx_port_bumps_instance
+            ON port_bumps (instance_id);
+        CREATE INDEX IF NOT EXISTS idx_port_allocations_pair
+            ON port_allocations (pair_index, cell_start);
+
+        -- Central-hub hierarchy registry: every Orchestrator this
+        -- hub knows about, its verified role/depth, its parent and
+        -- its dominant. The dominant's bugbase.db is the record
+        -- subsidiaries defer to; a subsidiary mirrors its own chain
+        -- here so its deferral is auditable locally too.
+        CREATE TABLE IF NOT EXISTS orchestrator_hierarchy (
+            bughub_root TEXT PRIMARY KEY,
+            pair_folder TEXT,
+            role TEXT,
+            dominant_kind TEXT,
+            depth INTEGER,
+            pair_index INTEGER,
+            parent_bughub_root TEXT,
+            dominant_bughub_root TEXT,
+            declared_seniority TEXT,
+            verification TEXT,
+            mismatch_json TEXT,
+            updated_at TEXT NOT NULL
+        );
+    `);
+
+    ensureColumn(database, 'sibling_pairs', 'hierarchy_role', 'TEXT');
+    ensureColumn(database, 'sibling_pairs', 'dominant_bughub_root', 'TEXT');
+}
+
+/*
+ * Seed the reservations that make the design durable in bugbase.db:
+ * ten sibling-pair hundred-blocks, and the emergency zero-reserve
+ * port of every leasable cell. The old free secondary lease pool
+ * reservation over 5000-5999 is marked released (deprecated), not
+ * deleted, so the history stays readable.
+ */
+function seedReservations(database, now, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!tableExists(database, 'port_reservations')) {
+        return;
+    }
+
+    const insertReservation = database.prepare(`
+        INSERT OR IGNORE INTO port_reservations (
+            reservation_id, range_start, range_end, scope, owner,
+            authority, reason, reserved_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const pair of siblingPairTable(bugworldYear)) {
+        database.prepare(`
+            INSERT INTO sibling_pairs (
+                pair_index, block_start, block_end, unelevated_ubi_port,
+                orchestrator_port, reserved_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(pair_index) DO UPDATE SET
+                block_start = excluded.block_start,
+                block_end = excluded.block_end,
+                unelevated_ubi_port = excluded.unelevated_ubi_port,
+                orchestrator_port = excluded.orchestrator_port,
+                updated_at = excluded.updated_at
+        `).run(
+            pair.pair_index, pair.block_start, pair.block_end,
+            pair.unelevated_ubi_port, pair.orchestrator_port, now, now
+        );
+
+        insertReservation.run(
+            `sibling-pair-${pair.pair_index}`,
+            pair.block_start,
+            pair.block_end,
+            'sibling_pair_reserved',
+            `Sibling pair ${pair.pair_index} (UBI ${pair.unelevated_ubi_port}, Orchestrator ${pair.orchestrator_port})`,
+            'BUGHUB',
+            'Reserved hundred-block: sibling-pair ports plus downward cells ending 50-99 only; years 2026-2031 reserved. No free allocation in 5000-5999.',
+            now
+        );
+
+        for (const cell of cellsForPair(pair.pair_index, bugworldYear)) {
+            insertReservation.run(
+                `emergency-zero-pair-${pair.pair_index}-cell-${cell.cell_start}`,
+                cell.emergency_reserve_port,
+                cell.emergency_reserve_port,
+                'emergency_zero_reserve',
+                `Sibling pair ${pair.pair_index} cell ${cell.cell_start}-${cell.cell_end}`,
+                'BUGHUB',
+                '0-ending port of a leasable cell, held in reserve for emergencies; never allocated.',
+                now
+            );
+        }
+    }
+
+    database.prepare(`
+        UPDATE port_reservations
+        SET released_at = COALESCE(released_at, ?)
+        WHERE reservation_id = 'bughub-secondary-lease-pool'
+    `).run(now);
+}
+
+function recordLifecycleEvent(database, instanceId, eventType, payload, now) {
+    if (!tableExists(database, 'lifecycle_events')) {
+        return null;
+    }
+
+    const eventId = crypto.randomUUID();
+
+    database.prepare(`
+        INSERT INTO lifecycle_events (
+            event_id, instance_id, event_type, event_status,
+            payload_json, created_at
+        ) VALUES (?, ?, ?, 'recorded', ?, ?)
+    `).run(eventId, instanceId || null, eventType, JSON.stringify(payload || {}), now);
+
+    return eventId;
+}
+
+function recordDbpaBump(database, bump, now) {
+    const bumpId = crypto.randomUUID();
+
+    database.prepare(`
+        INSERT INTO port_bumps (
+            bump_id, instance_id, pair_index, service_name,
+            requested_port, bound_port, bumps, reason, recorded_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+        bumpId,
+        bump.instance_id || null,
+        bump.pair_index === undefined ? null : bump.pair_index,
+        bump.service_name || null,
+        bump.requested_port,
+        bump.bound_port === undefined ? null : bump.bound_port,
+        bump.bumps === undefined ? null : bump.bumps,
+        bump.reason || null,
+        now
+    );
+
+    recordLifecycleEvent(database, bump.instance_id, 'dbpa_bump_recorded', {
+        bump_id: bumpId,
+        pair_index: bump.pair_index === undefined ? null : bump.pair_index,
+        service_name: bump.service_name || null,
+        requested_port: bump.requested_port,
+        bound_port: bump.bound_port === undefined ? null : bump.bound_port,
+        bumps: bump.bumps === undefined ? null : bump.bumps,
+        reason: bump.reason || null
+    }, now);
+
+    return bumpId;
+}
+
+/*
+ * Record a determined hierarchy in bugbase.db: this Orchestrator,
+ * its parent and its dominant in orchestrator_hierarchy, plus a
+ * lifecycle audit event. Everything through the database.
+ */
+function recordHierarchy(database, hierarchy, now) {
+    if (!hierarchy || !hierarchy.determined
+        || !tableExists(database, 'orchestrator_hierarchy')) {
+        return;
+    }
+
+    const upsert = database.prepare(`
+        INSERT INTO orchestrator_hierarchy (
+            bughub_root, pair_folder, role, dominant_kind, depth,
+            pair_index, parent_bughub_root, dominant_bughub_root,
+            declared_seniority, verification, mismatch_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(bughub_root) DO UPDATE SET
+            pair_folder = excluded.pair_folder,
+            role = excluded.role,
+            dominant_kind = excluded.dominant_kind,
+            depth = excluded.depth,
+            pair_index = excluded.pair_index,
+            parent_bughub_root = excluded.parent_bughub_root,
+            dominant_bughub_root = excluded.dominant_bughub_root,
+            declared_seniority = excluded.declared_seniority,
+            verification = excluded.verification,
+            mismatch_json = excluded.mismatch_json,
+            updated_at = excluded.updated_at
+    `);
+
+    const declaredSeniority = hierarchy.declared
+        ? (hierarchy.declared.role || hierarchy.declared.seniority || null)
+        : null;
+
+    upsert.run(
+        hierarchy.bughub_root,
+        hierarchy.pair_folder,
+        hierarchy.role,
+        hierarchy.dominant_kind,
+        hierarchy.depth,
+        hierarchy.inferred_pair_index,
+        hierarchy.parent_bughub_root,
+        hierarchy.dominant_bughub_root,
+        declaredSeniority === null ? null : String(declaredSeniority),
+        hierarchy.verification,
+        hierarchy.mismatch ? JSON.stringify(hierarchy.mismatch) : null,
+        now
+    );
+
+    // Parent and dominant stubs, so the chain is readable from any
+    // one bugbase.db. Their own rows are completed when they run.
+    for (const [bughubRoot, role] of [
+        [hierarchy.parent_bughub_root, 'parent'],
+        [hierarchy.dominant_bughub_root, 'dominant']
+    ]) {
+        if (bughubRoot && bughubRoot !== hierarchy.bughub_root) {
+            database.prepare(`
+                INSERT OR IGNORE INTO orchestrator_hierarchy (
+                    bughub_root, pair_folder, role, updated_at
+                ) VALUES (?, ?, ?, ?)
+            `).run(bughubRoot, path.dirname(bughubRoot), role, now);
+        }
+    }
+
+    recordLifecycleEvent(
+        database,
+        null,
+        hierarchy.mismatch ? 'hierarchy_mismatch_detected' : 'hierarchy_determined',
+        {
+            bughub_root: hierarchy.bughub_root,
+            role: hierarchy.role,
+            dominant_kind: hierarchy.dominant_kind,
+            depth: hierarchy.depth,
+            parent_bughub_root: hierarchy.parent_bughub_root,
+            dominant_bughub_root: hierarchy.dominant_bughub_root,
+            verification: hierarchy.verification,
+            mismatch: hierarchy.mismatch
+        },
+        now
+    );
+}
+
+/*
+ * Default deferral transport: HTTP to the dominant Orchestrator's
+ * lease endpoints. Tests inject an in-process client instead, so
+ * no real port is bound or contacted. The dominant is the central
+ * hub: it leases and releases, the subsidiary only forwards.
+ */
+function createHttpDominantClient(options = {}) {
+    const baseUrl = (options.baseUrl || '').replace(/\/$/, '');
+    const apiPrefix = options.apiPrefix || '/bughub/v1';
+    const timeoutMs = options.timeoutMs || 5000;
+
+    function call(method, route, body) {
+        return new Promise((resolve, reject) => {
+            const url = new URL(`${baseUrl}${apiPrefix}${route}`);
+            const transport = url.protocol === 'https:' ? https : http;
+            const payload = body === undefined ? null : JSON.stringify(body);
+
+            const request = transport.request(url, {
+                method,
+                timeout: timeoutMs,
+                headers: payload
+                    ? {
+                        'Content-Type': 'application/json',
+                        'Content-Length': Buffer.byteLength(payload)
+                    }
+                    : {}
+            }, response => {
+                let raw = '';
+
+                response.on('data', chunk => { raw += chunk; });
+                response.on('end', () => {
+                    try {
+                        resolve({
+                            status: response.statusCode,
+                            body: raw ? JSON.parse(raw) : {}
+                        });
+                    } catch (error) {
+                        reject(new Error(
+                            `Dominant Orchestrator returned non-JSON: ${error.message}`));
+                    }
+                });
+            });
+
+            request.on('timeout', () => {
+                request.destroy(new Error(
+                    `Dominant Orchestrator at ${baseUrl} timed out after ${timeoutMs}ms`));
+            });
+            request.on('error', reject);
+
+            if (payload) {
+                request.write(payload);
+            }
+
+            request.end();
+        });
+    }
+
+    return {
+        requestLease: payload => call('POST', '/port-leases/request', payload),
+        releaseLease: blockId => call(
+            'POST', `/port-leases/${encodeURIComponent(blockId)}/release`, {}),
+        getLease: blockId => call(
+            'GET', `/port-leases/${encodeURIComponent(blockId)}`),
+        verifyLease: blockId => call(
+            'POST', `/port-leases/${encodeURIComponent(blockId)}/verify`, {})
+    };
+}
 
 function createPortAllocator(database, config, logger) {
     function ensureAllocationSchema() {
@@ -3436,25 +7992,81 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
+    const bugworldYear = config && config.bugworldYear !== undefined
+        ? config.bugworldYear
+        : DEFAULT_BUGWORLD_YEAR;
+
+    // Throws on an out-of-range declared year rather than leasing
+    // under a wrong Orchestrator ending.
+    orchestratorEndingForYear(bugworldYear);
+
+    /*
+     * Hierarchy: supplied by config (config.v2.2-draft.js determines
+     * it), or determined here from config.bughubRoot. With neither,
+     * this is a legacy/standalone allocator and leases locally as
+     * before. Declared seniority (config.seniority /
+     * config.hierarchyDeclaration) is a claim verified by
+     * look-up/down -- flagged design decision, not confirmed by Dbug.
+     */
+    const hierarchy = config && config.hierarchy
+        ? config.hierarchy
+        : config && config.bughubRoot
+            ? determineHierarchy({
+                bughubRoot: config.bughubRoot,
+                declared: config.hierarchyDeclaration
+                    || (config.seniority !== undefined
+                        ? { seniority: config.seniority, pair_index: config.pairIndex }
+                        : null)
+            })
+            : null;
+
+    const isSubsidiary = Boolean(
+        hierarchy && hierarchy.determined && hierarchy.is_dominant === false);
+    const hierarchyMismatchDetected = Boolean(hierarchy && hierarchy.mismatch);
+
+    /*
+     * Deferral transport to the dominant. An injected client wins
+     * (tests); otherwise an HTTP client to the configured dominant
+     * URL. config.dominantClient === null disables deferral, in
+     * which case a subsidiary fails closed instead of leasing
+     * locally behind the dominant's back.
+     */
+    const dominantClient = config && config.dominantClient !== undefined
+        ? config.dominantClient
+        : config && config.dominantOrchestratorUrl
+            ? createHttpDominantClient({
+                baseUrl: config.dominantOrchestratorUrl,
+                apiPrefix: config.apiPrefix
+            })
+            : null;
+
     ensureAllocationSchema();
+    ensureV22Schema(database);
+    seedReservations(database, new Date().toISOString(), bugworldYear);
+    recordHierarchy(database, hierarchy, new Date().toISOString());
 
-    function getAllocationMode(serviceCount) {
-        if (serviceCount <= 10) {
-            return '100x10';
-        }
-
-        if (serviceCount <= 100) {
-            return '10x100';
-        }
-
-        if (serviceCount <= 1000) {
-            return '1x1000';
-        }
-
-        return null;
+    if (hierarchyMismatchDetected && logger && logger.warn) {
+        logger.warn('Declared seniority does not match verified hierarchy', {
+            bughub_root: hierarchy.bughub_root,
+            role: hierarchy.role,
+            mismatch: hierarchy.mismatch
+        });
     }
 
-    function isPortAvailable(port) {
+    function instanceHasPairIndexColumn() {
+        return database.prepare(`
+            PRAGMA table_info(bugworld_instances)
+        `).all().map(column => column.name).includes('pair_index');
+    }
+
+    async function isPortAvailable(port) {
+        // Injectable checker (tests simulate occupation without
+        // binding any real port). Production behaviour is the
+        // bind-probe below.
+        if (config && typeof config.isPortAvailable === 'function') {
+            return Boolean(await config.isPortAvailable(port));
+        }
+
         return new Promise(resolve => {
             const server = http.createServer();
 
@@ -3526,11 +8138,16 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    async function isCellBindable(cellStart) {
-        const cellEnd = cellStart + CELL_SIZE - 1;
+    /*
+     * A cell is bindable when every usable port is free. The reserved
+     * 0-ending port is observed and reported, but its occupation does
+     * not block the lease: it only means the emergency reserve for
+     * that cell is already compromised.
+     */
+    async function isCellBindable(cell) {
         const conflicts = [];
 
-        for (let port = cellStart; port <= cellEnd; port++) {
+        for (const port of cell.usable_ports) {
             const available = await isPortAvailable(port);
 
             if (!available) {
@@ -3538,68 +8155,101 @@ function createPortAllocator(database, config, logger) {
             }
         }
 
+        const reserveAvailable = await isPortAvailable(cell.emergency_reserve_port);
+
         return {
             bindable: conflicts.length === 0,
-            conflicts
+            conflicts,
+            emergency_reserve: {
+                port: cell.emergency_reserve_port,
+                state: reserveAvailable ? 'held_in_reserve' : 'occupied_externally'
+            }
         };
     }
 
-    function isCellDatabaseAvailable(cellStart) {
-        const cellEnd = cellStart + CELL_SIZE - 1;
-
+    function isCellDatabaseAvailable(cell) {
         const activeCount = database.prepare(`
             SELECT COUNT(*) AS count
             FROM port_allocations
             WHERE port BETWEEN ? AND ?
               AND lease_state = 'active'
-        `).get(cellStart, cellEnd).count;
+        `).get(cell.cell_start, cell.cell_end).count;
 
         return activeCount === 0;
     }
 
-    async function allocateCells(serviceCount) {
-        const poolStart = config.secondaryLeaseRangeStart;
-        const poolEnd = config.secondaryLeaseRangeEnd;
+    function activeCellsForInstance(instanceId) {
+        const allocations = database.prepare(`
+            SELECT port
+            FROM port_allocations
+            WHERE instance_id = ?
+              AND lease_state = 'active'
+        `).all(instanceId);
 
-        const cellsRequired = Math.ceil(serviceCount / CELL_SIZE);
+        const cellStarts = new Set(
+            allocations.map(allocation =>
+                Math.floor(allocation.port / CELL_SIZE) * CELL_SIZE
+            )
+        );
+
+        return [...cellStarts].sort((a, b) => b - a);
+    }
+
+    /*
+     * Select cells for one pair only, working down. There is no pool
+     * beyond the pair's own five cells: if they are gone, the answer
+     * is no, not a wander into another pair's hundred-block.
+     */
+    async function allocateCells(pairIndex, serviceCount, alreadyHeldCellStarts) {
+        const cellsRequired = Math.ceil(serviceCount / USABLE_PORTS_PER_CELL);
         const selectedCells = [];
         const rejectedCells = [];
 
-        for (
-            let cellStart = poolStart;
-            cellStart + CELL_SIZE - 1 <= poolEnd;
-            cellStart += CELL_SIZE
-        ) {
+        for (const cell of cellsForPair(pairIndex, bugworldYear)) {
             if (selectedCells.length >= cellsRequired) {
                 break;
             }
 
-            if (!isCellDatabaseAvailable(cellStart)) {
+            if (alreadyHeldCellStarts.includes(cell.cell_start)) {
                 rejectedCells.push({
-                    cell_start: cellStart,
-                    cell_end: cellStart + CELL_SIZE - 1,
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
+                    reason: 'already_leased_to_this_instance'
+                });
+
+                continue;
+            }
+
+            if (!isCellDatabaseAvailable(cell)) {
+                rejectedCells.push({
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
                     reason: 'active_bughub_lease'
                 });
 
                 continue;
             }
 
-            const bindCheck = await isCellBindable(cellStart);
+            const bindCheck = await isCellBindable(cell);
 
             if (!bindCheck.bindable) {
                 rejectedCells.push({
-                    cell_start: cellStart,
-                    cell_end: cellStart + CELL_SIZE - 1,
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
                     reason: 'external_or_bind_conflict',
-                    conflicts: bindCheck.conflicts
+                    conflicts: bindCheck.conflicts,
+                    emergency_reserve: bindCheck.emergency_reserve
                 });
 
                 continue;
             }
 
             selectedCells.push({
-                cell_start: cellStart,
-                cell_end: cellStart + CELL_SIZE - 1
+                cell_start: cell.cell_start,
+                cell_end: cell.cell_end,
+                emergency_reserve_port: cell.emergency_reserve_port,
+                emergency_reserve_state: bindCheck.emergency_reserve.state,
+                usable_ports: cell.usable_ports
             });
         }
 
@@ -3607,6 +8257,209 @@ function createPortAllocator(database, config, logger) {
             selectedCells,
             rejectedCells,
             cellsRequired
+        };
+    }
+
+    function resolvePairIndex(instance, options) {
+        if (options && options.pair_index !== undefined) {
+            return options.pair_index;
+        }
+
+        if (instance && instance.pair_index !== undefined && instance.pair_index !== null) {
+            return instance.pair_index;
+        }
+
+        if (config && config.pairIndex !== undefined) {
+            return config.pairIndex;
+        }
+
+        return null;
+    }
+
+    function hierarchySummary() {
+        if (!hierarchy) {
+            return null;
+        }
+
+        return {
+            determined: hierarchy.determined,
+            verification: hierarchy.verification,
+            role: hierarchy.role,
+            is_dominant: hierarchy.is_dominant,
+            dominant_kind: hierarchy.dominant_kind || null,
+            depth: hierarchy.depth,
+            bughub_root: hierarchy.bughub_root || null,
+            parent_bughub_root: hierarchy.parent_bughub_root || null,
+            dominant_bughub_root: hierarchy.dominant_bughub_root || null,
+            mismatch: hierarchy.mismatch || null
+        };
+    }
+
+    function jurisdiction() {
+        return {
+            authority: isSubsidiary
+                ? 'dominant_bughub_orchestrator_via_deferral'
+                : 'bughub_orchestrator',
+            seniority: hierarchy && hierarchy.determined
+                ? hierarchy.role
+                : config && config.seniority !== undefined ? config.seniority : null,
+            hierarchy: hierarchySummary(),
+            guarantee: 'better_chance_not_absolute',
+            on_collision: 'apply_dbpa_strategy_bump_by_10000'
+        };
+    }
+
+    function describeHierarchy() {
+        return {
+            status: 200,
+            body: {
+                bugworld_year: bugworldYear,
+                hierarchy: hierarchySummary(),
+                chain_bughub_roots: hierarchy && hierarchy.chain_bughub_roots
+                    ? hierarchy.chain_bughub_roots
+                    : null,
+                evidence: hierarchy ? hierarchy.evidence : null,
+                deferral: {
+                    required: isSubsidiary,
+                    transport_configured: dominantClient !== null,
+                    dominant_bughub_root: hierarchy
+                        ? hierarchy.dominant_bughub_root || null
+                        : null
+                },
+                canonical_root_services: canonicalRootServices(bugworldYear)
+            }
+        };
+    }
+
+    /*
+     * Declared-vs-verified mismatch: fail closed. Leasing under a
+     * stale declaration (e.g. still claiming dominant after a root
+     * .bughub appeared above, or after the folder was moved) is
+     * exactly how two hubs end up managing the same bindings.
+     * FLAGGED design decision for Dbug's ruling.
+     */
+    function hierarchyMismatchRefusal(action) {
+        recordLifecycleEvent(database, null, 'port_lease_refused', {
+            reason: 'hierarchy_mismatch',
+            action,
+            mismatch: hierarchy.mismatch,
+            verified_role: hierarchy.role,
+            dominant_bughub_root: hierarchy.dominant_bughub_root
+        }, new Date().toISOString());
+
+        return {
+            status: 409,
+            body: {
+                error: 'Declared seniority does not match verified hierarchy',
+                hierarchy: hierarchySummary(),
+                mismatch: hierarchy.mismatch,
+                policy: 'Seniority declared at install is verified by looking up (root .bughub / parent) and down (flat bugworld_project_1); the filesystem wins and no lease is granted under a mismatched declaration.',
+                workaround: 'Correct port_doctrine seniority/hierarchy in config/bughub.json to match the verified hierarchy, or move the install back, then retry.'
+            }
+        };
+    }
+
+    function dominantUnreachableRefusal(action, error) {
+        recordLifecycleEvent(database, null, 'hierarchy_deferral_failed', {
+            action,
+            dominant_bughub_root: hierarchy.dominant_bughub_root,
+            error: error ? error.message : 'no dominant transport configured'
+        }, new Date().toISOString());
+
+        return {
+            status: 503,
+            body: {
+                error: 'Dominant Orchestrator unreachable; subsidiary will not lease locally',
+                hierarchy: hierarchySummary(),
+                detail: error ? error.message : 'No dominant transport configured',
+                policy: 'A subsidiary Orchestrator defers directly to the dominant; the dominant leases and releases ports to avoid collision. If the dominant cannot be reached, the request fails closed rather than leasing behind its back.',
+                workaround: 'Start the dominant Orchestrator (or fix dominant_orchestrator_url in config/bughub.json), then retry.'
+            }
+        };
+    }
+
+    async function deferToDominant(action, payload, invoke) {
+        if (!dominantClient || typeof dominantClient[action] !== 'function') {
+            return dominantUnreachableRefusal(action, null);
+        }
+
+        let result;
+
+        try {
+            result = await invoke(dominantClient);
+        } catch (error) {
+            return dominantUnreachableRefusal(action, error);
+        }
+
+        recordLifecycleEvent(database, payload.instance_id || null,
+            'hierarchy_deferred_to_dominant', {
+                action,
+                dominant_bughub_root: hierarchy.dominant_bughub_root,
+                dominant_status: result.status,
+                block_id: result.body ? result.body.block_id || null : null
+            }, new Date().toISOString());
+
+        return {
+            status: result.status,
+            body: {
+                ...result.body,
+                deferred: true,
+                answered_by: 'dominant_bughub_orchestrator',
+                deferred_from_bughub_root: hierarchy.bughub_root,
+                hierarchy: hierarchySummary()
+            }
+        };
+    }
+
+    /*
+     * Where this pair would actually bind today: its reserved ports,
+     * or their DBPA bumps if occupied. Observes only; binds nothing
+     * permanently and records nothing (recording is an open question).
+     */
+    async function describePair(pairIndex, options = {}) {
+        const pair = siblingPairPorts(pairIndex, bugworldYear);
+        const ubi = await resolveDbpaPort(pair.unelevated_ubi_port, isPortAvailable);
+        const orchestrator = await resolveDbpaPort(pair.orchestrator_port, isPortAvailable);
+
+        if (options.record !== false) {
+            const now = new Date().toISOString();
+
+            for (const [serviceName, resolution] of [
+                ['unelevated_ubi', ubi],
+                ['bughub_orchestrator', orchestrator]
+            ]) {
+                if (resolution.dbpa_applied) {
+                    recordDbpaBump(database, {
+                        instance_id: options.instance_id || null,
+                        pair_index: pairIndex,
+                        service_name: serviceName,
+                        requested_port: resolution.requested_port,
+                        bound_port: resolution.bound_port,
+                        bumps: resolution.bumps,
+                        reason: 'sibling_pair_port_occupied'
+                    }, now);
+                }
+            }
+
+            recordLifecycleEvent(database, options.instance_id, 'sibling_pair_described', {
+                pair_index: pairIndex,
+                unelevated_ubi: ubi,
+                orchestrator
+            }, now);
+        }
+
+        return {
+            ...pair,
+            reserved: true,
+            unelevated_ubi: ubi,
+            orchestrator,
+            leasable_cells: cellsForPair(pairIndex, bugworldYear).map(cell => ({
+                cell_start: cell.cell_start,
+                cell_end: cell.cell_end,
+                emergency_reserve_port: cell.emergency_reserve_port
+            })),
+            max_cells: MAX_CELLS_PER_INSTANCE,
+            max_services: MAX_SERVICES_PER_INSTANCE
         };
     }
 
@@ -3623,7 +8476,7 @@ function createPortAllocator(database, config, logger) {
                 released_at
             FROM port_allocations
             WHERE block_id = ?
-            ORDER BY port ASC
+            ORDER BY port DESC
         `).all(blockId);
     }
 
@@ -3647,8 +8500,13 @@ function createPortAllocator(database, config, logger) {
             status: 200,
             body: {
                 lease_count: blocks.length,
-                allocation_strategy: 'cellular_non_contiguous',
+                allocation_strategy: ALLOCATION_STRATEGY,
                 cell_size: CELL_SIZE,
+                usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                max_pairs: MAX_PAIRS,
+                max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                bugworld_year: bugworldYear,
+                jurisdiction: jurisdiction(),
                 leases: blocks.map(block => ({
                     ...block,
                     allocation_count: getLeaseAllocations(block.block_id).length
@@ -3657,7 +8515,7 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    function getLease(blockId) {
+    function getLeaseLocally(blockId) {
         if (!blockId) {
             return {
                 status: 400,
@@ -3703,7 +8561,8 @@ function createPortAllocator(database, config, logger) {
             if (!currentCell || currentCell.cell_start !== cellStart) {
                 currentCell = {
                     cell_start: cellStart,
-                    cell_end: cellEnd
+                    cell_end: cellEnd,
+                    emergency_reserve_port: cellStart
                 };
 
                 cells.push(currentCell);
@@ -3714,13 +8573,31 @@ function createPortAllocator(database, config, logger) {
             status: 200,
             body: {
                 ...block,
-                allocation_strategy: 'cellular_non_contiguous',
+                allocation_strategy: ALLOCATION_STRATEGY,
                 cell_size: CELL_SIZE,
+                usable_ports_per_cell: USABLE_PORTS_PER_CELL,
                 cells,
                 allocation_count: allocations.length,
                 allocations
             }
         };
+    }
+
+    /*
+     * A subsidiary answers its own allocations, but the lease rows
+     * live in the dominant's bugbase.db: a local miss defers up.
+     * Returns a plain result locally (legacy shape), or a Promise
+     * when deferring; route handlers already await results.
+     */
+    function getLease(blockId) {
+        const local = getLeaseLocally(blockId);
+
+        if (!isSubsidiary || local.status !== 404) {
+            return local;
+        }
+
+        return deferToDominant('getLease', {},
+            client => client.getLease(blockId));
     }
 
     async function verifyLease(blockId) {
@@ -3731,6 +8608,11 @@ function createPortAllocator(database, config, logger) {
                     error: 'block_id is required'
                 }
             };
+        }
+
+        if (isSubsidiary && getLeaseLocally(blockId).status === 404) {
+            return deferToDominant('verifyLease', {},
+                client => client.verifyLease(blockId));
         }
 
         const block = database.prepare(`
@@ -3807,7 +8689,8 @@ function createPortAllocator(database, config, logger) {
                 allocation_id: allocation.allocation_id,
                 service_name: allocation.service_name,
                 message: conflict.message,
-                workaround: conflict.workaround
+                workaround: conflict.workaround,
+                dbpa_suggestion: dbpaSequence(allocation.port).slice(1)
             });
         }
 
@@ -3816,7 +8699,15 @@ function createPortAllocator(database, config, logger) {
             ? 'verified'
             : 'degraded';
 
-        logger.warn('Cellular port lease verification completed', {
+        recordLifecycleEvent(database, block.instance_id, 'port_lease_verified', {
+            block_id: blockId,
+            verification_state: verificationState,
+            port_count: allocations.length,
+            verified_count: verifiedCount,
+            conflict_count: conflictCount
+        }, verificationCompletedAt);
+
+        logger.warn('Sibling-pair cell lease verification completed', {
             block_id: blockId,
             instance_id: block.instance_id,
             verification_state: verificationState,
@@ -3831,8 +8722,10 @@ function createPortAllocator(database, config, logger) {
                 block_id: block.block_id,
                 instance_id: block.instance_id,
                 lease_state: block.lease_state,
-                allocation_strategy: 'cellular_non_contiguous',
+                allocation_strategy: ALLOCATION_STRATEGY,
                 cell_size: CELL_SIZE,
+                usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                jurisdiction: jurisdiction(),
                 verification_state: verificationState,
                 verification_started_at: verificationStartedAt,
                 verification_completed_at: verificationCompletedAt,
@@ -3846,7 +8739,7 @@ function createPortAllocator(database, config, logger) {
         };
     }
 
-    async function requestLease(instanceId, serviceCount, contiguous = false) {
+    async function requestLease(instanceId, serviceCount, contiguous = false, options = {}) {
         if (!instanceId) {
             return {
                 status: 400,
@@ -3856,20 +8749,128 @@ function createPortAllocator(database, config, logger) {
             };
         }
 
-        if (!Number.isInteger(serviceCount) || serviceCount < 1 || serviceCount > 1000) {
+        if (!Number.isInteger(serviceCount) || serviceCount < 1) {
             return {
                 status: 400,
                 body: {
-                    error: 'service_count must be an integer between 1 and 1000'
+                    error: 'service_count must be a positive integer'
                 }
             };
         }
 
-        const instance = database.prepare(`
-            SELECT instance_id
+        if (serviceCount > MAX_SERVICES_PER_INSTANCE) {
+            return {
+                status: 400,
+                body: {
+                    error: `service_count ${serviceCount} exceeds the maximum of ${MAX_SERVICES_PER_INSTANCE} usable ports per instance (five cells of nine usable ports; the 0-ending port of each cell is emergency reserve)`,
+                    max_services_per_instance: MAX_SERVICES_PER_INSTANCE,
+                    max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                    workaround: 'Request at most 45 services for one instance, or use another sibling pair.'
+                }
+            };
+        }
+
+        if (hierarchyMismatchDetected) {
+            return hierarchyMismatchRefusal('request_lease');
+        }
+
+        /*
+         * Subsidiary: defer directly to the dominant. The dominant (central
+         * hub) leases the ports in its bugbase.db; this Orchestrator
+         * answers its own allocation request only by forwarding it
+         * and relaying the dominant's answer. No local lease rows
+         * are written here, only the deferral audit event.
+         */
+        if (isSubsidiary) {
+            const deferredPairIndex = options.pair_index !== undefined
+                ? options.pair_index
+                : config && config.pairIndex !== undefined
+                    ? config.pairIndex
+                    : hierarchy.inferred_pair_index;
+            const payload = {
+                instance_id: instanceId,
+                service_count: serviceCount,
+                contiguous: contiguous === true,
+                pair_index: deferredPairIndex,
+                deferred_from: options.deferred_from || {
+                    bughub_root: hierarchy.bughub_root,
+                    pair_folder: hierarchy.pair_folder,
+                    pair_index: deferredPairIndex,
+                    role: hierarchy.role,
+                    depth: hierarchy.depth
+                }
+            };
+
+            return deferToDominant('requestLease', payload,
+                client => client.requestLease(payload));
+        }
+
+        const pairIndexColumn = instanceHasPairIndexColumn()
+            ? ', pair_index'
+            : '';
+
+        let instance = database.prepare(`
+            SELECT instance_id${pairIndexColumn}
             FROM bugworld_instances
             WHERE instance_id = ?
         `).get(instanceId);
+
+        if (!instance && options.deferred_from && options.deferred_from.bughub_root) {
+            /*
+             * Central hub: a subsidiary instance deferring its first
+             * lease is registered in the dominant's bugbase.db, so
+             * the dominant's record of bindings is complete.
+             * FLAGGED design decision: whether registration must
+             * instead happen centrally before any lease is an open
+             * question for Dbug (instanceRoutes is outside this
+             * strand). Only the deferred-from path is recorded; no
+             * config/vault contents are read.
+             */
+            const registeredAt = new Date().toISOString();
+            const deferredPairIndex = isValidPairIndex(options.pair_index)
+                ? options.pair_index
+                : options.deferred_from.pair_index;
+
+            try {
+                database.prepare(`
+                    INSERT INTO bugworld_instances (
+                        instance_id, instance_name, root_path,
+                        created_at, updated_at, pair_index, seniority,
+                        hierarchy_role, parent_bughub_root,
+                        dominant_bughub_root
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'subsidiary', 'subsidiary', ?, ?)
+                `).run(
+                    instanceId,
+                    instanceId,
+                    options.deferred_from.pair_folder
+                        || path.dirname(options.deferred_from.bughub_root),
+                    registeredAt,
+                    registeredAt,
+                    isValidPairIndex(deferredPairIndex) ? deferredPairIndex : null,
+                    hierarchy && hierarchy.determined ? hierarchy.bughub_root : null,
+                    hierarchy && hierarchy.determined ? hierarchy.dominant_bughub_root : null
+                );
+            } catch (error) {
+                return {
+                    status: 409,
+                    body: {
+                        error: `Could not register deferred instance in dominant bugbase.db: ${error.message}`,
+                        instance_id: instanceId
+                    }
+                };
+            }
+
+            recordLifecycleEvent(database, instanceId,
+                'hierarchy_deferred_instance_registered', {
+                    deferred_from: options.deferred_from
+                }, registeredAt);
+
+            instance = database.prepare(`
+                SELECT instance_id${pairIndexColumn}
+                FROM bugworld_instances
+                WHERE instance_id = ?
+            `).get(instanceId);
+        }
 
         if (!instance) {
             return {
@@ -3880,13 +8881,14 @@ function createPortAllocator(database, config, logger) {
             };
         }
 
-        const allocationMode = getAllocationMode(serviceCount);
+        const pairIndex = resolvePairIndex(instance, options);
 
-        if (!allocationMode) {
+        if (!isValidPairIndex(pairIndex)) {
             return {
                 status: 400,
                 body: {
-                    error: `service_count ${serviceCount} exceeds the supported maximum of 1000`
+                    error: `pair_index is required and must be an integer between 1 and ${MAX_PAIRS}; cells are leased only inside that pair's hundred-block`,
+                    workaround: 'Pass pair_index in the lease request, record it on the instance, or set config.pairIndex for this Orchestrator.'
                 }
             };
         }
@@ -3896,17 +8898,55 @@ function createPortAllocator(database, config, logger) {
                 status: 400,
                 body: {
                     error: 'Contiguous allocation is not supported by the cellular allocator',
-                    policy: 'BUGHUB uses non-contiguous 10-port cells so isolated external listeners do not invalidate large leases.',
+                    policy: 'BUGHUB leases downward 10-port cells inside the pair hundred-block, with the 0-ending port of each cell held in reserve for emergencies.',
                     workaround: 'Submit the request without contiguous=true.'
                 }
             };
         }
 
-        const allocation = await allocateCells(serviceCount);
+        const heldCellStarts = activeCellsForInstance(instanceId);
+        const cellsRequired = Math.ceil(serviceCount / USABLE_PORTS_PER_CELL);
+
+        if (heldCellStarts.length + cellsRequired > MAX_CELLS_PER_INSTANCE) {
+            recordLifecycleEvent(database, instanceId, 'port_lease_refused', {
+                reason: 'instance_cell_limit_reached',
+                pair_index: pairIndex,
+                service_count: serviceCount,
+                cells_already_held: heldCellStarts.length,
+                cells_required: cellsRequired,
+                max_cells_per_instance: MAX_CELLS_PER_INSTANCE
+            }, new Date().toISOString());
+
+            return {
+                status: 409,
+                body: {
+                    error: 'Instance cell limit reached',
+                    instance_id: instanceId,
+                    pair_index: pairIndex,
+                    cells_already_held: heldCellStarts.length,
+                    cells_required: cellsRequired,
+                    max_cells_per_instance: MAX_CELLS_PER_INSTANCE,
+                    policy: 'At most five cells (endings 50-99) may be leased to one instance; the years 2026-2031 are reserved. That is it; do not give any more.',
+                    workaround: 'Release an existing lease, request fewer services, or use another sibling pair.'
+                }
+            };
+        }
+
+        const allocation = await allocateCells(pairIndex, serviceCount, heldCellStarts);
 
         if (allocation.selectedCells.length < allocation.cellsRequired) {
-            logger.warn('Cellular port allocation incomplete', {
+            recordLifecycleEvent(database, instanceId, 'port_lease_refused', {
+                reason: 'insufficient_bindable_cells_in_pair_block',
+                pair_index: pairIndex,
+                service_count: serviceCount,
+                cells_required: allocation.cellsRequired,
+                cells_available: allocation.selectedCells.length,
+                rejected_cells: allocation.rejectedCells
+            }, new Date().toISOString());
+
+            logger.warn('Sibling-pair cell allocation incomplete', {
                 instance_id: instanceId,
+                pair_index: pairIndex,
                 service_count: serviceCount,
                 cells_required: allocation.cellsRequired,
                 cells_selected: allocation.selectedCells.length,
@@ -3916,25 +8956,38 @@ function createPortAllocator(database, config, logger) {
             return {
                 status: 409,
                 body: {
-                    error: 'Insufficient bindable port cells available',
+                    error: 'Insufficient bindable port cells available in this pair hundred-block',
+                    instance_id: instanceId,
+                    pair_index: pairIndex,
                     requested_service_count: serviceCount,
                     cells_required: allocation.cellsRequired,
                     cells_available: allocation.selectedCells.length,
                     cell_size: CELL_SIZE,
-                    allocation_strategy: 'cellular_non_contiguous',
-                    port_range: {
-                        start: config.secondaryLeaseRangeStart,
-                        end: config.secondaryLeaseRangeEnd
-                    },
+                    usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                    allocation_strategy: ALLOCATION_STRATEGY,
+                    pair: siblingPairPorts(pairIndex, bugworldYear),
                     rejected_cells: allocation.rejectedCells,
-                    policy: 'BUGHUB does not terminate unrelated processes automatically.',
-                    workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, or request fewer services.'
+                    policy: 'BUGHUB does not terminate unrelated processes automatically, and does not lease outside the pair hundred-block.',
+                    workaround: 'Release inactive BUGHUB leases, resolve external conflicts through their owning service lifecycle procedure, request fewer services, or apply the DBPA strategy to a colliding service port.'
                 }
             };
         }
 
         const blockId = crypto.randomUUID();
         const now = new Date().toISOString();
+        const cellStarts = allocation.selectedCells.map(cell => cell.cell_start);
+        const cellEnds = allocation.selectedCells.map(cell => cell.cell_end);
+        const deferredFrom = options.deferred_from || null;
+        const recordedSeniority = deferredFrom
+            ? 'subsidiary'
+            : hierarchy && hierarchy.determined
+                ? hierarchy.role
+                : config && config.seniority !== undefined
+                    ? String(config.seniority)
+                    : null;
+        const dominantBughubRoot = hierarchy && hierarchy.determined
+            ? hierarchy.dominant_bughub_root
+            : null;
 
         database.exec('BEGIN');
 
@@ -3948,28 +9001,77 @@ function createPortAllocator(database, config, logger) {
                     service_count,
                     allocation_mode,
                     lease_state,
-                    allocated_at
+                    allocated_at,
+                    pair_index,
+                    cell_direction,
+                    jurisdiction_authority,
+                    seniority,
+                    hierarchy_role,
+                    dominant_bughub_root,
+                    deferred_from_bughub_root
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+                VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, 'downward', ?, ?, ?, ?, ?)
             `).run(
                 blockId,
                 instanceId,
-                allocation.selectedCells[0].cell_start,
-                allocation.selectedCells[allocation.selectedCells.length - 1].cell_end,
+                Math.min(...cellStarts),
+                Math.max(...cellEnds),
                 serviceCount,
-                allocationMode,
-                now
+                ALLOCATION_MODE,
+                now,
+                pairIndex,
+                deferredFrom
+                    ? 'dominant_bughub_orchestrator'
+                    : 'bughub_orchestrator',
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                deferredFrom ? deferredFrom.bughub_root || null : null
+            );
+
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET pair_index = ?,
+                    seniority = COALESCE(seniority, ?),
+                    hierarchy_role = COALESCE(hierarchy_role, ?),
+                    dominant_bughub_root = COALESCE(dominant_bughub_root, ?),
+                    updated_at = ?
+                WHERE instance_id = ?
+            `).run(
+                pairIndex,
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                now,
+                instanceId
+            );
+
+            database.prepare(`
+                UPDATE sibling_pairs
+                SET instance_id = ?,
+                    seniority = COALESCE(seniority, ?),
+                    hierarchy_role = COALESCE(hierarchy_role, ?),
+                    dominant_bughub_root = COALESCE(dominant_bughub_root, ?),
+                    updated_at = ?
+                WHERE pair_index = ?
+            `).run(
+                instanceId,
+                recordedSeniority,
+                deferredFrom ? 'subsidiary' : recordedSeniority,
+                dominantBughubRoot,
+                now,
+                pairIndex
             );
 
             const allocations = [];
             let serviceIndex = 0;
 
             for (const selectedCell of allocation.selectedCells) {
-                for (
-                    let port = selectedCell.cell_start;
-                    port <= selectedCell.cell_end && serviceIndex < serviceCount;
-                    port++
-                ) {
+                for (const port of selectedCell.usable_ports) {
+                    if (serviceIndex >= serviceCount) {
+                        break;
+                    }
+
                     const serviceName = `service_${serviceIndex + 1}`;
 
                     const existing = database.prepare(`
@@ -3991,14 +9093,18 @@ function createPortAllocator(database, config, logger) {
                                 lease_state = 'active',
                                 allocated_at = ?,
                                 released_at = NULL,
-                                block_id = ?
+                                block_id = ?,
+                                pair_index = ?,
+                                cell_start = ?
                             WHERE allocation_id = ?
                         `).run(
                             instanceId,
                             serviceName,
-                            allocationMode,
+                            ALLOCATION_MODE,
                             now,
                             blockId,
+                            pairIndex,
+                            selectedCell.cell_start,
                             allocationId
                         );
                     }
@@ -4015,17 +9121,21 @@ function createPortAllocator(database, config, logger) {
                                 allocation_mode,
                                 lease_state,
                                 allocated_at,
-                                block_id
+                                block_id,
+                                pair_index,
+                                cell_start
                             )
-                            VALUES (?, ?, ?, ?, 'tcp', ?, 'active', ?, ?)
+                            VALUES (?, ?, ?, ?, 'tcp', ?, 'active', ?, ?, ?, ?)
                         `).run(
                             allocationId,
                             instanceId,
                             serviceName,
                             port,
-                            allocationMode,
+                            ALLOCATION_MODE,
                             now,
-                            blockId
+                            blockId,
+                            pairIndex,
+                            selectedCell.cell_start
                         );
                     }
 
@@ -4039,15 +9149,32 @@ function createPortAllocator(database, config, logger) {
                 }
             }
 
+            recordLifecycleEvent(database, instanceId, 'port_lease_allocated', {
+                block_id: blockId,
+                pair_index: pairIndex,
+                service_count: serviceCount,
+                allocation_strategy: ALLOCATION_STRATEGY,
+                cell_direction: 'downward',
+                deferred_from: deferredFrom,
+                dominant_bughub_root: dominantBughubRoot,
+                cells: allocation.selectedCells.map(cell => ({
+                    cell_start: cell.cell_start,
+                    cell_end: cell.cell_end,
+                    emergency_reserve_port: cell.emergency_reserve_port
+                })),
+                allocations
+            }, now);
+
             database.exec('COMMIT');
 
-            logger.info('Cellular port lease allocated', {
+            logger.info('Sibling-pair cell lease allocated', {
                 instance_id: instanceId,
+                pair_index: pairIndex,
                 block_id: blockId,
                 service_count: serviceCount,
                 cells_required: allocation.cellsRequired,
                 cells_selected: allocation.selectedCells.length,
-                allocation_strategy: 'cellular_non_contiguous'
+                allocation_strategy: ALLOCATION_STRATEGY
             });
 
             return {
@@ -4055,19 +9182,28 @@ function createPortAllocator(database, config, logger) {
                 body: {
                     block_id: blockId,
                     instance_id: instanceId,
-                    allocation_mode: allocationMode,
-                    allocation_strategy: 'cellular_non_contiguous',
+                    pair_index: pairIndex,
+                    pair: siblingPairPorts(pairIndex, bugworldYear),
+                    allocation_mode: ALLOCATION_MODE,
+                    allocation_strategy: ALLOCATION_STRATEGY,
                     cell_size: CELL_SIZE,
+                    usable_ports_per_cell: USABLE_PORTS_PER_CELL,
+                    jurisdiction: jurisdiction(),
                     service_count: serviceCount,
                     cells_required: allocation.cellsRequired,
-                    cells: allocation.selectedCells,
+                    cells: allocation.selectedCells.map(cell => ({
+                        cell_start: cell.cell_start,
+                        cell_end: cell.cell_end,
+                        emergency_reserve_port: cell.emergency_reserve_port,
+                        emergency_reserve_state: cell.emergency_reserve_state
+                    })),
                     allocations
                 }
             };
         }
         catch (error) {
             database.exec('ROLLBACK');
-            logger.error('Cellular port lease failed', {
+            logger.error('Sibling-pair cell lease failed', {
                 error: error.message
             });
 
@@ -4080,7 +9216,7 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
-    function releaseLease(blockId) {
+    function releaseLeaseLocally(blockId) {
         if (!blockId) {
             return {
                 status: 400,
@@ -4143,9 +9279,14 @@ function createPortAllocator(database, config, logger) {
                 WHERE block_id = ?
             `).run(now, blockId);
 
+            recordLifecycleEvent(database, block.instance_id, 'port_lease_released', {
+                block_id: blockId,
+                released_at: now
+            }, now);
+
             database.exec('COMMIT');
 
-            logger.info('Cellular port lease released', {
+            logger.info('Sibling-pair cell lease released', {
                 block_id: blockId,
                 instance_id: block.instance_id
             });
@@ -4157,7 +9298,7 @@ function createPortAllocator(database, config, logger) {
                     instance_id: block.instance_id,
                     lease_state: 'released',
                     released_at: now,
-                    allocation_strategy: 'cellular_non_contiguous',
+                    allocation_strategy: ALLOCATION_STRATEGY,
                     message: 'BUGHUB lease records were released. The allocator does not terminate or close processes directly.',
                     note: 'If an unrelated process still holds a port, it must be stopped through its own controlled lifecycle procedure before that port can be leased again.'
                 }
@@ -4165,7 +9306,7 @@ function createPortAllocator(database, config, logger) {
         }
         catch (error) {
             database.exec('ROLLBACK');
-            logger.error('Cellular port release failed', {
+            logger.error('Sibling-pair cell release failed', {
                 error: error.message
             });
 
@@ -4178,17 +9319,131 @@ function createPortAllocator(database, config, logger) {
         }
     }
 
+    /*
+     * The dominant releases ports, so a subsidiary defers release
+     * directly to the dominant too. A legacy block that only exists locally
+     * (leased before the hierarchy was determined) is released
+     * locally only if the dominant does not know it. Release is
+     * allowed even under a declared-vs-verified mismatch: freeing
+     * ports through the verified path cannot create a collision.
+     * Returns a plain result locally, or a Promise when deferring.
+     */
+    function releaseLease(blockId) {
+        if (!isSubsidiary || !blockId) {
+            return releaseLeaseLocally(blockId);
+        }
+
+        return (async () => {
+            const deferred = await deferToDominant('releaseLease', {},
+                client => client.releaseLease(blockId));
+
+            if (deferred.status === 404
+                && getLeaseLocally(blockId).status === 200) {
+                const local = releaseLeaseLocally(blockId);
+
+                return {
+                    status: local.status,
+                    body: {
+                        ...local.body,
+                        released_locally_legacy_block: true,
+                        hierarchy: hierarchySummary()
+                    }
+                };
+            }
+
+            return deferred;
+        })();
+    }
+
     return {
         listLeases,
         getLease,
         requestLease,
         verifyLease,
-        releaseLease
+        releaseLease,
+        describePair,
+        describeHierarchy,
+        hierarchy: hierarchySummary(),
+        bugworldYear,
+        recordDbpaBump(bump) {
+            return recordDbpaBump(database, bump, new Date().toISOString());
+        }
     };
 }
 
+const TOP_ORCHESTRATOR_FIRST_YEAR = 2026;
+const TOP_ORCHESTRATOR_LAST_YEAR = 2049;
+
+/* Yearly port of the top-seniority .bughub Orchestrator: the
+ * Bugworld year itself, 2026..2049. Years turn at the Chinese
+ * New Year new moon (2026->2027 canonical 2027-02-06T15:56:07.253000Z;
+ * exact root-find .253204Z). */
+function topOrchestratorPort(bugworldYear) {
+    if (!Number.isInteger(bugworldYear)
+        || bugworldYear < TOP_ORCHESTRATOR_FIRST_YEAR
+        || bugworldYear > TOP_ORCHESTRATOR_LAST_YEAR) {
+        throw new RangeError(
+            `bugworld_year must be an integer between ${TOP_ORCHESTRATOR_FIRST_YEAR} and ${TOP_ORCHESTRATOR_LAST_YEAR}: ${bugworldYear}`
+        );
+    }
+    return bugworldYear;
+}
+
+/* Five lease cells for bugworld_project_<projectIndex>, 0..9.
+ * Project 0 is pair_index 1 (block 5000), project 9 pair 10. */
+function cellsForProject(projectIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!Number.isInteger(projectIndex) || projectIndex < 0 || projectIndex > 9) {
+        throw new RangeError(`project_index must be an integer between 0 and 9: ${projectIndex}`);
+    }
+    return cellsForPair(projectIndex + 1, bugworldYear).map(cell => ({
+        project_index: projectIndex,
+        project_name: `bugworld_project_${projectIndex}`,
+        ...cell
+    }));
+}
+
+
 module.exports = {
-    createPortAllocator
+    createPortAllocator,
+    CELL_SIZE,
+    USABLE_PORTS_PER_CELL,
+    MAX_PAIRS,
+    MAX_CELLS_PER_INSTANCE,
+    MAX_SERVICES_PER_INSTANCE,
+    ALLOCATION_MODE,
+    ALLOCATION_STRATEGY,
+    DEFAULT_BUGWORLD_YEAR,
+    CANONICAL_SERVICES,
+    orchestratorEndingForYear,
+    canonicalRootServices,
+    canonicalServicesForPair,
+    isValidPairIndex,
+    siblingPairPorts,
+    siblingPairTable,
+    reservedSiblingPorts,
+    isReservedSiblingPort,
+    isEmergencyReservePort,
+    cellsForPair,
+    topOrchestratorPort,
+    cellsForProject,
+    usablePortsInCell,
+    isLeasableCellPort,
+    dbpaSequence,
+    resolveDbpaPort,
+    determineHierarchy,
+    scanMachineHierarchy,
+    verifiedPair,
+    isValidScenarioTwoInstanceCount,
+    SCENARIO_TWO_MIN_INSTANCES,
+    SCENARIO_TWO_MAX_INSTANCES,
+    hierarchyMismatch,
+    normalizeDeclaredHierarchy,
+    createHttpDominantClient,
+    ensureV22Schema,
+    seedReservations,
+    recordHierarchy,
+    recordLifecycleEvent,
+    recordDbpaBump
 };
 EOF_ALLOCATORJS
 
@@ -4366,6 +9621,164 @@ function findExistingInstance(database, instanceId, rootPath) {
 
 
 function registerInstanceRoutes(router, database, config, logger, portAllocator) {
+    // MCP server -> boss Orchestrator registration ping + heartbeat
+    // (Douglas ruling 2026-12-18): each of the four MCP servers
+    // (UBI+UCI in both Bug Worlds) pings its respective boss in the
+    // Bughub Orchestrator at startup and heartbeats regularly, so the
+    // Orchestrator is aware it exists. Last-seen/status recorded here
+    // in bugbase.db (mcp_server_heartbeats).
+    database.prepare(`
+        CREATE TABLE IF NOT EXISTS mcp_server_heartbeats (
+            server_key TEXT PRIMARY KEY,
+            service TEXT,
+            node TEXT,
+            elevation TEXT,
+            port INTEGER,
+            canonical_port INTEGER,
+            port_ending INTEGER,
+            instance_id TEXT,
+            guid_ba TEXT,
+            guid_ca TEXT,
+            process_id INTEGER,
+            status TEXT,
+            health TEXT,
+            event TEXT,
+            started_at TEXT,
+            first_seen_at TEXT,
+            last_seen_at TEXT,
+            last_status_change TEXT,
+            heartbeat_count INTEGER NOT NULL DEFAULT 0
+        )
+    `).run();
+    // Storage design (2026-12-18): do NOT append every heartbeat.
+    // One row per MCP service, overwritten each beat (last_seen,
+    // status, heartbeat_count, first_seen, last_status_change).
+    // Beat every 15s; stale after 45s, offline after 60s (3-4
+    // missed). Only transitions are logged as events, never every
+    // beat: no unbounded growth.
+    database.prepare(`
+        CREATE TABLE IF NOT EXISTS mcp_server_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            server_key TEXT NOT NULL,
+            from_status TEXT,
+            to_status TEXT NOT NULL,
+            at TEXT NOT NULL
+        )
+    `).run();
+    const effectiveStatus = (lastSeenAt, nowMs) => {
+        const ageSeconds = (nowMs - Date.parse(lastSeenAt)) / 1000;
+        if (ageSeconds <= 45) return 'online';
+        if (ageSeconds <= 60) return 'stale';
+        return 'offline';
+    };
+    const recordTransition = (serverKey, fromStatus, toStatus, now) => {
+        database.prepare(
+            'INSERT INTO mcp_server_events (server_key, from_status, to_status, at) VALUES (?, ?, ?, ?)'
+        ).run(serverKey, fromStatus, toStatus, now);
+        logger.info('MCP server status transition', {
+            server_key: serverKey, from_status: fromStatus, to_status: toStatus
+        });
+    };
+    const staleChecker = setInterval(() => {
+        try {
+            const nowMs = Date.now();
+            const now = new Date(nowMs).toISOString();
+            const rows = database.prepare(
+                'SELECT server_key, status, last_seen_at FROM mcp_server_heartbeats'
+            ).all();
+            for (const row of rows) {
+                const eff = effectiveStatus(row.last_seen_at, nowMs);
+                if (eff !== row.status) {
+                    database.prepare(
+                        'UPDATE mcp_server_heartbeats SET status = ?, last_status_change = ? WHERE server_key = ?'
+                    ).run(eff, now, row.server_key);
+                    recordTransition(row.server_key, row.status, eff, now);
+                }
+            }
+        } catch (error) {
+            logger.error('MCP heartbeat stale check failed', { error: error.message });
+        }
+    }, 15000);
+    if (staleChecker.unref) staleChecker.unref();
+
+    router.post(`${config.apiPrefix}/mcp-servers/heartbeat`, (body) => {
+        const now = new Date().toISOString();
+        const node = body.node || null;
+        const port = Number(body.port) || null;
+        if (!node || !port) {
+            return { status: 400, body: { error: 'node and port are required' } };
+        }
+        const serverKey = body.server_key || `${node}:${port}`;
+        const previous = database.prepare(
+            'SELECT status FROM mcp_server_heartbeats WHERE server_key = ?'
+        ).get(serverKey);
+        database.prepare(`
+            INSERT INTO mcp_server_heartbeats (
+                server_key, service, node, elevation, port, canonical_port,
+                port_ending, instance_id, guid_ba, guid_ca, process_id,
+                status, health, event, started_at, first_seen_at,
+                last_seen_at, last_status_change, heartbeat_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            ON CONFLICT(server_key) DO UPDATE SET
+                service = excluded.service, node = excluded.node,
+                elevation = excluded.elevation, port = excluded.port,
+                canonical_port = excluded.canonical_port,
+                port_ending = excluded.port_ending,
+                instance_id = excluded.instance_id,
+                guid_ba = excluded.guid_ba, guid_ca = excluded.guid_ca,
+                process_id = excluded.process_id, status = 'online',
+                health = excluded.health, event = excluded.event,
+                started_at = excluded.started_at,
+                last_seen_at = excluded.last_seen_at,
+                last_status_change = CASE
+                    WHEN mcp_server_heartbeats.status <> 'online'
+                    THEN excluded.last_status_change
+                    ELSE mcp_server_heartbeats.last_status_change END,
+                heartbeat_count = mcp_server_heartbeats.heartbeat_count + 1
+        `).run(serverKey, body.service || null, node,
+            body.elevation || 'unelevated', port,
+            Number(body.canonical_port) || null,
+            Number(body.port_ending) || null,
+            body.instance_id || null, body.guid_ba || null,
+            body.guid_ca || null, Number(body.pid) || null,
+            'online', body.health || 'ok',
+            body.event || 'heartbeat', body.started_at || null, now, now, now);
+        if (!previous) {
+            recordTransition(serverKey, null, 'online', now);
+        } else if (previous.status !== 'online') {
+            recordTransition(serverKey, previous.status, 'online', now);
+        }
+        if (body.instance_id) {
+            database.prepare(`
+                UPDATE bugworld_instances
+                SET last_heartbeat_at = ?, health = 'ok', updated_at = ?
+                WHERE instance_id = ?
+            `).run(now, now, body.instance_id);
+        }
+        logger.info('MCP server heartbeat received', {
+            server_key: serverKey, node, port, event: body.event || 'heartbeat'
+        });
+        const row = database.prepare(
+            'SELECT * FROM mcp_server_heartbeats WHERE server_key = ?'
+        ).get(serverKey);
+        return { status: 200, body: { status: 'ok', boss: 'bughub-orchestrator',
+            server_key: serverKey, last_seen_at: row.last_seen_at,
+            heartbeat_count: row.heartbeat_count } };
+    });
+
+    router.get(`${config.apiPrefix}/mcp-servers`, () => {
+        const nowMs = Date.now();
+        const rows = database.prepare(
+            'SELECT * FROM mcp_server_heartbeats ORDER BY port'
+        ).all().map((row) => ({ ...row,
+            effective_status: effectiveStatus(row.last_seen_at, nowMs),
+            last_seen_age_seconds: Math.round(
+                (nowMs - Date.parse(row.last_seen_at)) / 1000) }));
+        return { status: 200, body: { status: 'ok', count: rows.length,
+            heartbeat_interval_seconds: 15, stale_after_seconds: 45,
+            offline_after_seconds: 60, mcp_servers: rows } };
+    });
+
     router.post(`${config.apiPrefix}/instances/register`, (body) => {
         const instanceId = body.instance_id === undefined ? null : body.instance_id;
         const instanceName = body.instance_name;
@@ -4933,6 +10346,15 @@ function createService() {
     const server = http.createServer((request, response) => {
         const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
         const pathName = url.pathname;
+        // CORS (2026-12-18): dashboard polls health from the browser.
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        if (request.method === 'OPTIONS') {
+            response.writeHead(204);
+            response.end();
+            return;
+        }
 
 
         for (const route of router.routes) {
@@ -5102,10 +10524,12 @@ EOF_MAINJS
 log_ok "Done: the control service's folders and files are written. Next: installing its extra pieces and starting it."
 
 # ---------------------------------------------------------------------------
-# OVERLAY portAllocator v2.2 drafts (fork design): downward six cells,
+# OVERLAY portAllocator v2.2 drafts (fork design): downward five cells,
 # zero-reserve, DBPA recording, everything through bugbase.db. Copied
 # from ../orchestrator/ when present (local repo layout); otherwise the
-# embedded older allocator remains and this is flagged as a stub.
+# REAL v2.2 allocator embedded above (byte-identical to
+# orchestrator/portAllocator.v2.2-draft.js, RUN4 2026-12-20) is used -
+# no stub, standalone-safe.
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ORCH_DRAFT_DIR="$SCRIPT_DIR/../orchestrator"
@@ -5115,7 +10539,7 @@ if [ -f "$ORCH_DRAFT_DIR/portAllocator.v2.2-draft.js" ]; then
 import re, sys
 path, base = sys.argv[1], sys.argv[2]
 text = open(path, encoding='utf-8').read()
-text = re.sub(r'const ORCHESTRATOR_BASE_PORT = \d+;',
+text = re.sub(r'const ORCHESTRATOR_BASE_PORT = \d+;( // derived:[^\n]*)?',
               f'const ORCHESTRATOR_BASE_PORT = {base}; // derived: 5000 + Bugworld year ending', text)
 open(path, 'w', encoding='utf-8').write(text)
 EOF_ALLOCYEAR
@@ -5124,7 +10548,15 @@ EOF_ALLOCYEAR
     [ -f "$ORCH_DRAFT_DIR/leaseRoutes.v2.2-draft.js" ] && cp "$ORCH_DRAFT_DIR/leaseRoutes.v2.2-draft.js" "$BUGHUB_SRC_ROUTES_ROOT/leaseRoutes.js"
     log_ok "portAllocator v2.2 draft overlay applied (downward cells, bugbase.db leases)."
 else
-    log_warn "portAllocator v2.2 drafts not found beside this script; embedded older allocator kept (STUB for standalone use)."
+    python3 - "$BUGHUB_SRC_ROOT/portAllocator.js" "$((5000 + ${ORCH_YEAR_ENDING:-26}))" <<'EOF_ALLOCYEAR2'
+import re, sys
+path, base = sys.argv[1], sys.argv[2]
+text = open(path, encoding='utf-8').read()
+text = re.sub(r'const ORCHESTRATOR_BASE_PORT = \d+;( // derived:[^\n]*)?',
+              f'const ORCHESTRATOR_BASE_PORT = {base}; // derived: 5000 + Bugworld year ending', text)
+open(path, 'w', encoding='utf-8').write(text)
+EOF_ALLOCYEAR2
+    log_ok "portAllocator: real v2.2 allocator embedded in this script used (five lease cells (endings 50-99), bugbase.db leases); no overlay beside script needed."
 fi
 
 # ---------------------------------------------------------------------------
@@ -5142,11 +10574,15 @@ if [ "$QUIET_TENANCY" = "true" ]; then
 else
 log_section "Step 4 of 6 - Installing the control service's extra pieces"
 export BUGHUB_ROOT
-(
-    cd "$BUGHUB_SRC_ROOT" || exit 1
-    npm install || log_fatal "The control service's extra pieces could not be installed. Please check that this computer is connected to the internet, then run the installer again. If it fails a second time, stop and ask for help."
-)
-log_ok "Extra pieces installed (none were needed, so this was quick)."
+if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if (d.get("dependencies") or d.get("devDependencies")) else 1)' "$BUGHUB_SRC_ROOT/package.json" 2>/dev/null; then
+    (
+        cd "$BUGHUB_SRC_ROOT" || exit 1
+        npm install --no-audit --no-fund || log_fatal "The control service's extra pieces could not be installed. Please check that this computer is connected to the internet, then run the installer again. If it fails a second time, stop and ask for help."
+    )
+    log_ok "Extra pieces installed (npm install --no-audit --no-fund)."
+else
+    log_ok "Extra pieces: package.json declares no dependencies, so npm install is skipped entirely (nothing to fetch, no audit/fund noise)."
+fi
 
 log_section "Test-running the control service without starting it"
 (
@@ -5158,7 +10594,7 @@ log_ok "The test run passed - the control service starts cleanly."
 log_section "Starting the control service"
 (
     cd "$BUGHUB_SRC_ROOT" || exit 1
-    nohup node main.js > "$ORCHESTRATOR_LOG" 2>&1 &
+    setsid nohup node main.js < /dev/null > "$ORCHESTRATOR_LOG" 2>&1 &
     printf '%s' "$!" > "$ORCHESTRATOR_PID_FILE"
 )
 log_ok "The control service is running (its process number is in $ORCHESTRATOR_PID_FILE; its log is at $ORCHESTRATOR_LOG)"
@@ -5176,6 +10612,7 @@ if [ "$ORCHESTRATOR_STARTED" != "true" ]; then
     log_fatal "The control service started but did not answer within 30 seconds. Its log is at $ORCHESTRATOR_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
 fi
 log_ok "The control service answers: http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health"
+reconcile_pid_file "Orchestrator" "$ORCHESTRATOR_PORT" "$ORCHESTRATOR_PID_FILE"
 log_info "Next: building your server's path."
 fi
 
@@ -5187,86 +10624,95 @@ fi
 #   The Python block below is delimited PTS-PYTHON-BEGIN / PTS-PYTHON-END
 #   so it can be extracted and tested on its own.
 # ---------------------------------------------------------------------------
-log_section "Step 5 of 6 - Building your server's path (the PTS - the path to your server's file)"
-# >>> PTS-PYTHON-BEGIN
-PTS_PATH="$(python3 - "$DBUG_ROOT" "$GUID_BA" "$ENV_VALUE" <<'EOF_PTS'
-import os
-import sys
-
-# PTS construction (SPAS-30/31; OCCR USER-RULED, S-01; node-type rule
-# corrected Dbug 2026-12-16, R-12 / OPEN-V22-5). build_pts is general:
-# it takes the node type and the code_name as inputs, so the same
-# function also builds agent paths (node_type "agent", code_name "-p"
-# or "x-") inside a bugworld.
-#   node_type_for_fsc62 (GUID_BA): an uppercase letter present means
-#     superid; all digits means id; every other character mix means
-#     None — its node type is not yet defined in the pre-foundation
-#     documentation and no type is invented here. The shell installer
-#     classifies GUID_BA before creating anything and stops on an
-#     undefined mix, so None here is a defensive second check.
-#   derive_code_name (OCCR, USER-RULED): base_name when even,
-#     base_name + "-" when odd.
+log_section "Step 5 of 6 - Building your servers' paths (the PTS for unelevated UBI and unelevated UCI)"
+# Deterministic PTS for BOTH unelevated nodes (Grade 0, Dbug 2026-12-19;
+# memory-wall correction 2026-12-21 21:09-21:13 GMT):
+# dbug/<type>/{GUID_BA}/{ENV}/<one dir per base_name code_name char>/
+# <derived pair>/mcp/server.py. Wall is ALWAYS GUID_BA/ENV; UBI base
+# GUID_BA, UCI base GUID_CA (GUID_CA never forms the wall; sole
+# exception is the workspace/sessions fork). OCCR counts base_name:
+# odd length appends '-' to form code_name (11 -> 12, derived pair =
+# last base char + '-'; ZTTD: even length never gets a trailing dash).
+# Classification never blocks (OPEN-V22-5 closed).
+build_pts_path() {
+    python3 - "$DBUG_ROOT" "$1" "$ENV_VALUE" "$GUID_BA" <<'EOF_PTS'
+import os, sys
 def node_type_for_fsc62(base_name):
-    if any("A" <= c <= "Z" for c in base_name):
-        return "superid"
-    if base_name and all("0" <= c <= "9" for c in base_name):
-        return "id"
-    return None
-
+    if any("A" <= c <= "Z" for c in base_name): return "superid"
+    if base_name and all("0" <= c <= "9" for c in base_name): return "id"
+    if any("0" <= c <= "9" for c in base_name): return "openid"
+    return "alias"
 def derive_code_name(base_name):
-    if len(base_name) % 2 == 1:
-        return base_name + "-"
-    return base_name
-
-def build_pts(dbug_root, node_type, base_name, env, code_name):
-    expansion = "/".join(code_name)
-    derived_pair = code_name[-2:]
-    return os.path.join(
-        dbug_root, node_type, base_name, env, expansion, derived_pair,
-        "mcp", "server.py",
-    )
-
-dbug_root = sys.argv[1]
-base_name = sys.argv[2]
-env = sys.argv[3]
+    return base_name + "-" if len(base_name) % 2 == 1 else base_name
+dbug_root, base_name, env, wall = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 node_type = node_type_for_fsc62(base_name)
-if node_type is None:
-    sys.exit("node type not yet defined for this GUID_BA character mix "
-             "(pre-foundation documentation, OPEN-V22-5): " + base_name)
 code_name = derive_code_name(base_name)
-pts_path = build_pts(dbug_root, node_type, base_name, env, code_name)
+pts_path = os.path.join(dbug_root, node_type, wall, env,
+                        "/".join(code_name), code_name[-2:], "mcp", "server.py")
 os.makedirs(os.path.dirname(pts_path), exist_ok=True)
 print(pts_path)
 EOF_PTS
-)"
-# >>> PTS-PYTHON-END
+}
+PTS_PATH="$(build_pts_path "$GUID_BA")"
+UCI_PTS_PATH="$(build_pts_path "$GUID_CA")"
 PTS_DIR="$(dirname "$PTS_PATH")"
-log_ok "Your server's path is built: $PTS_PATH"
-# Record the materialized PTS in node_pts (OPEN-15, partial). The node
-# type is UBI_NODE_TYPE, classified from GUID_BA at generation time by
-# node_type_for_guid_ba (uppercase present => superid; all digits =>
-# id; other mixes stopped the installer, OPEN-V22-5) — the same rule
-# the embedded PTS builder above applies, so the recorded
-# classification always matches the type directory in PTS_PATH.
+UCI_PTS_DIR="$(dirname "$UCI_PTS_PATH")"
+log_ok "Unelevated UBI PTS ($UBI_NODE_TYPE): $PTS_PATH"
+log_ok "Unelevated UCI PTS ($UCI_NODE_TYPE): $UCI_PTS_PATH"
+# Grade 0 = registered. Record both unelevated node rows in the client
+# bugbase (authoritative) mirrored to the pair bugbase, before any
+# server.py is written. record-pts.js exercises the pair-bugbase upsert;
+# grade0_record writes client + mirror with the same values.
 cat > "$RECORD_PTS_CONFIG_PATH" <<EOF_RECORDPTSJSON
 {
   "databasePath": "$BUGHUB_DB_PATH",
   "instanceId": "$INSTANCE_ID",
+  "rootPath": "$DBUG_ROOT",
   "nodeBaseName": "$GUID_BA",
   "nodeClassification": "$UBI_NODE_TYPE",
-  "ptsPath": "$PTS_PATH"
+  "ptsPath": "$PTS_PATH",
+  "ptsType": "UBI",
+  "nodeRole": "UNELEVATED_UBI",
+  "grade": "0",
+  "gradeEvidence": "registered: unelevated node row created in client bugbase (Grade 0)"
 }
 EOF_RECORDPTSJSON
 chmod 600 "$RECORD_PTS_CONFIG_PATH"
-node "$RECORD_PTS_SCRIPT_PATH" "$RECORD_PTS_CONFIG_PATH" || log_fatal "Your server's path could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help."
-log_ok "Your server's path is recorded."
-log_info "Next: writing and starting your server."
+node "$RECORD_PTS_SCRIPT_PATH" "$RECORD_PTS_CONFIG_PATH" || log_fatal "Your UBI server's path could not be recorded. Please look at the lines just above this message, then run the installer again."
+rm -f -- "$RECORD_PTS_CONFIG_PATH"
+RECORD_PTS_UCI_CONFIG_PATH="$BUGHUB_RUNTIME_ROOT/record-pts-uci.json"
+cat > "$RECORD_PTS_UCI_CONFIG_PATH" <<EOF_RECORDPTSUCIJSON
+{
+  "databasePath": "$BUGHUB_DB_PATH",
+  "instanceId": "$INSTANCE_ID",
+  "rootPath": "$DBUG_ROOT",
+  "nodeBaseName": "$GUID_CA",
+  "nodeClassification": "$UCI_NODE_TYPE",
+  "ptsPath": "$UCI_PTS_PATH",
+  "ptsType": "UCI",
+  "nodeRole": "UNELEVATED_UCI",
+  "grade": "0",
+  "gradeEvidence": "registered: unelevated node row created in client bugbase (Grade 0)"
+}
+EOF_RECORDPTSUCIJSON
+chmod 600 "$RECORD_PTS_UCI_CONFIG_PATH"
+node "$RECORD_PTS_SCRIPT_PATH" "$RECORD_PTS_UCI_CONFIG_PATH" || log_fatal "Your UCI server's path could not be recorded. Please look at the lines just above this message, then run the installer again."
+rm -f -- "$RECORD_PTS_UCI_CONFIG_PATH"
+grade0_record UBI 0 "registered: unelevated node row created in client bugbase (Grade 0)"
+grade0_record UCI 0 "registered: unelevated node row created in client bugbase (Grade 0)"
+log_ok "Grade 0 registered: UNELEVATED_UBI and UNELEVATED_UCI rows in client bugbase $CLIENT_DB_PATH"
+log_info "Next: writing your servers' files (Grade 0.1 materialised), then activation (Grade 0.2) if Python is available."
 
 # ---------------------------------------------------------------------------
 # STEP 6 — WRITE server.py, START IT ON 5005, VERIFY (R-07 step 6)
 #   server.py is the real protocol server (OPEN-01, settled 2026-12-07
-#   from the dsa_1 file): raw TCP, one JSON message per connection with
-#   a 4-byte big-endian length prefix, replies framed the same way. It
+#   from the dsa_1 file): legacy raw TCP, one JSON message per connection
+#   with a 4-byte big-endian length prefix, replies framed the same way,
+#   PLUS (Douglas ruling 2026-12-18, both MCP templates developed to
+#   current needs) HTTP on the same port: GET /health JSON identity,
+#   POST /mcp JSON-RPC initialize/ping, CORS + OPTIONS, and a
+#   registration ping + regular heartbeat to its boss Orchestrator
+#   (POST /bughub/v1/mcp-servers/heartbeat). It
 #   binds 127.0.0.1:5005 first, falling back to 2020, then 2010, then
 #   2000 (v2 working draft, PENDING LOCK, 2026-12-08); 2005 is the final
 #   anchor, kept separate. It answers {"status": "ok", "port": <bound
@@ -5281,14 +10727,22 @@ write_new_file "$SERVER_PY_PATH" 0 <<'EOF_SERVERPY'
 """UNELEVATED_UBI server.
 
 Adapted from the real server.py at
-C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
+<dbug folder>/<type>/{GUID_BA}/<ENV>/.../mcp/server.py (PSP: no absolute path is baked in)
 (the dsa_1 node server, uploaded by Douglas 2026-12-07).
 
-PROTOCOL (in plain words): this is NOT standard MCP JSON-RPC. It is a
-plain TCP server. Each message is a JSON object with a 4-byte big-endian
-length in front of it, and each reply is sent back the same way (a
-4-byte length, then JSON). One connection carries one message; the
-server answers and closes the connection.
+PROTOCOL (in plain words): dual protocol on one port (2026-12-18).
+Legacy: plain TCP, each message a JSON object with a 4-byte big-endian
+length in front of it, each reply framed the same way, one message per
+connection (the original dsa_1 protocol, unchanged). HTTP: GET /health
+returns this node's JSON identity (status ok, node UBI, unelevated,
+canonical 2005, ending 05), POST /mcp answers JSON-RPC initialize/ping,
+OPTIONS/CORS headers are sent so the dashboard can poll from a browser.
+BOSS HEARTBEAT (Douglas ruling 2026-12-18): at startup this server
+pings its boss in the Bughub Orchestrator to register its existence,
+then heartbeats every BUGWORLD_HEARTBEAT_SECONDS (default 15) to
+POST /bughub/v1/mcp-servers/heartbeat; the Orchestrator records
+last-seen/status in bugbase.db. Boss address from
+BUGWORLD_ORCHESTRATOR_URL or BUGWORLD_ORCHESTRATOR_PORT.
 
 PORTS: this server listens on 127.0.0.1. It tries port 5005 first; if
 5005 is already in use, it falls back in order 2020, then 2010, then
@@ -5321,8 +10775,7 @@ goes stale (three missed beats) and the activation is then
 presumed_stopped -- last-seen preserved, certainty never claimed.
 Recording is best-effort: a database failure is logged and never stops
 the server serving. health_endpoint is recorded truthfully as
-tcp://127.0.0.1:<port>; this raw-TCP server has no HTTP health
-endpoint and none is invented.
+http://127.0.0.1:<port>/health (HTTP health added 2026-12-18).
 
 ADAPTATION (one fix, flagged here): the original file stopped the
 whole server when a connection arrived empty ("if not d: break").
@@ -5335,21 +10788,194 @@ OPEN (not decided):
   BUGWORLD_HOST=0.0.0.0 as the docker-compose.mcp.yml files do:
   UNVERIFIED.
 """
+import glob
 import json
 import os
 import signal
 import socket
 import sqlite3
 import threading
+import time
+import urllib.request
 import uuid
 from datetime import datetime, timezone
 
+STARTED_AT = None  # set in main()
+BOUND_PORT = None   # set in main()
+
 LISTEN_HOST = "127.0.0.1"
-# Bootstrap port order (v2 working draft, PENDING LOCK, 2026-12-08):
-# try 5005 first; if it is taken, fall back in order 2020, 2010, 2000.
-# Port 2005 is the final anchor for this node and is kept separate;
-# this file never binds 2005.
-BOOTSTRAP_PORTS = (5005, 2020, 2010, 2000)
+
+
+# PSP cascade (Portable Services Principle of Bugworld, Dbug
+# 2026-12-19): this file is generic and identical for UBI and UCI.
+# Nothing installation-specific (GUID, ENV, year, port, absolute
+# path) is embedded. At runtime it derives, for whatever Bugworld it
+# finds itself in: pair root by walking up to dbug/workspace;
+# secrets-file presence (existence only, secret values never read);
+# GUID_CA from the Bugworld config sessions/<GUID_BA>/<ENV>/config/
+# guid_ca.json; client config sessions/<GUID_CA>/<ENV>/config with
+# ata_state.json existence check; year/ports/types from
+# dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+# bugworld_runtime.json (Option B, Dbug 2026-12-21: no
+# dbug/workspace/config directory). Its own role (UBI vs
+# UCI) comes from its own memory-wall segment <type>/<base>/<ENV>:
+# base == GUID_BA -> UBI, base == GUID_CA -> UCI. Transplanted into
+# another Bugworld, it binds that Bugworld's port for its node.
+def _psp_read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def _find_runtime(workspace, own_base=None, own_env=None, beside=None):
+    """Option B (Dbug 2026-12-21): authoritative runtime config lives at
+    sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+    dbug/workspace/config directory. A reader that does not know
+    GUID_BA scans sessions/*/*/config/, preferring a guid match for
+    its own memory-wall base, then the newest file (a repair writes a
+    fresh session, so newest is current; older sessions may be stale).
+    The pre-rename bugworld-runtime.json name and the pre-Option-B
+    workspace/config location are read-only legacy fallbacks so old
+    installs remain readable/deletable."""
+    if beside:
+        for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+            data = _psp_read_json(os.path.join(beside, _name))
+            if isinstance(data, dict) and data:
+                return data
+    cands = []
+    for _name in ("bugworld_runtime.json", "bugworld-runtime.json"):
+        for path in glob.glob(os.path.join(
+                workspace, "sessions", "*", "*", "config", _name)):
+            data = _psp_read_json(path)
+            if isinstance(data, dict) and data:
+                cands.append((path, data))
+    if cands:
+        cands.sort(key=lambda item: os.path.getmtime(item[0]))
+        if own_base:
+            for path, data in reversed(cands):  # newest guid match
+                if own_base in (data.get("guid_ba"), data.get("guid_ca")) \
+                        and (not own_env
+                             or str(data.get("env")) == str(own_env)):
+                    return data
+        return cands[-1][1]
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    return _psp_read_json(os.path.join(
+        workspace, "config", "bugworld-runtime.json")) or {}
+
+
+def psp_resolve():
+    here = os.path.dirname(os.path.abspath(__file__))
+    cur, pair = here, None
+    while True:
+        if os.path.isdir(os.path.join(cur, "dbug", "workspace")):
+            pair = cur
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    if not pair:
+        return {}
+    workspace = os.path.join(pair, "dbug", "workspace")
+    secrets_present = os.path.isfile(os.path.join(
+        workspace, ".secrets", "bugworld_session_vault.json"))
+    # Own memory-wall segment first: wall is always GUID_BA/ENV
+    # (Dbug 2026-12-21), hinting this pair's runtime config. Old
+    # pre-correction UCI trees hint GUID_CA and still match.
+    here_parts = here.split(os.sep)
+    hint_base = hint_env = None
+    if "dbug" in here_parts:
+        i = len(here_parts) - 1 - here_parts[::-1].index("dbug")
+        if len(here_parts) > i + 3:
+            hint_base, hint_env = here_parts[i + 2], here_parts[i + 3]
+    runtime = _find_runtime(workspace, own_base=hint_base,
+                            own_env=hint_env)
+    # Runtime config first (RUN4 repair fix: stale sessions from a
+    # previous install remain, and picking the first guid_ca.json
+    # made a repaired UCI resolve as UBI on the UBI port).
+    ba, ca, env = (runtime.get("guid_ba"), runtime.get("guid_ca"),
+                   runtime.get("env"))
+    sessions = os.path.join(workspace, "sessions")
+    if not ca and os.path.isdir(sessions):
+        for b in sorted(os.listdir(sessions)):
+            b_dir = os.path.join(sessions, b)
+            if not os.path.isdir(b_dir):
+                continue
+            for e in sorted(os.listdir(b_dir)):
+                data = _psp_read_json(os.path.join(
+                    b_dir, e, "config", "guid_ca.json")) or {}
+                if data.get("GUID_CA"):
+                    ba, env, ca = b, e, data["GUID_CA"]
+                    break
+            if ca:
+                break
+    if not ca:
+        ba, ca, env = (runtime.get("guid_ba"), runtime.get("guid_ca"),
+                       runtime.get("env"))
+    ata_present = bool(ca and env is not None and os.path.isfile(
+        os.path.join(workspace, "sessions", ca, str(env), "config",
+                     "ata_state.json")))
+    # Own PTS: .../dbug/<type>/{GUID_BA}/<ENV>/<base code_name
+    # char-dirs>/<derived>/mcp/ (wall always GUID_BA, Dbug
+    # 2026-12-21; pre-correction UCI wall was GUID_CA). Role comes
+    # from whose code_name the character breakup spells.
+    parts = here.split(os.sep)
+    own_base = own_type = own_env = own_wall = None
+    own_code = ""
+    if "dbug" in parts:
+        i = len(parts) - 1 - parts[::-1].index("dbug")
+        if len(parts) > i + 3:
+            own_type, own_wall, own_env = parts[i + 1], parts[i + 2], parts[i + 3]
+            own_code = "".join(parts[i + 4:-2]) if len(parts) > i + 5 else ""
+    def _code(base_name):
+        return base_name + "-" if base_name and len(base_name) % 2 == 1 else (base_name or "")
+    if own_code and ca and own_code == _code(ca):
+        own_base = ca
+    elif own_code and ba and own_code == _code(ba):
+        own_base = ba
+    elif own_wall and own_wall == ca:
+        own_base = ca  # pre-correction UCI tree
+    else:
+        own_base = ba
+    role = os.environ.get("BUGWORLD_NODE_ROLE")
+    if not role:
+        role = "UCI" if (own_base and own_base == ca) else "UBI"
+    nodes = runtime.get("nodes") or {}
+    node_cfg = nodes.get("unelevated_uci" if role == "UCI"
+                         else "unelevated_ubi") or {}
+    return {"pair_root": pair, "secrets_file_present": secrets_present,
+            "guid_ba": ba, "guid_ca": ca,
+            "env": str(env) if env is not None else None,
+            "bugworld_year": runtime.get("bugworld_year"),
+            "ata_state_present": ata_present,
+            "own_base_name": own_base, "own_type": own_type,
+            "own_env": own_env, "role": role,
+            "port": node_cfg.get("port"),
+            "orchestrator_port": (runtime.get("ports") or {}).get(
+                "orchestrator"),
+            "runtime": runtime}
+
+
+PSP = psp_resolve()
+NODE_ROLE = PSP.get("role") or "UBI"
+
+
+def _bootstrap_ports():
+    override = os.environ.get("BUGWORLD_PORT") or os.environ.get(
+        "BUGWORLD_UCI_PORT" if NODE_ROLE == "UCI" else "BUGWORLD_UBI_PORT")
+    if override:
+        return (int(override),)
+    if PSP.get("port"):
+        return (int(PSP["port"]),)
+    # No runtime config found (standalone copy): generic SPAS bootstrap
+    # order by role ending; canonical anchors 2004/2005 never bound.
+    return (5004, 2020, 2010, 2000) if NODE_ROLE == "UCI" else \
+        (5005, 2020, 2010, 2000)
+
+
+BOOTSTRAP_PORTS = _bootstrap_ports()
 
 HEARTBEAT_SECONDS = 2.0
 # Three missed beats: an open activation whose heartbeat is older than
@@ -5462,7 +11088,7 @@ class ActivationRecorder:
                     " VALUES (?, ?, 'unelevated-ubi', ?, ?, ?, ?, ?,"
                     "         'ready', 'healthy', ?, ?, 'running')",
                     (self.activation_id, pts_id, self.port,
-                     "tcp://%s:%d" % (LISTEN_HOST, self.port),
+                     "http://%s:%d/health" % (LISTEN_HOST, self.port),
                      node_base_name, os.getpid(), now, now, now))
                 conn.commit()
             finally:
@@ -5532,6 +11158,139 @@ class ActivationRecorder:
                   flush=True)
 
 
+def identity():
+    canonical = 2004 if NODE_ROLE == "UCI" else 2005
+    ending = 4 if NODE_ROLE == "UCI" else 5
+    return {
+        "status": "ok", "service": "activate-%s-node" % NODE_ROLE.lower(),
+        "node": NODE_ROLE,
+        "elevation": "unelevated", "mode": "activate",
+        "phase": "pre-foundation", "host": LISTEN_HOST, "port": BOUND_PORT,
+        "canonical_port": canonical, "port_ending": ending,
+        "port_ending_label": "%02d" % ending,
+        "pid": os.getpid(), "started_at": STARTED_AT,
+        "instance_id": os.environ.get("BUGWORLD_INSTANCE_ID"),
+        "guid_ba": os.environ.get("GUID_BA") or PSP.get("guid_ba"),
+        "guid_ca": os.environ.get("GUID_CA") or PSP.get("guid_ca"),
+        "env": PSP.get("env"), "bugworld_year": PSP.get("bugworld_year"),
+    }
+
+
+def boss_url():
+    url = os.environ.get("BUGWORLD_ORCHESTRATOR_URL")
+    if url:
+        return url.rstrip("/")
+    port = os.environ.get("BUGWORLD_ORCHESTRATOR_PORT") or \
+        PSP.get("orchestrator_port")
+    if port:
+        return "http://127.0.0.1:%s" % port
+    return None
+
+
+def ping_boss(event):
+    """Registration ping / heartbeat to the boss Orchestrator."""
+    base = boss_url()
+    if not base:
+        return
+    payload = dict(identity())
+    payload.update({"event": event, "health": "ok",
+                    "server_key": "%s:%s" % (NODE_ROLE, BOUND_PORT)})
+    try:
+        req = urllib.request.Request(
+            base + "/bughub/v1/mcp-servers/heartbeat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            resp.read()
+        print("boss %s ok -> %s" % (event, base), flush=True)
+    except Exception as exc:  # heartbeat must never stop serving
+        print("boss %s failed: %r" % (event, exc), flush=True)
+
+
+def boss_heartbeat_loop(stop_event):
+    try:
+        interval = float(os.environ.get("BUGWORLD_HEARTBEAT_SECONDS", "15"))
+    except ValueError:
+        interval = 10.0
+    if interval <= 0:
+        interval = 15.0
+    ping_boss("register")
+    while not stop_event.wait(interval):
+        ping_boss("heartbeat")
+
+
+CORS_HEADERS = (
+    "Access-Control-Allow-Origin: *\r\n"
+    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+    "Access-Control-Allow-Headers: Content-Type\r\n"
+)
+
+
+def send_http(conn, code, obj):
+    body = json.dumps(obj).encode("utf-8")
+    head = ("HTTP/1.1 %d OK\r\nContent-Type: application/json\r\n"
+            "Content-Length: %d\r\n%sConnection: close\r\n\r\n"
+            % (code, len(body), CORS_HEADERS)).encode("utf-8")
+    conn.sendall(head + body)
+
+
+def handle_http(conn, first):
+    data = first
+    while b"\r\n\r\n" not in data and len(data) < 65536:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    lines = head.decode("utf-8", "replace").split("\r\n")
+    parts = lines[0].split(" ") if lines else []
+    method = parts[0] if parts else ""
+    path = (parts[1] if len(parts) > 1 else "/").split("?")[0]
+    length = 0
+    for line in lines[1:]:
+        if line.lower().startswith("content-length:"):
+            try:
+                length = int(line.split(":", 1)[1].strip())
+            except ValueError:
+                length = 0
+    while len(body) < length:
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        body += chunk
+    if method == "OPTIONS":
+        conn.sendall(("HTTP/1.1 204 No Content\r\n%s"
+                      "Content-Length: 0\r\nConnection: close\r\n\r\n"
+                      % CORS_HEADERS).encode("utf-8"))
+        return
+    if method in ("GET", "HEAD") and path in ("/health", "/"):
+        send_http(conn, 200, identity())
+        return
+    if method == "POST" and path == "/mcp":
+        try:
+            msg = json.loads(body.decode("utf-8") or "{}")
+        except (ValueError, UnicodeDecodeError):
+            msg = {}
+        mid = msg.get("id") if isinstance(msg, dict) else None
+        m = msg.get("method") if isinstance(msg, dict) else None
+        if m == "initialize":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "result": {
+                "protocolVersion": "pre-foundation-stub",
+                "serverInfo": {"name": "activate-ubi-node",
+                               "version": "0.1.0"},
+                "capabilities": {}, "bugworld": identity()}})
+        elif m == "ping":
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid,
+                                  "result": identity()})
+        else:
+            send_http(conn, 200, {"jsonrpc": "2.0", "id": mid, "error": {
+                "code": -32601,
+                "message": "Method not found (pre-foundation stub)"}})
+        return
+    send_http(conn, 404, {"status": "not_found",
+                          "service": "activate-ubi-node", "path": path})
+
+
 def bind_first_available():
     for port in BOOTSTRAP_PORTS:
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -5546,15 +11305,21 @@ def bind_first_available():
 
 
 def main():
+    global STARTED_AT, BOUND_PORT
+    STARTED_AT = utc_now()
     server, port = bind_first_available()
     if server is None:
-        print("UNELEVATED_UBI could not bind any bootstrap port (5005, 2020, 2010, 2000)", flush=True)
+        print("UNELEVATED_%s could not bind any bootstrap port %s" % (NODE_ROLE, BOOTSTRAP_PORTS), flush=True)
         raise SystemExit(1)
     server.listen(5)
     server.settimeout(0.5)
+    BOUND_PORT = port
     recorder = ActivationRecorder(port)
     recorder.activate()
     stopping = threading.Event()
+    # Boss registration ping + heartbeat (2026-12-18).
+    threading.Thread(target=boss_heartbeat_loop, args=(stopping,),
+                     name="ubi-boss-heartbeat", daemon=True).start()
 
     def handle_signal(signum, frame):
         stopping.set()
@@ -5576,8 +11341,21 @@ def main():
                     # empty connection killed the server.)
                     print("connection from %s closed without sending anything; still serving" % (addr,), flush=True)
                     continue
+                if data[:4] in (b"GET ", b"POST", b"OPTI", b"HEAD"):
+                    handle_http(conn, data)
+                    continue
                 try:
+                    while len(data) < 4:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     length = int.from_bytes(data[:4], "big")
+                    while len(data) < 4 + length:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
                     request = json.loads(data[4:4 + length].decode("utf-8"))
                 except (ValueError, IndexError, UnicodeDecodeError) as exc:
                     # Bad message: close that connection and keep serving.
@@ -5599,25 +11377,58 @@ def main():
 if __name__ == "__main__":
     main()
 EOF_SERVERPY
-python3 - "$SERVER_PY_PATH" "$UBI_PORT" <<'EOF_SERVERPORT'
-import re, sys
-path, port = sys.argv[1], sys.argv[2]
-text = open(path, encoding='utf-8').read()
-text = re.sub(r'BOOTSTRAP_PORTS = \([^)]*\)', f'BOOTSTRAP_PORTS = ({port},)', text)
-open(path, 'w', encoding='utf-8').write(text)
-EOF_SERVERPORT
+# PSP: no port is written into server.py; it derives it by cascade.
 chmod +x "$SERVER_PY_PATH"
-python3 -m py_compile "$SERVER_PY_PATH" || log_fatal "Your server's file could not be checked ($SERVER_PY_PATH). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand."
-log_ok "Your server's file is written and checks out: $SERVER_PY_PATH"
+if [ "$PYTHON_FOR_ACTIVATION" = "true" ]; then
+    python3 -m py_compile "$SERVER_PY_PATH" || log_fatal "Your server's file could not be checked ($SERVER_PY_PATH). This is a fault in the installer itself, not in anything you did. Please stop and tell us — do not edit the file by hand."
+else
+    log_warn "Python unavailable for activation (simulated): UBI server.py materialised but not syntax-checked or started; node stays Grade 0.1."
+fi
+log_ok "Unelevated UBI server.py materialised: $SERVER_PY_PATH"
+
+# Unelevated UCI PTS materialisation (Grade 0, Dbug 2026-12-19): the UCI
+# server.py is adapted from the UBI server.py identity/port (UNELEVATED_UCI,
+# activate-uci-node, canonical 2004, ending 04, UCI port) and written at
+# the deterministic UCI PTS from GUID_CA. Exactly one unelevated PTS per
+# node, ending mcp/server.py.
+UCI_SERVER_PY_PATH="$UCI_PTS_PATH"
+mkdir -p "$(dirname "$UCI_SERVER_PY_PATH")"
+if [ -e "$UCI_SERVER_PY_PATH" ]; then
+    log_warn "File already exists and was not overwritten: $UCI_SERVER_PY_PATH"
+else
+    # PSP: byte-identical copy. Role/port/identity are derived at
+    # runtime from its own memory-wall segment + cascade, so the same
+    # file serves UBI in one Bugworld and UCI in another.
+    cp "$SERVER_PY_PATH" "$UCI_SERVER_PY_PATH"
+    log_ok "Created file: $UCI_SERVER_PY_PATH"
+fi
+chmod +x "$UCI_SERVER_PY_PATH"
+if [ "$PYTHON_FOR_ACTIVATION" = "true" ]; then
+    python3 -m py_compile "$UCI_SERVER_PY_PATH" || log_fatal "The UCI server file could not be checked ($UCI_SERVER_PY_PATH). This is a fault in the installer itself."
+else
+    log_warn "Python unavailable for activation (simulated): UCI server.py materialised but not syntax-checked or started; node stays Grade 0.1."
+fi
+log_ok "Unelevated UCI server.py materialised at its PTS: $UCI_SERVER_PY_PATH (unelevated, ending 04, canonical 2004)"
+# Grade 0.1 = materialised (both server.py files now exist at their PTS).
+grade0_record UBI 0.1 "materialised: server.py written at PTS $PTS_PATH (Grade 0.1)"
+grade0_record UCI 0.1 "materialised: server.py written at PTS $UCI_PTS_PATH (Grade 0.1)"
+log_ok "Grade 0.1 materialised: UNELEVATED_UBI and UNELEVATED_UCI"
 
 UBI_BOUND_PORT=""
+UBI_STARTED=false
+UBI_GRADE="0.1"
 if [ "$QUIET_TENANCY" = "true" ]; then
-    log_section "Quiet tenancy: server NOT started, no port bound (OPEN-V22-1 draft default)"
+    log_section "Quiet tenancy: UBI server NOT started, no port bound; node stays Grade 0.1 materialised"
+    grade0_record UBI 0.1 "materialised, not activated: quiet tenancy, server not started (Grade 0.1)"
+elif [ "$PYTHON_FOR_ACTIVATION" != "true" ]; then
+    log_section "No Python for activation: unelevated UBI server NOT started"
+    log_warn "UNELEVATED_UBI stays at Grade 0.1 (registered + materialised, not running). This is expected without Python and does not fail the install. Open tutorials.html (Grade 0 / no Python) for copy-paste steps to install Python and start $SERVER_PY_PATH; the dashboard shows the server not running with its grade."
+    grade0_record UBI 0.1 "materialised, not activated: Python unavailable/simulated for activation, server not running (Grade 0.1)"
 else
 log_section "Starting your server"
 UBI_PID_FILE="$BUGHUB_RUNTIME_ROOT/ubi-server.pid"
 UBI_LOG="$BUGWORLD_LOGS_ROOT/ubi-server.log"
-nohup python3 -u "$SERVER_PY_PATH" > "$UBI_LOG" 2>&1 &
+BUGWORLD_NODE_ROLE="UBI" BUGWORLD_UBI_PORT="$UBI_PORT" BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" setsid nohup python3 -u "$SERVER_PY_PATH" < /dev/null > "$UBI_LOG" 2>&1 &
 printf '%s' "$!" > "$UBI_PID_FILE"
 log_ok "Your server is running (its process number is in $UBI_PID_FILE; its log is at $UBI_LOG)"
 
@@ -5671,11 +11482,238 @@ if [ "$UBI_STARTED" != "true" ]; then
     log_fatal "Your server started but did not answer within 30 seconds. Its log is at $UBI_LOG — please look at the last lines of that file. If you cannot see the problem, stop and ask for help."
 fi
 log_ok "Your server answers on port $UBI_BOUND_PORT"
+reconcile_pid_file "unelevated UBI" "$UBI_BOUND_PORT" "$UBI_PID_FILE"
+if curl -fsS "http://127.0.0.1:$UBI_BOUND_PORT/health" >/dev/null 2>&1; then
+    log_ok "Unelevated UBI HTTP health answers: http://127.0.0.1:$UBI_BOUND_PORT/health"
+else
+    log_warn "Unelevated UBI HTTP /health did not answer on port $UBI_BOUND_PORT (legacy framed protocol answered)."
+fi
 if ! curl -fsS "http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health" >/dev/null 2>&1; then
     log_fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its log at $ORCHESTRATOR_LOG, then run the installer again. If it fails again, stop and ask for help."
 fi
 log_ok "The control service answers at $ORCHESTRATOR_PORT"
+# Grade 0.2 only now: registered + materialised + activated, health verified.
+UBI_GRADE="0.2"
+grade0_record UBI 0.2 "activated: server verified running, health http://127.0.0.1:$UBI_BOUND_PORT/health (Grade 0.2)"
+log_ok "Grade 0.2 activated: UNELEVATED_UBI verified running on port $UBI_BOUND_PORT"
 fi
+
+
+# ---------------------------------------------------------------------------
+# UNELEVATED UCI MCP SERVER — materialise + activate (Douglas ruling
+# 2026-12-18: documentation is correct, script must match it).
+# The UCI server is its PTS server.py (materialised above from
+# GUID_CA), byte-identical to the UBI one; there is no separate UCI
+# Node stub (legacy stub removed 2026-12-21, parity with the .ps1).
+# Modes: materialise creates the PTS server.py; activate starts it
+# unelevated on ending 04 (5004/5104, canonical 2004).
+# activate-elevated (ending 24, 5024/5124, different location) is NOT used:
+# UCI is unelevated at the moment. Supervisor starts no canonical services
+# by default. Also writes services_manifest.json (Bug World branch of
+# sessions, inside config), registers UCI and records UBI+UCI status in
+# the client sessions/.../db/bugbase.db, and records the safety lock
+# reserving all 5000-series allocations for Bug World processes.
+# ---------------------------------------------------------------------------
+UCI_PID_FILE="$BUGHUB_RUNTIME_ROOT/uci-server.pid"
+UCI_LOG="$CLIENT_LOGS_ROOT/uci-server.log"
+SERVICES_MANIFEST_PATH="$BUGWORLD_CONFIG_ROOT/services_manifest.json"
+CLIENT_DB_PATH="$CLIENT_DB_ROOT/bugbase.db"
+log_section "Unelevated UCI MCP server: PTS server.py only (no legacy stub)"
+# Legacy UCI stub removal (Dbug 2026-12-21): the pre-Option-B
+# installer materialised a fallback Node stub
+# (.bughub/runtime/activate-uci-node.js here,
+# .bughub/runtime/uci/uci-server.js in the .ps1) that was never the
+# PTS server and never ran - activation always uses the UCI PTS
+# server.py. It is no longer materialised; a copy left by an
+# old-layout install is removed on repair/overwrite (the PTS is
+# materialised by this run, so nothing needs the stub). Supervise
+# keeps a read-only fallback to an existing stub for pre-Grade-0
+# installs that have no UCI PTS at all.
+for _legacy_stub in "$BUGHUB_RUNTIME_ROOT/activate-uci-node.js" "$BUGHUB_RUNTIME_ROOT/uci/uci-server.js"; do
+    if [ -f "$_legacy_stub" ]; then
+        rm -f -- "$_legacy_stub"
+        log_ok "Legacy UCI Node stub removed (not the PTS server): $_legacy_stub"
+    fi
+done
+rmdir "$BUGHUB_RUNTIME_ROOT/uci" 2>/dev/null || true
+log_info "Unelevated UCI PTS server.py (Grade 0.1 materialised): $UCI_PTS_PATH"
+UCI_STARTED=false
+UCI_GRADE="0.1"
+if [ "$QUIET_TENANCY" = "true" ]; then
+    log_section "Quiet tenancy: UCI server NOT started, no port bound; node stays Grade 0.1 materialised"
+    grade0_record UCI 0.1 "materialised, not activated: quiet tenancy, server not started (Grade 0.1)"
+elif [ "$PYTHON_FOR_ACTIVATION" != "true" ]; then
+    log_section "No Python for activation: unelevated UCI server NOT started"
+    log_warn "UNELEVATED_UCI stays at Grade 0.1 (registered + materialised, not running). This is expected without Python and does not fail the install. Open tutorials.html (Grade 0 / no Python) for copy-paste steps to install Python and start $UCI_PTS_PATH; the dashboard shows the server not running with its grade."
+    grade0_record UCI 0.1 "materialised, not activated: Python unavailable/simulated for activation, server not running (Grade 0.1)"
+else
+    log_section "Activating unelevated UCI MCP server from its PTS on port $UCI_PORT (mode: activate)"
+    BUGWORLD_NODE_ROLE="UCI" BUGWORLD_UCI_PORT="$UCI_PORT" BUGWORLD_ORCHESTRATOR_PORT="$ORCHESTRATOR_PORT" BUGWORLD_INSTANCE_ID="$INSTANCE_ID" GUID_BA="$GUID_BA" GUID_CA="$GUID_CA" BUGWORLD_HEARTBEAT_SECONDS="${BUGWORLD_HEARTBEAT_SECONDS:-15}" setsid nohup python3 -u "$UCI_PTS_PATH" < /dev/null > "$UCI_LOG" 2>&1 &
+    printf '%s' "$!" > "$UCI_PID_FILE"
+    # Bound-port log reading (RUN4): health-check and record the port
+    # the server actually bound, from its listening line.
+    UCI_BOUND_PORT=""
+    for _attempt in $(seq 1 30); do
+        if [ -f "$UCI_LOG" ]; then
+            UCI_BOUND_PORT="$(grep -o 'listening on 127.0.0.1:[0-9]*' "$UCI_LOG" | head -n 1 | sed 's/.*://')" || true
+            [ -n "$UCI_BOUND_PORT" ] && break
+        fi
+        sleep 1
+    done
+    [ -n "$UCI_BOUND_PORT" ] || log_fatal "The unelevated UCI server started but did not say which port it is on (node remains Grade 0.1). Its log is at $UCI_LOG."
+    if [ "$UCI_BOUND_PORT" != "$UCI_PORT" ]; then
+        log_warn "Unelevated UCI bound port $UCI_BOUND_PORT instead of requested $UCI_PORT; health check and records use the bound port."
+        UCI_PORT="$UCI_BOUND_PORT"
+    fi
+    for _attempt in $(seq 1 30); do
+        if curl -fsS "http://127.0.0.1:$UCI_PORT/health" >/dev/null 2>&1; then UCI_STARTED=true; break; fi
+        sleep 1
+    done
+    [ "$UCI_STARTED" = "true" ] || log_fatal "The unelevated UCI server did not answer HTTP /health on bound port $UCI_PORT within 30 seconds (node remains Grade 0.1). Its log is at $UCI_LOG."
+    log_ok "Unelevated UCI server answers on port $UCI_PORT (pid file $UCI_PID_FILE)"
+    reconcile_pid_file "unelevated UCI" "$UCI_PORT" "$UCI_PID_FILE"
+    UCI_GRADE="0.2"
+    grade0_record UCI 0.2 "activated: server verified running, health http://127.0.0.1:$UCI_PORT/health (Grade 0.2)"
+    log_ok "Grade 0.2 activated: UNELEVATED_UCI verified running on port $UCI_PORT"
+fi
+# services_manifest.json + client bugbase.db records + safety lock.
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" "$UCI_PORT" "$UBI_PORT" "$ORCHESTRATOR_PORT" "$UCI_STARTED" "$QUIET_TENANCY" "$GUID_BA" "$GUID_CA" "${PAIR_INDEX:-}" "${HIERARCHY_ROLE:-}" "$(basename "$PAIR_PARENT")" "${UBI_STARTED:-false}" "${ORCHESTRATOR_STARTED:-false}" "${UBI_GRADE:-0.1}" "${UCI_GRADE:-0.1}" "$PTS_PATH" "$UCI_PTS_PATH" <<'EOF_RECORDS'
+import json, os, sqlite3, sys, datetime
+manifest_path, client_db, uci_port, ubi_port, orch_port, uci_started, quiet, guid_ba, guid_ca = sys.argv[1:10]
+pair_index = int(sys.argv[10]) if len(sys.argv) > 10 and sys.argv[10].isdigit() else None
+hierarchy_role = sys.argv[11] if len(sys.argv) > 11 and sys.argv[11] else None
+project_name = sys.argv[12] if len(sys.argv) > 12 and sys.argv[12] else None
+ubi_started = len(sys.argv) > 13 and sys.argv[13] == "true"
+orch_started = len(sys.argv) > 14 and sys.argv[14] == "true"
+ubi_grade = sys.argv[15] if len(sys.argv) > 15 else "0.1"
+uci_grade = sys.argv[16] if len(sys.argv) > 16 else "0.1"
+ubi_pts = sys.argv[17] if len(sys.argv) > 17 else None
+uci_pts = sys.argv[18] if len(sys.argv) > 18 else None
+uci_started = (uci_started == "true")
+uci_port, ubi_port, orch_port = int(uci_port), int(ubi_port), int(orch_port)
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+def srv_status(started):
+    if started: return "activated/running"
+    return "not_started_quiet_tenancy" if quiet == "true" else "not_running_grade_0.1_no_python"
+manifest = {
+  "schema_version": 1, "phase": "pre-foundation", "recorded_at": now,
+  "supervisor_default_start_canonical_services": False,
+  "safety_lock": {"enabled": True, "reserved_series": "5000-series",
+                  "reserved_for": "Bug World processes only"},
+  "available_services": [
+    {"service": "activate-uci-node", "node": "UCI", "elevation": "unelevated",
+     "canonical_port": 2004, "port_ending": 4, "port": uci_port,
+     "entry": "workspace/services/activate-uci-node/index.js",
+     "staging": "foundation-stage home; pre-foundation UCI runs from its PTS server.py (no legacy Node stub)",
+     "modes": ["materialise", "activate", "activate-elevated"],
+     "supervisor_default_start": True, "ready": True, "foundation_stage": "pre-foundation", "grade": uci_grade, "pts_path": uci_pts},
+    {"service": "activate-ubi-node", "node": "UBI", "elevation": "unelevated",
+     "canonical_port": 2005, "port_ending": 5, "port": ubi_port,
+     "entry": "workspace/services/activate-ubi-node/index.js",
+     "staging": "foundation-stage home; installer embeds logic at pre-foundation",
+     "modes": ["materialise", "activate", "activate-elevated"],
+     "supervisor_default_start": True, "ready": True, "foundation_stage": "pre-foundation", "grade": ubi_grade, "pts_path": ubi_pts},
+  ],
+  # Douglas ruling 2026-12-18: record the running servers in the
+  # manifest with timestamp + activated/running status. This child
+  # records its own three; the scenario-two parent then finalises
+  # every instance manifest with ALL running servers (six for two
+  # instances), health-probed at check time. Unelevated UCI/UBI:
+  # no admin roles in pre-foundation.
+  "running_servers": [
+    {"name": "bughub-orchestrator", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "ORCHESTRATOR",
+     "elevation": "unelevated", "port": orch_port,
+     "status": srv_status(orch_started), "graded": False,
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{orch_port}/bughub/v1/health"},
+    {"name": "activate-uci-node", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "UCI",
+     "elevation": "unelevated", "port": uci_port, "canonical_port": 2004,
+     "status": srv_status(uci_started), "grade": uci_grade, "pts_path": uci_pts,
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{uci_port}/health"},
+    {"name": "activate-ubi-node", "instance": project_name, "project": project_name,
+     "pair_index": pair_index, "role": hierarchy_role, "node": "UBI",
+     "elevation": "unelevated", "port": ubi_port, "canonical_port": 2005,
+     "status": srv_status(ubi_started), "grade": ubi_grade, "pts_path": ubi_pts,
+     "timestamp": now, "checked_at": now,
+     "health_url": f"http://127.0.0.1:{ubi_port}/health"},
+  ],
+  "canonical_services": [],  # amendable: add {service, ready, supervisor_default_start, foundation_stage} at first/second foundation
+  "grade0": {"UBI": ubi_grade, "UCI": uci_grade,
+             "note": "Grade 0 registered, 0.1 materialised, 0.2 activated+verified running; unelevated = not admin_role; Grades 1/2/3 admin_role only; services not graded. Core three auto-start default yes; canonical/optional services default no."},
+  "note": "Pre-foundation: canonical services empty, supervisor starts no canonical services by default (core three Orchestrator+unelevated UCI/UBI default yes); running_servers records actual status + Grade 0 grade per unelevated node.",
+}
+os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+with open(manifest_path, "w") as f: json.dump(manifest, f, indent=2)
+os.makedirs(os.path.dirname(client_db), exist_ok=True)
+db = sqlite3.connect(client_db)
+db.executescript("""
+CREATE TABLE IF NOT EXISTS node_status (
+  node TEXT PRIMARY KEY, service TEXT, elevation TEXT, port INTEGER,
+  canonical_port INTEGER, port_ending INTEGER, status TEXT,
+  guid_ba TEXT, guid_ca TEXT, recorded_at TEXT);
+CREATE TABLE IF NOT EXISTS safety_lock (
+  id INTEGER PRIMARY KEY CHECK (id = 1), enabled INTEGER,
+  reserved_series TEXT, reserved_for TEXT, recorded_at TEXT);
+CREATE TABLE IF NOT EXISTS services_manifest_record (
+  id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, recorded_at TEXT);
+""")
+cols = [r[1] for r in db.execute("PRAGMA table_info(node_status)")]
+if "grade" not in cols:
+    db.execute("ALTER TABLE node_status ADD COLUMN grade TEXT")
+if "pts_path" not in cols:
+    db.execute("ALTER TABLE node_status ADD COLUMN pts_path TEXT")
+for node, service, port, canon, ending, started, grade, pts in [
+    ("UCI", "activate-uci-node", uci_port, 2004, 4, uci_started, uci_grade, uci_pts),
+    ("UBI", "activate-ubi-node", ubi_port, 2005, 5, ubi_started, ubi_grade, ubi_pts)]:
+    status = srv_status(started)
+    db.execute("INSERT OR REPLACE INTO node_status VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+               (node, service, "unelevated", port, canon, ending, status, guid_ba, guid_ca, now, grade, pts))
+db.execute("INSERT OR REPLACE INTO safety_lock VALUES (1,1,'5000-series','Bug World processes only',?)", (now,))
+db.execute("INSERT OR REPLACE INTO services_manifest_record VALUES (1,?,?)", (manifest_path, now))
+db.commit(); db.close()
+print("records written")
+EOF_RECORDS
+log_ok "services_manifest.json CREATED: $SERVICES_MANIFEST_PATH (Bug World branch of sessions, inside config)"
+# Supervisor/service check: CREATE (above) then CHECK (here), in that
+# order, explicit and logged. Consult the manifest for available
+# services; default is to start NONE of the canonical services; record
+# the outcome in the client bugbase.db. Schema is amendable: later
+# foundation stages add services with ready / supervisor_default_start
+# flags without breaking this pre-foundation check.
+log_section "Supervisor check: reading services_manifest.json"
+python3 - "$SERVICES_MANIFEST_PATH" "$CLIENT_DB_PATH" <<'EOF_MANIFESTCHECK'
+import json, sqlite3, sys, datetime
+manifest_path, client_db = sys.argv[1], sys.argv[2]
+manifest = json.load(open(manifest_path))
+available = [s.get("service") for s in manifest.get("available_services", [])]
+canonical = manifest.get("canonical_services", [])
+default_start = manifest.get("supervisor_default_start_canonical_services", False)
+to_start = [s.get("service") for s in canonical
+            if s.get("ready") and s.get("supervisor_default_start")]
+if not default_start:
+    to_start = []
+now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+running_servers = manifest.get("running_servers", [])
+outcome = {"available_services": available, "canonical_services": canonical,
+           "supervisor_default_start_canonical_services": default_start,
+           "canonical_services_started": to_start, "checked_at": now,
+           "running_servers_recorded": len(running_servers)}
+print("INFO Manifest check: available services: " + (", ".join(available) or "none"))
+print(f"INFO Manifest check: canonical services known: {len(canonical)}; supervisor default start: {default_start}; starting: {to_start or 'none (default: no)'}")
+print(f"INFO Manifest check: running servers recorded: {len(running_servers)} " +
+      ", ".join(f"{r.get('node')}:{r.get('port')} {r.get('status')}" for r in running_servers))
+db = sqlite3.connect(client_db)
+db.execute("CREATE TABLE IF NOT EXISTS services_manifest_check (id INTEGER PRIMARY KEY CHECK (id = 1), manifest_path TEXT, outcome_json TEXT, checked_at TEXT)")
+db.execute("INSERT OR REPLACE INTO services_manifest_check VALUES (1,?,?,?)",
+           (manifest_path, json.dumps(outcome), now))
+db.commit(); db.close()
+print("OK Manifest check outcome recorded in client bugbase.db")
+EOF_MANIFESTCHECK
+log_ok "services_manifest.json CHECKED: supervisor starts no canonical services by default"
+log_ok "Client bugbase.db (UCI registered, UBI+UCI status, safety lock): $CLIENT_DB_PATH"
 
 # ---------------------------------------------------------------------------
 # COMPLETION
@@ -5690,9 +11728,23 @@ log_ok "Safety journal finished: $JOURNAL_PATH"
 if [ "$QUIET_TENANCY" = "true" ]; then
     log_section "DONE - YOUR QUIET TENANCY IS READY"
     log_ok "What you have now: a separate quiet tenancy with its own secret codes (locked away) and folders. No services were started and no ports were bound."
+elif [ "$PYTHON_FOR_ACTIVATION" != "true" ]; then
+    log_section "DONE - YOUR TENANCY IS READY (Grade 0.1: servers materialised, not running)"
+    log_ok "Install succeeded without Python for activation: unelevated UBI and UCI are registered + materialised at Grade 0.1 and NOT running; the Orchestrator service (not graded) is on port $ORCHESTRATOR_PORT. Open index.html/dashboard.html to see grade + not running, and tutorials.html for copy-paste next steps."
 else
     log_section "DONE - YOUR TENANCY IS READY"
-    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, and your server on port $UBI_BOUND_PORT."
+    log_ok "What you have now: your own tenancy, with its own secret codes (locked away), its own folders, a control service on port $ORCHESTRATOR_PORT, unelevated UBI Grade ${UBI_GRADE:-0.1} on port ${UBI_BOUND_PORT:-$UBI_PORT} and unelevated UCI Grade ${UCI_GRADE:-0.1} on port $UCI_PORT."
+fi
+log_ok "Dashboard: $WORKSPACE_ROOT/dashboard.html"
+if [ "$CHILD_TENANCY" != "true" ] && [ "$QUIET_TENANCY" != "true" ]; then
+    # Scenario one / standalone (Dbug ruling 2026-12-19): runtime index
+    # at dbug/workspace/index.html listing the one dashboard, opened in
+    # the default browser unless --no-open.
+    _index_dir="$(dirname "$DBUG_ROOT")"
+    printf '%s\n' "1|$HIERARCHY_ROLE|${SENIORITY_RANK:-0}|$_index_dir|${UBI_BOUND_PORT:-$UBI_PORT}|$ORCHESTRATOR_PORT||$UCI_PORT" \
+        | write_index_page "$WORKSPACE_ROOT/index.html" "$TOP_FOLDER_NAME" standalone 1
+    check_page_links "$WORKSPACE_ROOT" || log_fatal "Page link check failed for $WORKSPACE_ROOT (see LINK CHECK FAILED lines above). The install remains at $PAIR_PARENT."
+    open_dashboard_pages "$WORKSPACE_ROOT/index.html"
 fi
 log_ok "Tenancy folders: $DBUG_ROOT"
 log_ok "Control service folders: $BUGHUB_ROOT"
@@ -5704,8 +11756,10 @@ log_ok "Rules version: $PROTOCOL_VERSION"
 if [ "$QUIET_TENANCY" = "true" ]; then
     log_ok "Control service: not started (quiet tenancy). Server file: $PTS_PATH (not started)."
 else
-    log_ok "Control service: http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health (its process number is in $BUGHUB_RUNTIME_ROOT/orchestrator.pid)"
-    log_ok "Your server: 127.0.0.1:$UBI_BOUND_PORT (your server's file is at $PTS_PATH; its process number is in $BUGHUB_RUNTIME_ROOT/ubi-server.pid)"
+    log_ok "Control service (not graded): http://127.0.0.1:$ORCHESTRATOR_PORT/bughub/v1/health (its process number is in $BUGHUB_RUNTIME_ROOT/orchestrator.pid)"
+    log_ok "Unelevated UBI: Grade ${UBI_GRADE:-0.1}, server.py at $PTS_PATH (port $UBI_PORT)"
+    log_ok "Unelevated UCI: Grade ${UCI_GRADE:-0.1}, server.py at $UCI_PTS_PATH (port $UCI_PORT)"
+    log_ok "Client bugbase (Grade 0 rows): $CLIENT_DB_PATH"
 fi
 log_ok "Master vault (your secret codes, locked): $MASTER_VAULT_PATH"
 log_ok "Your profile: $CLIENT_PROFILE_PATH"
@@ -5714,8 +11768,9 @@ log_ok "Control service database: $BUGHUB_DB_PATH"
 log_ok "Tenancy database: $SESSION_DB_PATH"
 log_ok "Peer mode: off"
 if [ "$QUIET_TENANCY" != "true" ]; then
-printf '\n%s\n' "To stop the two programs when you are done:"
+printf '\n%s\n' "To stop the three programs when you are done:"
 printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/ubi-server.pid)   (stops your server)"
+printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/uci-server.pid)   (stops the unelevated UCI server)"
 printf '%s\n' "  kill \$(cat $BUGHUB_RUNTIME_ROOT/orchestrator.pid)   (stops the control service)"
 fi
 printf '\n%s\n' "DRAFT v2.2 second draft (pre-foundation, not locked, local only): fork design and open points are in the header."

@@ -212,6 +212,7 @@ beyond the settled subset in §5–§7.
 Annex A. Dated change record, 19–21 December 2026
 Annex B. Schedule notes (not normative)
 Annex C. Lock-candidate comparison (M Pro, 21 December)
+Annex D. MIA review of rev4, reconciled into the branch spec — 22 December 2026
 
 ---
 
@@ -3006,6 +3007,529 @@ material the candidate cannot. Remaining differences are the
 digit set (item 3), document shape (items 5–6) and depth of
 evening/Tiangan material (item 2) — all for Douglas at the
 lock, none resolved silently here.
+
+
+## Annex D. MIA review of rev4, reconciled into the branch spec — 22 December 2026
+
+*Review source: `mia-spec-rev4-review-2026-12-22.md` (MIA,
+22 December 2026), reviewing
+`bugworld-v2-2-spec-draft-2026-12-21-rev4.md` (2,773 lines,
+21 December 2026) against Muse Productions' handover of
+22 December 2026, and reconciled the same day against this
+branch spec at `177841da`, Muse Productions' corrections, and
+the RUN 20 report of 22 December 2026 (see D.7). All line
+references below are to **rev4**, unless stated otherwise.
+This annex is a dated review record, not new normative text.
+**No ruling is invented here:** every open item below stays
+open for Douglas to rule and for Muse Productions to validate
+as agent of oversight. Where the hard-lock status addendum at
+the front of this branch spec already covers a point, this
+annex cross-refers to it rather than restating it in a form
+that could contradict it. MIA's separate rev5 draft of
+22 December 2026, in which this review first appeared as
+Annex D, is not a second canonical text: this annex, folded
+into the branch spec, is the proposed reconciliation of the
+two, for Muse Productions validation and Douglas's word.*
+
+**Review's overall judgement, carried forward:** rev4 is a
+strong, unusually honest draft — it separates rulings (R),
+proven (P), implemented-unproven (I) and open (O), flags
+conflicts instead of silently adopting either side, and keeps
+hashes in the dated annex. The motto is exact —
+"Bugs are free !!!" (rev4 lines 101, 2773) — and "strictly
+free" is stated (rev4 line 101). But rev4 must not be merged
+or hard-locked as the current text: it says so itself,
+"DRAFT — pre-foundation — NOT LOCKED — NOT PUBLISHED" (rev4
+line 3), and most rev4/handover conflicts are rev4 staleness,
+not defects in rev4 at its date; they become blocking only if
+rev4 is treated as current. The same caution applied to MIA's separate rev5 draft
+until this reconciliation: the branch spec at `177841da` is the base
+text, and this annex is the only part of MIA's rev5 proposed
+for folding into it.
+
+### D.1 Items explicitly carried, as corrected 22 December 2026
+
+These five items are stated here in full so none is lost
+between rev4, the handover, this branch spec and RUN 20:
+
+1. **Wrapper re-verification — RUN 20 done; mismatch found, then resolved locally under Option 1, awaiting validation.** As pushed at `177841da` the wrapper sources were not re-verified (hard-lock addendum). RUN 20 (MIA, Linux, 22 December 2026, Douglas's explicit approval) passed the script install/delete proof (scenario two, six healthy, Grade 0.2, delete exit 0, ports free) but found the embedded shell scripts did not match proven `scripts/` (initialize 257,908 B vs 584,421 B; delete 43,379 B vs 99,977 B; embedded `.ps1` matched exactly). Adminmproductions ruled **Option 1**: sync embedded `.sh` to proven `scripts/` exactly, parity must hold, new commit for validation, then rebuild; Linux installer is C (`installer/linux/main.c`), Windows is Go, Rust/Tauri wrapper is legacy. Executed same evening: embedded `.sh` synced byte-for-byte (initialize `3ff101a5…a68d`, delete `9e774ce5…5738`), wrapper MD5 constants corrected (Windows constants also stale), local commit `0646973` (**not pushed**), Linux installer rebuilt from C (701,200 B, `87f9f072…8b22`), rebuilt-installer proof **PASS**. Windows Go build not attempted. State: **resolved locally, awaiting adminmproductions' validation and Douglas's word** for push, upload alongside canonical, and merge. Full record at D.7.
+2. **Hierarchy port-lease rule — ruled, not implemented.**
+   Canonical ports per hierarchy; the whole 5000 series is
+   reserved for the first group of ten; later groups are
+   bumped +10,000 / +20,000 **as a whole group**. This is
+   **ruled design only, not implemented**. Rev4 §5–§7 covered
+   SPAS/DBPA/five cells (rev4 lines 580–784)
+   and a 15000-series example (rev4 line 413), but not this
+   hierarchy-lease rule; rev4 §17's "safety lock 5000–5999"
+   (rev4 line 2514) must not be misread as covering it. This
+   branch spec now carries the rule at §7.5 (relay 28, Douglas
+   22:21 GMT 21 December 2026) and the hard-lock status
+   addendum records it as ruled/specified design only, with no
+   implementation or proof claimed. That status is correct as
+   it stands. Whether it is implemented before the lock or
+   explicitly recorded as post-lock is **open for Douglas**
+   (also ruling question 10).
+3. **The 16-item register is not the 35-question list; both
+   are preserved.** Rev4 §16 had 16 open items (rev4 lines
+   2333–2456) and §17 a 16-box checklist, only 2 ticked (rev4
+   lines 2465–2471). Separately, **35 ruling questions** were
+   prepared for Douglas. These are two different registers:
+   the 16-item §16/§17 register in this spec and the
+   35-question list are **both preserved, and neither replaces
+   the other**. The 35 questions are already in this branch as
+   `docs/v2-2-ruling-questions-2026-12-22.md`, and the hard-lock
+   status addendum points to that file. Neither §16/§17 nor
+   Annex C may be mistaken for the full 35-question list, and
+   the questions file may not be mistaken for the §16 register.
+   Annex C item 6 (rev4 lines 2751–2754) already notes rev4
+   lacks lock-blocking/deferrable marking; whether that marking
+   is added remains for Douglas.
+4. **`tiangan2026` vs `tianganorg` — wrong-organisation
+   risk.** The memorial organisations for creation at exactly
+   **22:22:22 on 22 December 2026** (preparation 22:12:22,
+   nothing created early) are **`bugworldorg`** and
+   **`tiangan2026`** — **not** `tianganorg`. The three-stream
+   naming in rev4 (year streams
+   `bugworld2026`/`tiangan2026`/`synchron2026`, standing orgs
+   `bugworldorg`/`tianganorg`/`synchronorg`, rev4 lines
+   1394–1401; `synchron2026` login unresolved) makes it easy
+   to create the wrong organisation. This annex does not
+   resolve the standing-org naming; it records only that
+   tonight's memorial creation names are `bugworldorg` and
+   `tiangan2026` — `tiangan2026` is the correct name, not
+   `tianganorg` — per the handover. Douglas creates the two
+   organisations himself at 22:22:22, with MIA on standby;
+   neither is created early. (Cross-reference: Annex B, which
+   already names `bugworldorg` and `tiangan2026` correctly.)
+5. **RUN 19 content is known: forbidden-name test, passed,
+   nothing created.** RUN 18 succeeded on BUGBASE PC1 leaving
+   the system clean, with no Bug World instances. **RUN 19 was
+   the forbidden-name test** on the canonical RUN18 build
+   `BUGWORLD-Setup.exe` (2,668,544 bytes, SHA-256
+   `71ffeaea…4fd3`): it **passed, and nothing was created**.
+   RUN 17 foreign-holder has not started. There is no unstated
+   RUN 19 content and no open question about what RUN 19
+   consisted of; acceptance of the RUN 18/19 results is ruling
+   questions 1–2, and RUN 17 before or after the lock is
+   ruling question 3. (Cross-reference: hard-lock status
+   addendum.)
+
+### D.2 Blocking — if rev4 were used as the current lock/merge text
+
+Severity as in the review. Items 1–5 are largely covered by
+the hard-lock status addendum as current state; they remain
+blocking for any use of rev4 as the lock/merge text until
+Douglas rules and Muse Productions validates.
+
+1. **Rev4 superseded; one branch text.** Rev4 is superseded
+   by this branch spec (rev5, pushed draft branch `177841da`),
+   with the 35 ruling questions preserved in
+   `docs/v2-2-ruling-questions-2026-12-22.md` alongside the
+   16-item §16/§17 register (D.1 item 3). MIA's separate rev5
+   draft of 22 December 2026 is reconciled by folding this
+   annex — and only this annex — into the branch spec as a new
+   commit, after RUN 20, for Muse Productions validation and
+   Douglas's word. Neither MIA's draft nor rev4 is a second
+   canonical text, and neither is silently adopted where it
+   differs from the branch spec.
+2. **Proof state stale in rev4; current state known.** Rev4:
+   RUN18-build Windows proof pending, forbidden-name unrun,
+   numbering beyond "RUN18 build" unsettled, standing install
+   untouched (rev4 lines 84–86, 2144–2154, 2205, 2269–2272,
+   2315–2321, 2333–2340, 2472–2475). Current state: RUN 18
+   succeeded leaving PC1 clean with no Bug World instances;
+   RUN 19, the forbidden-name test on the canonical RUN18
+   build, passed and created nothing (D.1 item 5); RUN 17
+   foreign-holder still not started. RUN 20 (Linux, MIA,
+   22 December 2026) then proved the branch scripts'
+   install/delete cycle and found the wrapper-embedded `.sh`
+   mismatch, and under Option 1 synced the embedded scripts, rebuilt the C Linux installer and passed the rebuilt proof in local unpushed commit `0646973` (D.1 item 1, D.7). The hard-lock status addendum carries the RUN 18/19
+   state; RUN 20 is recorded in this annex.
+3. **GitHub state stale in rev4.** Rev4: draft head
+   `fb5a4a6`, push approval outstanding, local `cc49ccb` must
+   not be pushed as-is (rev4 lines 2097–2104, 2367–2370,
+   2531–2534). Current state per handover — draft pushed to
+   `177841da`, main untouched at `1659ae6` — is in the
+   hard-lock status addendum; the wrapper re-verification
+   that was outstanding at the push was RUN 20's purpose and
+   is recorded at D.1 item 1 and D.7, with the Option 1 fix in local unpushed `0646973`. Consistent and not stale: main untouched
+   `1659ae6` and merge only on Douglas's explicit instruction
+   (rev4 lines 2104–2105, 2288–2289) match the handover. The
+   rev4 warning on local `cc49ccb` is not withdrawn by the
+   handover and stands until ruled otherwise (hard-lock status
+   addendum).
+4. **Merge gate needs both approvals recorded.** Rev4 and the
+   handover gate the merge on Douglas's explicit word (rev4
+   lines 2104–2105). Douglas has since told MIA she is to
+   perform the merge only with Muse Productions' approval as
+   well, because Muse Productions would run out of quota
+   doing it. The gate is therefore recorded in this annex as
+   **Douglas's explicit word plus Muse Productions'
+   validation/approval, with MIA as executor**, so neither
+   approval alone is read as sufficient. (Cross-reference:
+   hard-lock status addendum.) The merge remains
+   **paused**; nothing in this annex authorises it.
+5. **Hierarchy port leases missing from rev4.** Carried in
+   full at D.1 item 2: ruled design only, not implemented;
+   implement-or-defer is **open for Douglas**.
+6. **Open items that block a clean hard-lock unless ruled or
+   explicitly deferred** (rev4 §16–§17, still open per the
+   handover's 35 questions). Each needs rule /
+   defer-as-future-work / hold, per rev4 §17's own
+   instruction (rev4 lines 2458–2463); none is resolved
+   here:
+   - wholesale scan union owed (rev4 lines 2341–2366,
+     2504–2507);
+   - succession vs deterministic dominance unreconciled
+     (rev4 lines 478–484, 725–736, 2378–2382, 2511–2513);
+   - fork-prompt supersession unconfirmed (rev4 lines
+     384–394, 2375–2377, 2509–2510);
+   - transition-cache alignment and the 2028–2032
+     microsecond digit set (rev4 lines 223–227, 352–358,
+     2398–2409, 2516–2519);
+   - live transition protocol specified, not implemented,
+     proof timing Douglas's call (rev4 lines 258–297,
+     2406–2409);
+   - peer-api F4/F8 rulings (rev4 lines 613–615, 2372–2374,
+     2521–2522);
+   - APTS shape UNVERIFIED vs SPAS-30 and the dsa case ruling
+     open (rev4 lines 126–128, 1665–1676, 2387–2397,
+     2523–2525);
+   - §12 item 13, the forgotten second initialize step (rev4
+     lines 2383–2386, 2526–2528);
+   - `portAllocator.js` canonical path (rev4 lines 676–679,
+     2420–2423, 2520);
+   - true no-Python generation unproven (rev4 lines 821,
+     2439–2444, 2529–2530);
+   - evening-additions decisions — tools/utilities,
+     `uncle.json` placement, reset filenames, Tiangan depth,
+     governance flags (rev4 lines 2410–2419, 2489–2497).
+
+### D.3 Should-fix — genuine internal inconsistencies in rev4
+
+These are inconsistencies within rev4 itself (stale passages
+not updated by later rev4 material, numbering, ambiguous
+definitions). They are recorded here for correction at
+validation; this annex does not silently rewrite the rev4
+text carried into this branch spec, so the dated history
+stays readable.
+
+1. **§4 flat-layout proof stale within rev4.** Rev4 lines
+   559–562 call RUN 16 flat scenario-two "the flat-layout
+   proof still to run", contradicting the headline (rev4
+   lines 63–72), §8 (rev4 lines 892–900) and §15 (RUN 16
+   install PASS, rev4 lines 2199–2200). §4 to be updated.
+2. **PSP memory-wall wording stale.** Rev4 lines 919–921
+   describe the wall as `<type>/<GUID_BA>/<ENV>/` "and its
+   client counterpart `<type>/<GUID_CA>/<ENV>/`",
+   contradicting the relay-26 correction that the wall is
+   always `{GUID_BA}/{ENV}` outside sessions (rev4 lines
+   76–82, 1565–1600). The sessions two-fork exception is the
+   only GUID_CA wall.
+3. **§16 numbering out of order.** Item 16 (evening
+   additions, rev4 lines 2410–2419) sits between items 9 and
+   10. Cross-references resolve by label, but
+   renumbering/reading risk is real; item 16 also duplicates
+   the Scribe decision in item 15 (rev4 lines 2448–2450) and
+   Annex B (rev4 lines 2672–2673).
+4. **§16 item 8 legacy stub stale.** "Only the legacy stub
+   remains" (rev4 lines 2395–2397) contradicts Option B
+   stub-gone proven (rev4 lines 1112–1117, 2261–2263).
+5. **Which build each run used — now recorded.** Rev4 §14
+   said "on the forensic-fix build" (rev4 line 2078) while §15
+   implied the superseding RUN18 build with definitions carried
+   over (rev4 lines 2147–2154, 2315–2321). As run: RUN 18 and
+   RUN 19 both used the canonical RUN18 build
+   `BUGWORLD-Setup.exe`, 2,668,544 bytes, SHA-256
+   `71ffeaea…4fd3` (RUN 19 being the forbidden-name test on
+   that same exe, no new build); RUN 17 foreign-holder has not
+   started, so no build is yet associated with it; RUN 20 used
+   the branch scripts at `177841da` on Linux, not a rebuilt
+   wrapper (D.7). The rev4 ambiguity is recorded here so the
+   dated text is not misread.
+6. **"Nothing has been merged" unscoped.** Rev4 lines
+   2105–2108: "Nothing has been merged. PRs #2 … were merged
+   by M Pro on 19 December". To be scoped: nothing merged to
+   bughub `main`.
+7. **Grade 2.1 precondition ambiguous.** Grade 2 explicitly
+   requires passing through 3.2 (rev4 lines 1936–1945);
+   Grade 2.1 (rev4 lines 1954–1956) and its matrix row
+   (rev4 line 2013, PTS "—") state no precondition and no
+   PTS state, so demotion 2.2 → 2.1 (rev4 lines 1965–1968)
+   is under-defined compared with 2.2 → 2. To clarify
+   whether 2.1 also requires 3.2 and what PTS materialisation
+   it implies — **open for Douglas**, not ruled here.
+8. **Double-escaped Windows paths.** Doubled-backslash forms
+   at rev4 lines 2319–2320 vs the correct forms at rev4
+   lines 2082–2083; §4/§15 also mix path forms (rev4 line
+   2199) with single-backslash forms elsewhere. One
+   convention to be picked in prose.
+9. **Run-history heading understates its table.** "RUN 1–16"
+   (rev4 line 2174) but rows continue to the forensic-fix and
+   RUN18 builds (rev4 lines 2204–2205). To be retitled.
+10. **Live public codes dated and probably dead.** Rev4
+    lines 2167–2171 give 20 December pair GUID public halves;
+    after the RUN19 clean state they presumably identify no
+    live install. Labelled public-only and dated, so not a
+    secrecy problem; the locked text should retire or re-date them so
+    they are not mistaken for current.
+
+### D.4 Additional verified findings — blocking / ruling-needed
+
+From the review's section-by-section pass. All remain
+**open**; no ruling is invented here.
+
+- **Baked pages vs memory-wall identity.** Option B pages
+  bake `sessions/{GUID_BA}/{ENV}/config` and are no longer
+  generic, as a bounded PSP exception (rev4 lines
+  1092–1104); but the memory-wall rule says any file outside
+  the sessions forks differing between projects is a PSP
+  fault (rev4 lines 1155–1162, restated 1342–1355). The
+  exception is framed only against "no installation-specific
+  values in pages", not against the fault rule. The locked text should
+  state explicitly whether baked pages are a named exception
+  to both.
+- **Hierarchy dominant location unsettled.** `hierarchy.json`
+  records dominant location relative-to-file and
+  absolute-as-recorded, the absolute going stale on
+  transplant, "Douglas to confirm this is the settled form
+  at the lock" (rev4 lines 1172–1178); the
+  one-authority-per-fact audit is still owed (rev4 lines
+  1129–1131).
+- **Workspace structure vs merge condition.** The
+  `docs`/`tools` structure is ruled but "nothing built into
+  the installer yet" (rev4 lines 1228–1256), yet the new
+  structure "must match the `dbug` repo exactly when push and
+  merge finally happen" (rev4 lines 1253–1254); `tools` vs
+  NAMING v0.4 "utilities" awaits an explicit ruling (rev4
+  lines 1313–1316) and `uncle.json` placement is an
+  unconfirmed proposal (rev4 lines 1294–1298). Rule and
+  implement, or explicitly defer out of v2.2 scope.
+- **Scope-creep ambiguity.** Reset tools are future scope,
+  nobody builds now, v2.2 is initialize-IPO only (rev4 lines
+  1187–1199); yet `relay` holds reset scripts, initialize
+  includes `docs`/`tools`/`tutorials`/`sessions` (rev4 lines
+  1235–1242), and `version_control` is approved/drafted,
+  prompts migration and may offer downloads, with
+  PS1/installer integration unproven (rev4 lines 1248–1249,
+  1258–1288). State what is in the locked regime vs
+  boundary/future material. Likewise the §1.2
+  live-transition-through-2049 material (rev4 lines 258–298)
+  sits inside an initialize/delete-only lock scope (rev4
+  lines 27–32) — exclude explicitly or treat as a blocker.
+- **Identical `.bughub` vs dormant-cache use.** All `.bughub`
+  code/cache identical, only the top hierarchy uses it,
+  subsidiaries dormant, enforcement pending (rev4 lines
+  1318–1340); but `version_control` "prefers a neighbouring
+  `.bughub` cache when present" (rev4 lines 1266–1267),
+  apparently using a possibly subsidiary cache. Rule
+  read-only use vs strict top-only.
+- **Node classification overlap.** Types "deterministically
+  defined with no collision" (rev4 lines 1511–1524), but
+  agent flavours (single lowercase, double-same, leading
+  dash) overlap the alias rule, and a leading-dash GUID
+  undermines "11 characters, so cannot be agent" unless agent
+  length is constrained. No precedence order is stated, yet
+  classification must never block install (rev4 lines
+  1526–1533). State precedence exactly.
+- **Secret GUID rule vs trusted-friend disclosure.** No
+  secret ever printed/logged/recorded outside the master
+  vault, GUID_DB/FB secret (rev4 lines 1470–1480); yet the
+  trusted friend may "offer the value of GUID_DB" as
+  evidence, after which reset is of GUID_C, not GUID_D (rev4
+  lines 1489–1500). The exception, disclosure channel, and
+  why resetting C cures D disclosure are unstated. The
+  dominant Orchestrator "holds the GUID_A value" (rev4 lines
+  1484–1485) while GUID_AA/AB are secret — the vault
+  boundary is unclear.
+- **Delete-dominant permission.** The user may delete
+  one/several/all, subsidiaries first, dominant last, but
+  deleting the dominant while subsidiaries remain is only
+  "warned about" (rev4 lines 2046–2053); notifying the
+  surviving dominant / releasing leases is OPEN (rev4 lines
+  2060–2061). Permitted-after-warning or prohibited must be
+  ruled.
+- **Supervision/auto-start opens.** Post-install auto-start
+  control required, mechanism OPEN (rev4 lines 1463–1464);
+  Windows supervision OPEN, no proof claimed (rev4 lines
+  1771–1773); idempotent retries, restart disclosure, VM
+  replacement unverified/OPEN (rev4 lines 1792–1798).
+  Blocking if v2.2 promises Windows restart resilience;
+  otherwise explicitly out of scope.
+- **Governance/dashboard flags unresolved** (rev4 lines
+  1403–1418): the reserved-ports table omits/unexplains
+  several canonical seats; foundation wording may be
+  stale/over-claimed; simulated governance on a beginner
+  dashboard is Douglas's call. (`admin-p`/`q`/`m` and Team
+  272878 are explicitly correct.)
+- **Fork-question count.** "Five questions plus typed
+  confirmation" (rev4 lines 787–791), then the fork prompt
+  (rev4 lines 791–793) is effectively a sixth, uncounted.
+- **Transition-cache inline-table contradiction.** Rev4
+  lines 179–184 imply instants cached inline through 2049;
+  rev4 lines 246–249 say the installer table is 2027–2032
+  only.
+
+### D.5 Additional verified findings — should-fix
+
+- **Option B resolver home** "need a new home — open" (rev4
+  lines 1097–1098) is superseded within rev4 at lines
+  1110–1112 (rehoused, proven) — a chronological record, but
+  locked text should not retain the open form unmarked.
+  Similarly the proof horizon "(P) through RUN 16" (rev4
+  lines 45–46) and the "afternoon" headline (rev4 line 57)
+  including evening material are internally stale.
+- **Seniority** "confirmed by Dbug" yet the branch spec
+  flags it an "unconfirmed Muse proposal — correction for
+  validation" (rev4 lines 721–725): needs Douglas's recorded
+  confirmation.
+- **Elevated 2025 naming:** elevated endings 24/25 =
+  2024/2025 (rev4 lines 545–546) but the table gives 2024
+  `ELEVATED_UCI / guest_1` and 2025 only `guest_2`, no
+  ELEVATED_UBI (rev4 lines 775–776).
+- **Provenance incomplete:** rev4 Sources cite branch head
+  `3c9b10b` and relays to M Pro relay 22 (rev4 lines
+  103–118), omitting relay 25/26, the evening report and the
+  lock candidate cited at rev4 lines 17–25.
+- **Case-only filename distinction** `ata_state.json` vs
+  `ATA_state.json` (rev4 lines 1694–1697) is fragile on
+  case-insensitive Windows filesystems; needs a ruling or a
+  rename. The naming table's "always lowercase" (rev4 line
+  1307) needs its exception list (`BUGWORLD-Setup.exe`,
+  `ATA_state.json`, `{DBUG_ROOT}`, acronyms), especially if
+  scripts check names against `uncle.json`.
+- **`user_name` undefined:** display names use
+  `dbug_<user_name>` (rev4 lines 1136–1140) while Username
+  is display-only with case/spaces allowed, never in a path
+  (rev4 lines 1503–1506); whether `user_name` is that
+  Username or a restricted identifier is unstated. The ENV
+  restricted charset is also unspecified.
+- **PTS bijection exceptions:** "exactly one unelevated PTS,
+  bijective" (rev4 lines 1556–1557) vs the dsa special PTS /
+  no usual `base_name` (rev4 lines 1736–1737) and the
+  pre-correction UCI fallback (rev4 lines 1618–1625) — to be
+  stated as bounded exceptions.
+- **Three-organisation naming ambiguity:** see D.1 item 4
+  (rev4 lines 1394–1401). The locked text and any schedule must make
+  unmistakable which names are created when, so nobody
+  creates the wrong organisation.
+- **Peer-api F-numbering:** "F1–F7 implemented and
+  validated; F4 signature … still Douglas's" (rev4 lines
+  1374–1376) — F4 is inside F1–F7 yet open; clarify
+  implemented-but-unsigned vs not implemented.
+- **Grade exclusivity:** Grade 2.1 "APTS materialised and
+  running" is also true in 2.2; both-down demotion to "3,
+  3.1 or 3.2" (rev4 lines 1965–1968) should be 3.2 if 2.2
+  was reached through 3.2, unless deletion is contemplated.
+  State preconditions/exclusivity for 2.1, 1.1 vs 1.2, 3.1 vs
+  3.2.
+- **Terminology drift:** Bugworld/project/instance/pair are
+  used interchangeably in load-bearing counts (three
+  processes "per Bugworld", rev4 line 1692, vs three core
+  services "per instance", six across two projects, rev4
+  lines 1456–1462). Define the equivalence or use one term
+  normatively. Relative dates ("today", "tomorrow",
+  "Monday's") will rot in a locked text.
+- **Shared-content wording:** "identical year to year" yet
+  downloadable updates and version checks (rev4 lines
+  1242–1249) — distinguish identical-at-a-version from
+  changing between versions.
+
+### D.6 Note — naming, spelling, presentation
+
+- **Motto exact** in both rev4 occurrences:
+  "Bugs are free !!!" (rev4 lines 101, 2773). No variant
+  without the space before the exclamation marks was found.
+  "Strictly free" is stated at rev4 line 101, matching the
+  handover.
+- **DBUG spelling:** no D-B-U-G-plus-E spelling of DBUG was
+  found in rev4. But the person is written "Dbug" /
+  "Dbug Pro" throughout (e.g. rev4 lines 5, 36, 107, 117,
+  214, 370, 2384), while the handover ruling is DBUG, no E,
+  and Douglas's stage name was Doug Bug. If "Dbug" is an
+  intentional personal styling, the locked text should say so once;
+  otherwise normalise to DBUG. Lowercase `dbug` for
+  project/repo/folder names is consistent and legitimate.
+  **Open** — this annex does not normalise the carried-forward
+  text or invent the styling ruling.
+- **Bugworld vs Bug World:** rev4 uses "Bugworld"
+  throughout; the handover names the project "Bug World
+  Connector / BUGWORLD". Confirm the canonical form rather
+  than assume either is wrong. **Open.**
+- **BUGBASE PC1** (rev4 line 2174) vs **BUGBASE-PC1** (rev4
+  line 2585) — pick one.
+- **Transition instants:** §1.1 vs §1.3 microsecond digits
+  differ for 2028–2032 (rev4 lines 197–202 vs 331–335);
+  rev4 flags this honestly (rev4 lines 352–358) — a ruling
+  item (D.2 item 6), not a hidden defect. The 2027 canonical
+  `.253000Z` is consistent everywhere checked.
+- **Organisations 2026–2031 "already exist"** (rev4 lines
+  163–164, repeated Annex C rev4 line 2758) sits beside the
+  handover's "access to bugworld2027 onwards is not
+  verified". Existence and Muse access are different claims;
+  the locked text should keep them distinct so the first is not read as
+  the second. The memorial organisations
+  `bugworldorg`/`tiangan2026` at 22:22:22, preparation
+  22:12:22, none early (Annex B, rev4 lines 2664–2668) match
+  the handover; Annex B of this branch spec already names
+  `tiangan2026` correctly. (Cross-reference: D.1 item 4.)
+- **Personal/family material in the Tiangan outline** (rev4
+  lines 1365–1374) is marked boundary/not normative, but if
+  the spec is published or shared beyond the team, Douglas may
+  want that detail trimmed. His call; flagged only, and the
+  detail is not repeated here.
+- **Consistent with the handover, no action:** canonical exe
+  2,668,544 bytes, SHA-256 `71ffeaea…4fd3`, do-not-overwrite
+  Drive build (rev4 lines 2112–2123; cross-reference
+  hard-lock status addendum); Option B
+  proven on Windows and Linux (rev4 lines 2261–2263);
+  peer-api F4/F8 open; live transition
+  specified-not-implemented; M4 returns 23 December 08:53
+  (rev4 lines 2110–2111, 2669); Annex C conflicts awaiting
+  Douglas (rev4 lines 2714–2764), except its canonical-build
+  item, now doubly superseded by RUN18/19.
+
+### D.7 RUN 20 record — 22 December 2026
+
+*Source: RUN 20 report, MIA, 22 December 2026, run at Douglas's explicit approval knowing the execution risk. Status: **script proof PASS; embedded mismatch FOUND; Option 1 executed — embedded synced, C Linux installer rebuilt, rebuilt proof PASS, local commit `0646973` not pushed; Windows Go build not attempted.***
+
+- **Source verified:** branch `initialize-ipo-regime-v2-2-draft` at `177841da`, clean before run; Ubuntu 24.04.5 LTS.
+- **Script proof PASS:** scenario-two install, 2 instances, exit 0; six servers healthy (5026/5126, 5005/5105, 5004/5104); Grade 0.2 both pairs; delete exit 0, tree verified gone, ports free.
+- **Proven scripts:** initialize `.sh` 584,421 B `3ff101a5…a68d`; delete `.sh` 99,977 B `9e774ce5…5738`; `.ps1` files not executed on Linux, parity not proven by this run.
+- **Finding (at `177841da`):** embedded `.sh` did not match `scripts/` (257,908 vs 584,421 B; 43,379 vs 99,977 B); embedded `.ps1` matched exactly.
+- **Option 1:** adminmproductions ruled sync embedded `.sh` to proven `scripts/`, parity must hold, commit for validation, then rebuild; Linux C, Windows Go, Rust/Tauri legacy. Executed: embedded synced byte-for-byte, MD5 constants corrected (Windows pair also stale), local commit `0646973` (3 files, **not pushed**), `BUGWORLD-Setup-Linux-RUN20` rebuilt from C, 701,200 B, `87f9f072…8b22`, rebuilt-installer proof **PASS** (six healthy, Grade 0.2, manifest 6, delete exit 0, ports free). Windows Go build not attempted (no Go toolchain).
+- **Gates:** no push, merge, upload or organisation creation; canonical RUN18 untouched. Next: validation of `0646973`, push, Windows Go build, upload alongside canonical as RUN 20 (never overwrite), Annex D commit, merge to `main` `1659ae6` (merge commit, not squash) — each gated on validation plus Douglas's explicit word.
+
+### D.8 Review bottom line, as corrected
+
+Yes, there are problems in rev4 — but they are mostly
+**known, flagged, and dated**, which is to rev4's credit. The
+real risks are (a) anyone treating rev4, or MIA's separate
+rev5 draft, as current instead of this branch spec, (b) the
+16-item §16/§17 register and the 35-question list in
+`docs/v2-2-ruling-questions-2026-12-22.md` being mistaken for
+each other — both are preserved — and (c) a few stale passages
+(§4, PSP wall, §16 item 8) contradicting rev4's own later
+material. RUN 19 is known (forbidden-name test passed, nothing
+created), `tiangan2026` is the correct memorial name, hierarchy
+port leases stand as ruled-not-implemented at §7.5, and RUN 20
+has converted the wrapper caveat into a known finding and a local fix awaiting validation: script
+proof PASS, embedded `.sh` mismatch found and synced under Option 1, C Linux installer rebuilt and proof PASS, `0646973` not pushed (D.7).
+With that state carried as above, the hard-lock decision
+becomes Douglas's rulings on the open list — exactly where
+rev4 §17 puts it. Nothing in this annex merges, pushes,
+publishes or jumps any gate: the merge of `177841da` into
+`main` `1659ae6` remains gated on Muse Productions validation
+plus Douglas's explicit word. **Bugs are free !!!**
+
+— MIA, 22 December 2026 (Annex D): review of rev4, reconciled
+against the branch spec at `177841da`, Muse Productions'
+corrections and the RUN 20 report, at Douglas Westbury's
+instruction, for validation by Muse Productions as agent of
+oversight. No rulings invented; OPEN/gated items remain open.
+
+
+---
 
 — Muse Productions, 21 December 2026 (rev4 per relay 26, evening additions
 and lock-candidate comparison), updating Muse Pro's 19 December complete

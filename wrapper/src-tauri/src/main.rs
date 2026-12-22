@@ -68,11 +68,11 @@ use tauri::{AppHandle, Emitter, Manager};
 // (redraft rebuild 2026-12-16: minimum-two + machine scan;
 // cmp-verified against the source scripts).
 #[cfg(not(windows))]
-pub const INSTALLER_MD5: &str = "4ee888f2dcd4cc89b57c9c00956d8da9";
+pub const INSTALLER_MD5: &str = "42d855f7a27467aa4d320a6f527b2a35";
 #[cfg(not(windows))]
 pub const INSTALLER_NAME: &str = "initialize_ipo_regime.v2.2-draft2.sh";
 #[cfg(not(windows))]
-pub const DELETE_MD5: &str = "2772ce7620496c43d5f6340067901e3e";
+pub const DELETE_MD5: &str = "9c4cb556b3a8f0836089c6fbe028c932";
 #[cfg(not(windows))]
 pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.sh";
 // Windows: v2.2 draft2 .ps1 pair (fork + hierarchy), copied
@@ -80,11 +80,11 @@ pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.sh";
 // UNTESTED: no pwsh on the build VM, parse check pending; Windows
 // executable build and testing wait for BUGBASE-PC1/PC2, 2026-12-20.
 #[cfg(windows)]
-pub const INSTALLER_MD5: &str = "601c8b58075e7e57e463ce72b1d6c767";
+pub const INSTALLER_MD5: &str = "84d447fa1167832b6ae7631fb9e79210";
 #[cfg(windows)]
 pub const INSTALLER_NAME: &str = "initialize_ipo_regime.v2.2-draft2.ps1";
 #[cfg(windows)]
-pub const DELETE_MD5: &str = "0d09e883b4e61881e9ce679ff9537b3d";
+pub const DELETE_MD5: &str = "3e275fa0282218703270a4ae8dc365ee";
 #[cfg(windows)]
 pub const DELETE_NAME: &str = "delete_ipo_regime.v2.2-draft2.ps1";
 
