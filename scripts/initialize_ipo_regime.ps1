@@ -7,16 +7,46 @@
 # installation-specific (GUID_BA, GUID_CA, ENV, Bugworld year,
 # absolute paths, memory-wall segments, this pair's ports) is
 # hard-coded in generated service files or pages, including the
-# .bughub Orchestrator files, index/dashboard/tutorials.html and
-# tutorials_manifest.json. Values come from the runtime config
-# dbug\workspace\config\bugworld-runtime.json (+ .js mirror for
-# file:// pages; public/runtime values only) or the PSP cascade:
+# .bughub Orchestrator files and tutorials_manifest.json. OPTION B
+# (Dbug ruling 2026-12-21): there is NO dbug\workspace\config
+# directory. The authoritative runtime config lives at
+# dbug\workspace\sessions\<GUID_BA>\<ENV>\config\
+# bugworld_runtime.json (+ bugworld-runtime.js mirror for file://
+# pages; public/runtime values only), and generated
+# index/dashboard/tutorials.html bake that relative sessions path in
+# at install time (pages no longer generic across installs;
+# whole-tree transplant still works; values still read at runtime).
+# NAMING (Dbug forensic ruling 2026-12-21): generated JSON files are
+# snake_case, generated JS files are hyphenated (tutorials-manifest.js
+# mirrors tutorials_manifest.json; bugworld-runtime.js mirrors
+# bugworld_runtime.json). The pre-rename bugworld-runtime.json name
+# is recognised READ-ONLY as a legacy fallback for old installs.
+# Values come from that runtime config or the PSP cascade:
 # secrets-file presence (existence only) -> sessions\<GUID_BA>\
 # <ENV>\config\guid_ca.json -> sessions\<GUID_CA>\<ENV>\config ->
 # ata_state.json existence; yielding GUID_BA, ENV, GUID_CA, year.
-# Generic resolvers: dbug\workspace\config\psp_cascade.py and
+# Generic resolvers live beside the runtime config:
+# sessions\<GUID_BA>\<ENV>\config\psp_cascade.py and
 # psp-cascade.js; server.py and Orchestrator src\config.js embed
 # the cascade. Config-class files hold values; code/pages do not.
+# Legacy UCI Node stub no longer materialised (2026-12-21); one-shot
+# runtime/*.json helper inputs are deleted on success. Remaining
+# absolute paths are config-class records only, by design:
+# .bughub/config.json + config/bughub.json, sessions/<GUID_BA>/<ENV>/
+# config/hierarchy.json (behind the Bugworld fork, every pair;
+# dominant/parent/project roots - hierarchy facts about OTHER
+# pairs) and services_manifest.json (pts_path), bugbase.db rows, the safety
+# journal, logs and pid files. Pages and service code hold none.
+# CONFIG AUTHORITY (2026-12-21 audit; comment only, no schema change,
+# no config file removed): .bughub\config\bughub.json is the
+# Orchestrator authority; dbug\workspace\sessions\<GUID_BA>\<ENV>\
+# config\bugworld_runtime.json (the Option B sessions home) is the
+# PSP/pages/server.py authority; .bughub\config.json is a transition
+# record/mirror only and is NON-authoritative. The name
+# canonical_services has two distinct semantics - do not conflate
+# them: the hundred-block map in .bughub\config (bughub.json, mirrored
+# in config.json) versus the empty supervisor list in
+# services_manifest.json (sessions config; supervisor starts none).
 # GRADE 0 (Dbug ruling 2026-12-19 17:36 GMT, parity with the .sh):
 # pre-foundation, unelevated (unelevated = NOT admin_role). Per unelevated
 # node row in the CLIENT bugbase (sessions\<GUID_CA>\<ENV>\db\bugbase.db,
@@ -32,11 +62,16 @@
 # Orchestrator may run. HONEST LIMITATION: installer generation still
 # uses Python in places, so truly no Python stops at dependency check
 # with explanation before changes. PTS deterministic BOTH UBI GUID_BA
-# and UCI GUID_CA: dbug\<type>\<base>\<ENV>\<char-dirs>\<derived>\mcp\
-# server.py. Classification NEVER blocks (OPEN-V22-5 closed): uppercase
+# and UCI GUID_CA. MEMORY WALL CORRECTION (Dbug 2026-12-21
+# 21:09-21:13 GMT): wall inside every first-level dbug directory
+# (agent, alias, id, openid, superid, channel, space, forum, group,
+# team, cassette) is ALWAYS {GUID_BA}/{ENV}; GUID_CA never forms the
+# wall outside the sole workspace/sessions fork exception. PTS =
+# dbug\<type>\{GUID_BA}\<ENV>\<base code_name char-dirs>\<derived>\
+# mcp\server.py. Classification NEVER blocks (OPEN-V22-5 closed): uppercase
 # superid; all digits id; lowercase/dash+digit openid; lowercase/dash
 # alias; agent is PARAM/admin-side. Enter default (Douglas ruling): scenario
-# two in both .ps1 and .sh; root is explicit only (type ROOT or YES). Core three auto-start default yes;
+# two in both .ps1 and .sh; root is explicit only (type ROOT). Core three auto-start default yes;
 # optional/canonical services default no.
 # Pre-foundation, UNTESTED on Windows until Sunday 2026-12-20 (BUGBASE PC1,
 # Windows 11). Scenario one = sibling pair .bughub+dbug at root (dominant
@@ -66,7 +101,7 @@
 # This file does NOT replace initialize_ipo_regime.ps1.
 #
 # THE FORK: scenario one (preferred) installs the sibling pair at the
-# root (default C:\dbug + C:\.bughub): Orchestrator on the Bugworld
+# root (default <system-drive>\dbug + <system-drive>\.bughub): Orchestrator on the Bugworld
 # year port (2026 now), unelevated UBI straight to canonical 2005.
 # Scenario two (-NonRoot, or answer NO): chosen location, first folder
 # default bugworld_project_0 (underscores exact, final character a
@@ -96,7 +131,7 @@
 # folder are copied into each pair; without them the real v2.2
 # portAllocator embedded in this script is used (no stub).
 # HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
-# .bughub at the root (C:\.bughub) is the top / most senior dominant
+# .bughub at the root (<system-drive>\.bughub) is the top / most senior dominant
 # Orchestrator, the "number one boss". Otherwise the Orchestrator in
 # bugworld_project_0 (or the renamed top folder) is most senior /
 # dominant; flat sibling pairs are subsidiaries and defer directly to
@@ -112,7 +147,7 @@
 # 5000-5040, 5100-5140, ... 5900-5940, same offsets): 2000/2010/2020
 # emergency-reserved; 2001 tiangan-core, 2002 agent-dashboard,
 # 2003 alias-monitor, 2004 UCI, 2005 UBI, 2006 script-writer,
-# 2007 peer-api, 2008 bug-switch-control, 2009 first-foundation,
+# 2007 peer-api, 2008 bugswitch-control, 2009 first-foundation,
 # 2011 theia-blueprint, 2012 gaia-machine, 2013 operations-report,
 # 2014 encoder-model, 2015 secret-moon, 2016 bbc-book-editor,
 # 2017 multiplayer-api, 2018 bank-account-manager (settled),
@@ -149,7 +184,7 @@
     Sets up one tenancy: folders, fresh secret codes, a control service
     (the orchestrator) on port 2026, and your server (UNELEVATED_UBI,
     the PTS server) on port 5005, under the sibling pair you choose
-    (usually C:\dbug and C:\.bughub - see INSTALL LOCATION below).
+    (usually <system-drive>\dbug and <system-drive>\.bughub - see INSTALL LOCATION below).
     Six steps, in the same order as the bash installer.
 
     STATUS: RUN 8 SUCCEEDED 2026-12-09 - all six steps, "DONE - YOUR
@@ -212,9 +247,9 @@
     live at the root of C:. If -DbugRoot / -BugHubRoot are given, they
     are used as-is (the two folders must sit side by side in one folder,
     named dbug and .bughub). If they are not given, this script ASKS:
-    press Enter to use the usual place (C:\dbug + C:\.bughub), or type
+    press Enter to use the usual place (<system-drive>\dbug + <system-drive>\.bughub), or type
     another folder to hold the pair. If the chosen place is not the
-    root, the script warns in plain words that C:\dbug and C:\.bughub
+    root, the script warns in plain words that <system-drive>\dbug and <system-drive>\.bughub
     will be left completely untouched, and asks for YES before anything
     is made. The pair names are fixed - only the folder that holds them
     moves. The ports do not move with the folders: the control service
@@ -243,10 +278,10 @@
       deleted.
 
     WHAT IS DIFFERENT ON WINDOWS (see BUILD-NOTES.md for the full list):
-    - The IPO marker is ONE empty file only, at
-      sessions\<GUID_CA>\<ENV>\config\ata_state.json, per Douglas's ruling
-      2026-12-09 07:32 GMT. The bash installer still makes both copies;
-      this script follows the new rule.
+    - The IPO marker is ONE file only (content {}, valid empty JSON),
+      at sessions\<GUID_CA>\<ENV>\config\ata_state.json, per Douglas's
+      ruling 2026-12-09 07:32 GMT. The bash installer still makes both
+      copies; this script follows the new rule.
     - The server is the UNELEVATED_UBI / PTS server (Douglas's rulings
       2026-12-09 07:22-07:23 GMT: ELEVATED_UBI has an APTS, UNELEVATED_UBI
       has a PTS).
@@ -261,15 +296,15 @@
       repeated here - see the bash original for the full list.
 
     RUN IT with PowerShell 7 (recommended, as a file):
-        pwsh -File C:\dbug\workspace\tools\ps1\initialize_ipo_regime.ps1
+        pwsh -File .\initialize_ipo_regime.ps1
     Or with options:
-        pwsh -File C:\dbug\workspace\tools\ps1\initialize_ipo_regime.ps1 -UserName douglas
+        pwsh -File .\initialize_ipo_regime.ps1 -UserName douglas
 #>
 
 [CmdletBinding()]
 param(
     [switch]$Root,
-    [string]$RootParent = 'C:\',
+    [string]$RootParent = "$env:SystemDrive\",
     [switch]$NonRoot,
     [string]$Location = '',
     [string]$ProjectName = 'bugworld_project_0',
@@ -277,8 +312,8 @@ param(
     [string]$Environment = '',
     [string]$UserName = '',
     [string]$ProtocolVersion = '2026',
-    [string]$DbugRoot = 'C:\dbug',
-    [string]$BugHubRoot = 'C:\.bughub',
+    [string]$DbugRoot = "$env:SystemDrive\dbug",
+    [string]$BugHubRoot = "$env:SystemDrive\.bughub",
     [string]$NowUtc = '',
     [int]$PairIndex = 0,
     [string]$Seniority = '',
@@ -326,6 +361,7 @@ $Script:TransitionInstant = ''
 $Script:NextTransition = ''
 $Script:ForkMode = ''
 $Script:ProjectRoot = ''
+$Script:ProjectRootPreExistedEmpty = $false
 $Script:AlreadyInstalled = $false
 $Script:OverwriteGenerated = $false
 $Script:ExistingRootStartFailed = $false
@@ -340,7 +376,7 @@ $Script:CanonicalServices = [ordered]@{
     2001 = 'tiangan-core';       2002 = 'agent-dashboard'
     2003 = 'alias-monitor';      2004 = 'UCI'
     2005 = 'UBI';                2006 = 'script-writer'
-    2007 = 'peer-api';           2008 = 'bug-switch-control'
+    2007 = 'peer-api';           2008 = 'bugswitch-control'
     2009 = 'first-foundation';   2011 = 'theia-blueprint'
     2012 = 'gaia-machine';       2013 = 'operations-report'
     2014 = 'encoder-model';      2015 = 'secret-moon'
@@ -367,23 +403,45 @@ function Write-Section {
 
 function Write-Info {
     param([string]$Message)
-    Write-Host "INFO $Message" -ForegroundColor Cyan
+    [Console]::WriteLine("INFO $Message")
 }
 
 function Write-Ok {
     param([string]$Message)
-    Write-Host "OK $Message" -ForegroundColor Green
+    [Console]::WriteLine("OK $Message")
 }
 
 function Write-Warn {
     param([string]$Message)
-    Write-Host "WARN $Message" -ForegroundColor Yellow
+    [Console]::WriteLine("WARN $Message")
 }
 
 function Write-Fatal {
     param([string]$Message)
+    # Expected refusal: one clean STOPPED line + exit 1, no stack trace.
+    # Child instance runs report exit 1 to the project parent.
     Write-Host "STOPPED: $Message" -ForegroundColor Red
-    throw $Message
+    exit 1
+}
+
+function Confirm-TypedPhrase {
+    # RUN16 fix (2026-12-21): one typed confirmation per run, asked by
+    # the parent only (child tenancies never re-ask). A mis-type is
+    # not fatal on the spot: re-prompt, up to 3 attempts total, then
+    # return $false so the caller stops truthfully. Confirmation
+    # always precedes materialisation/deletion, so "nothing has been
+    # changed/deleted" stays true. Write-Host/Read-Host only, so the
+    # return value is exactly one boolean.
+    param([string]$Phrase)
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        Write-Host "    $Phrase"
+        $answer = (Read-Host 'Type the words to go ahead').Trim()
+        if ($answer -eq $Phrase) { return $true }
+        if ($attempt -lt 3) {
+            Write-Host "Those words did not match. Nothing has been changed yet. Please type exactly (attempt $($attempt + 1) of 3):" -ForegroundColor Yellow
+        }
+    }
+    return $false
 }
 
 # ============================================================================
@@ -455,7 +513,7 @@ function Show-Usage {
     Write-Host '       [-ProtocolVersion <version>] [-NowUtc <ISO instant>]'
     Write-Host ''
     Write-Host 'DRAFT v2.2 second draft (pre-foundation, not locked, UNTESTED on Windows).'
-    Write-Host 'Scenario one: root pair (default C:\dbug + C:\.bughub), Orchestrator'
+    Write-Host "Scenario one: root pair (default $($Script:DefaultDbugRoot) + $($Script:DefaultBugHubRoot)), Orchestrator"
     Write-Host 'on the year port (2026), unelevated UBI canonical 2005.'
     Write-Host 'Scenario two: bugworld_project_0 (renameable) at a chosen location,'
     Write-Host 'flat bugworld_project_1..9 siblings inside it, 2-10 instances (minimum two embedded;'
@@ -463,7 +521,7 @@ function Show-Usage {
     Write-Host 'Whole-machine scan runs before install (-MachineScan reports only;'
     Write-Host '-ScanRoot is a test hook). WINDOWS UNTESTED.'
     Write-Host 'Questions (Enter = default): root asks 4, chosen location asks 7.'
-    Write-Host 'Enter at the fork defaults to scenario two (chosen location) in both scripts; type ROOT or YES explicitly for scenario one at the root.'
+    Write-Host 'At the fork, press Enter for scenario two (chosen location, recommended), or type ROOT for scenario one at the root. No other word is accepted.'
     Write-Host 'Grade 0 (pre-foundation, unelevated = not admin_role): UBI/UCI Grade 0 registered, 0.1 materialised, 0.2 verified running; Grades 1/2/3 admin_role only; services not graded.'
     Write-Host 'BUGWORLD_SIMULATE_NO_PYTHON=1 simulates no Python for activation: Grade 0.1, servers not started, installer still succeeds.'
     Write-Host 'Core three (Orchestrator, unelevated UBI, unelevated UCI) auto-start by default yes.'
@@ -495,7 +553,7 @@ if ($Help) {
 function New-Fsc62Identifier {
     $alphabet = $Script:Fsc62Plus
     $bytes = New-Object byte[] 16
-    # PS 5.1 / .NET Framework compatible (static RandomNumberGenerator.Fill
+    # PS 5.1 / .NET Framework compatible (the static RNG fill method
     # is .NET Core only and failed PC1 RUN2 with MethodNotFound).
     $rng = [System.Security.Cryptography.RNGCryptoServiceProvider]::new()
     try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
@@ -537,38 +595,57 @@ function Get-NodeTypeForGuidBA {
     return Get-NodeTypeForGuid $GuidBA
 }
 
-$GuidA = New-Fsc62Identifier
-$GuidB = New-Fsc62Identifier
-$GuidC = New-Fsc62Identifier
-if (-not (Test-Fsc62Identifier $GuidA 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
-if (-not (Test-Fsc62Identifier $GuidB 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
-if (-not (Test-Fsc62Identifier $GuidC 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+# Tenancy GUIDs are minted ONLY for a tenancy run (scenario one, a
+# child tenancy, or a standalone pair), never by the scenario-two
+# parent: the parent used to mint a throwaway pair its children never
+# used (Dbug forensic ruling 2026-12-21). Parent mode is only known
+# after Resolve-Fork / Invoke-ProjectParent, so generation lives in
+# Initialize-TenancyGuids, called once the parent path has returned;
+# until then the GUID variables hold safe empty defaults and nothing
+# in the parent path reads them.
+$GuidA = ''
+$GuidB = ''
+$GuidC = ''
+$GuidBA = ''
+$GuidCA = ''
+$UbiNodeType = ''
+$UciNodeType = ''
+$InstanceId = ''
+function Initialize-TenancyGuids {
+    $script:GuidA = New-Fsc62Identifier
+    $script:GuidB = New-Fsc62Identifier
+    $script:GuidC = New-Fsc62Identifier
+    if (-not (Test-Fsc62Identifier $script:GuidA 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+    if (-not (Test-Fsc62Identifier $script:GuidB 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+    if (-not (Test-Fsc62Identifier $script:GuidC 22)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 
-$GuidBA = $GuidB.Substring(0, 11)
-$GuidCA = $GuidC.Substring(0, 11)
-if (-not (Test-Fsc62Identifier $GuidBA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
-if (-not (Test-Fsc62Identifier $GuidCA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+    $script:GuidBA = $script:GuidB.Substring(0, 11)
+    $script:GuidCA = $script:GuidC.Substring(0, 11)
+    if (-not (Test-Fsc62Identifier $script:GuidBA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
+    if (-not (Test-Fsc62Identifier $script:GuidCA 11)) { Write-Fatal 'A secret code I just made failed its own safety check. Please run the installer again. If it happens again, stop and ask for help.' }
 
-# Classify BOTH unelevated nodes (Grade 0, Dbug 2026-12-19): UBI from
-# GUID_BA, UCI from GUID_CA, same never-block rules. Unelevated = NOT
-# admin_role; Grades 1/2/3 admin_role only.
-$UbiNodeType = Get-NodeTypeForGuid $GuidBA
-$UciNodeType = Get-NodeTypeForGuid $GuidCA
-Write-Info "Unelevated node types (never-block classification): UBI GUID_BA $GuidBA => $UbiNodeType; UCI GUID_CA $GuidCA => $UciNodeType. Both start at Grade 0 (registered) in the client bugbase."
+    # Classify BOTH unelevated nodes (Grade 0, Dbug 2026-12-19): UBI
+    # from GUID_BA, UCI from GUID_CA, same never-block rules.
+    # Unelevated = NOT admin_role; Grades 1/2/3 admin_role only.
+    $script:UbiNodeType = Get-NodeTypeForGuid $script:GuidBA
+    $script:UciNodeType = Get-NodeTypeForGuid $script:GuidCA
+    Write-Info "Unelevated node types (never-block classification): UBI GUID_BA $script:GuidBA => $script:UbiNodeType; UCI GUID_CA $script:GuidCA => $script:UciNodeType. Both start at Grade 0 (registered) in the client bugbase."
 
-# Instance UUID for the machine database: the PRIMARY instance row this
-# installer records (for the 5005 bootstrap lease) and the node_pts row
-# (for the materialized PTS). Generated fresh on every run; it is a
-# plain UUID, not a GUID, and it is not secret.
-$InstanceId = [System.Guid]::NewGuid().ToString()
+    # Instance UUID for the machine database: the PRIMARY instance
+    # row this installer records (for the 5005 bootstrap lease) and
+    # the node_pts row (for the materialized PTS). Generated fresh on
+    # every tenancy run; it is a plain UUID, not a GUID, and it is
+    # not secret.
+    $script:InstanceId = [System.Guid]::NewGuid().ToString()
+}
 
 
 # ============================================================================
 # v2.2 FORK MACHINERY (port of draft2 .sh resolve_bugworld_year,
 # dbpa_resolve, validate_install_roots, resolve_fork)
 # ============================================================================
-$Script:DefaultDbugRoot = 'C:\dbug'
-$Script:DefaultBugHubRoot = 'C:\.bughub'
+$Script:DefaultDbugRoot = "$env:SystemDrive\dbug"
+$Script:DefaultBugHubRoot = "$env:SystemDrive\.bughub"
 $Script:DbugRootGiven = $Script:BoundParameters.ContainsKey('DbugRoot')
 $Script:BugHubRootGiven = $Script:BoundParameters.ContainsKey('BugHubRoot')
 
@@ -578,7 +655,7 @@ $Script:BugHubRootGiven = $Script:BoundParameters.ContainsKey('BugHubRoot')
 # later - delta-T model difference). Script stays the same across
 # years; config.json is generated from this table.
 $Script:TransitionTable = @(
-    @{ Year = 2027; Instant = '2027-02-06T15:56:07.253204Z' },
+    @{ Year = 2027; Instant = '2027-02-06T15:56:07.253000Z' },
     @{ Year = 2028; Instant = '2028-01-26T15:12:31.044744Z' },
     @{ Year = 2029; Instant = '2029-02-13T10:31:31.675719Z' },
     @{ Year = 2030; Instant = '2030-02-02T16:07:31.715394Z' },
@@ -668,16 +745,16 @@ function Test-InstallRoot {
     if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
         Write-Fatal "The folder '$parent' does not exist. Nothing has been changed."
     }
-    foreach ($guard in @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)')) {
+    foreach ($guard in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) {
         if (Test-IsUnderOrEqual -Path $parent -Folder $guard) {
             Write-Fatal "The pair cannot live under '$guard'. Please choose another folder. Nothing has been changed."
         }
     }
     if ((Test-IsUnderOrEqual -Path $Dbug -Folder $Script:DefaultDbugRoot) -and ($Dbug -ine $Script:DefaultDbugRoot)) {
-        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder C:\dbug. Nothing has been changed."
+        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder $($Script:DefaultDbugRoot). Nothing has been changed."
     }
     if ((Test-IsUnderOrEqual -Path $BugHub -Folder $Script:DefaultBugHubRoot) -and ($BugHub -ine $Script:DefaultBugHubRoot)) {
-        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder C:\.bughub. Nothing has been changed."
+        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder $($Script:DefaultBugHubRoot). Nothing has been changed."
     }
 }
 
@@ -812,6 +889,9 @@ $Script:ScanAuthorityReason = ''
 $Script:ScanCandidateDecisions = @()
 $Script:ScanStaleCandidates = @()
 $Script:StaleFolderDecisions = @()
+$Script:ScanTruncated = $false
+$Script:ScanError = ''
+$Script:ScanShallowAuthentic = @()
 function Get-PythonCommand {
     foreach ($candidate in @('python', 'python3', 'py')) {
         if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
@@ -831,7 +911,7 @@ function Invoke-MachineScan {
         return
     }
     $scanCode = @'
-import os, string, sys, time
+import glob, heapq, os, string, sys, time
 raw = os.environ.get("BUGWORLD_SCAN_ROOTS", "")
 roots = [r for r in raw.split(";") if r]
 if not roots:
@@ -842,13 +922,58 @@ if not roots:
 max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
 max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
 max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+# B09: browser/editor cache trees ate the 30s bound on PC1 (RUN7:
+# Edge/Chrome/Copilot User Data, .vscode extensions). Blind crawl
+# excludes them; position checks and an explicitly chosen location are
+# never excluded.
+excluded_abs = {"/proc", "/sys", "/dev", "/run", "/usr", "/bin", "/sbin",
+                "/lib", "/lib64", "/etc", "/snap", "/boot"}
 excluded_names = {"node_modules", ".git", "target", ".cache",
-                  "__pycache__", ".secrets", "windows",
+                  "__pycache__", ".secrets", ".mozilla", "windows",
                   "program files", "program files (x86)",
                   "programdata", "$recycle.bin",
-                  "system volume information", "recovery"}
+                  "system volume information", "recovery",
+                  "user data", ".vscode", "appdata", "code cache",
+                  "gpucache", "cache_storage", "service worker",
+                  "cacheddata", "crashpad",
+                  ".theia-ide", ".theia", "site-packages",
+                  "dist-packages", "accountpictures", ".venv",
+                  "venv", ".nuget", ".m2", ".gradle", ".cargo",
+                  ".rustup", ".npm", ".yarn", "globalstorage",
+                  "workspacestorage"}
+# Scan-union (drive-2038): fragment exclusion for browser/editor
+# cache trees below an otherwise crawlable parent. Blind crawl only;
+# position checks and explicit paths are never excluded.
+excluded_fragments = ("/User Data/", "/.vscode/extensions/",
+    "/.config/google-chrome/", "/.config/chromium/",
+    "/.config/microsoft-edge/", "/.config/BraveSoftware/",
+    "/.mozilla/", "/AppData/Local/Google/Chrome/",
+    "/AppData/Local/Microsoft/Edge/", "/AppData/Roaming/Code/",
+    "/Library/Application Support/Google/Chrome/",
+    "/Library/Caches/", "/.local/share/Trash/")
+def is_excluded(path, name):
+    if path in excluded_abs or name.lower() in excluded_names:
+        return True
+    probe = path.replace(os.sep, "/") + "/"
+    return any(f in probe for f in excluded_fragments)
+def _excluded_name(name):
+    n = name.lower()
+    return (n in excluded_names or n in (".bughub", "dbug")
+            or n.startswith("python3") or n.startswith("python-")
+            or n.startswith(".python"))
+def _scan_prio(name):
+    n = name.lower()
+    if n.startswith("bugworld"): return 0
+    if n.startswith("dbug"): return 1
+    if n in ("users", "home", "documents", "desktop"): return 2
+    return 3
 node_types = ("agent", "alias", "id", "openid", "superid")
 start = time.monotonic()
+deadline = start + max_seconds
+truncated_reason = ""
+scan_error = ""
+def _expired():
+    return time.monotonic() >= deadline
 visited = perm_errors = excluded = 0
 truncated = False
 candidates = []
@@ -862,11 +987,16 @@ def verified_pair(folder):
     ten = os.path.join(folder, "dbug")
     if not (is_dir(hub) and is_dir(ten)):
         return False
+    # config/hierarchy.json is the OLD hierarchy location (legacy
+    # fallback marker); new installs keep hierarchy.json behind the
+    # Bugworld fork at sessions/<GUID_BA>/<ENV>/config/hierarchy.json.
     hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
                  ("config/bughub.json", "config.json", "db/bugbase.db",
-                  "src/main.js"))
+                  "src/main.js", "config/hierarchy.json"))
     ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
-        is_dir(os.path.join(ten, t)) for t in node_types)
+        is_dir(os.path.join(ten, t)) for t in node_types) or bool(
+        glob.glob(os.path.join(ten, "workspace", "sessions", "*", "*",
+                               "config", "hierarchy.json")))
     return hub_ok and ten_ok
 
 def canon(p):
@@ -884,80 +1014,160 @@ def pair_state(folder):
     if is_dir(hub) or is_dir(ten):
         return "incomplete"
     return "absent"
-# Position checks FIRST (RUN4): system root and canonical home root
-# are checked and reported before the deep whole-machine walk, so the
-# dominant-by-position pair (if any) is known immediately and a slow
-# or truncated deep scan can never hide it.
-for _pos_kind, _pos_path in (("root_pair", system_root), ("home_root", home_root),
-                             ("home_root", os.path.join(home_root, "bugworld_project_0"))):
+def classify(folder, is_scan_root):
+    if not verified_pair(folder):
+        return None
+    inner = os.path.join(folder, "bugworld_project_1")
+    if is_system_root(folder):
+        return "root_pair"
+    if is_home_canonical(folder):
+        return "home_root"
+    if is_dir(inner) and verified_pair(inner):
+        return "scenario_two_outer"
+    return "legacy_single_pair"
+# Position + shallow checks FIRST (RUN4/RUN10): system root, home,
+# every scan root, bugworld_project_0..9 under each, and the nested
+# same-name leftover (bugworld_project_0/bugworld_project_0, RUN9)
+# are checked before the deep walk, so a slow/truncated deep scan
+# can never hide a shallow install.
+def _record_position(_pos_kind, _pos_path, _always=True):
     _state = pair_state(_pos_path)
-    print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
-    if _state == "authentic" and all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
-        candidates.append((_pos_kind, _pos_path))
-        print("  position check: authentic Bug World pair at %s (%s) - dominant by position." % (_pos_path, _pos_kind), flush=True)
+    if _always or _state != "absent":
+        print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
+    if _state == "authentic":
+        _kind = _pos_kind if _pos_kind in ("root_pair", "home_root") else (classify(_pos_path, False) or "legacy_single_pair")
+        if all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+            candidates.append((_kind, _pos_path))
+            print("  position check: authentic Bug World pair at %s (%s) - found shallow, before deep scan." % (_pos_path, _kind), flush=True)
     elif _state == "incomplete":
         print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path), flush=True)
-        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance; explicit repair/overwrite is required if installing there." % _pos_path, flush=True)
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance." % _pos_path, flush=True)
+    return _state
+_record_position("root_pair", system_root)
+_record_position("home_root", home_root)
+_record_position("home_root", os.path.join(home_root, "bugworld_project_0"))
+_shallow_bases, _seen_base = [], set()
+for _b in [system_root, home_root] + [os.path.abspath(r) for r in roots]:
+    if canon(_b) not in _seen_base:
+        _seen_base.add(canon(_b)); _shallow_bases.append(_b)
+_shallow_checked = 0
+for _base in _shallow_bases:
+    for _i in range(10):
+        _proj = os.path.join(_base, "bugworld_project_%d" % _i)
+        _shallow_checked += 1
+        _record_position("shallow_project", _proj, _always=False)
+        _nested = os.path.join(_proj, "bugworld_project_%d" % _i)
+        _shallow_checked += 1
+        _record_position("shallow_nested", _nested, _always=False)
+print("SCAN_SHALLOW_CHECKED=%d bases=%s" % (_shallow_checked, ",".join(_shallow_bases)), flush=True)
 print("Deep whole-machine scan now starting (bound %ss / %d entries / depth %d; progress every 20000 entries or 5s)..."
       % (max_seconds, max_entries, max_depth), flush=True)
-_last_progress = time.monotonic()
-for root in roots:
-    root = os.path.abspath(root)
-    print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
-          % (root, max_seconds, max_entries, max_depth))
-    stack = [(root, 0, False)]
-    while stack:
-        if visited >= max_entries or time.monotonic() - start > max_seconds:
-            truncated = True
-            break
-        folder, depth, suppressed = stack.pop()
-        visited += 1
-        if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
-            _last_progress = time.monotonic()
-            print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
-                  % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
-        if verified_pair(folder):
-            inner = os.path.join(folder, "bugworld_project_1")
-            if is_system_root(folder):
-                kind = "root_pair"
-            elif is_home_canonical(folder):
-                kind = "home_root"
-            elif is_dir(inner) and verified_pair(inner):
-                kind = "scenario_two_outer"
-            else:
-                kind = "legacy_single_pair"
-            if not suppressed:
-                candidates.append((kind, folder))
-            if kind != "root_pair":
-                suppressed = True
-        if depth >= max_depth:
-            continue
-        try:
-            with os.scandir(folder) as it:
-                entries = list(it)
-        except OSError:
-            perm_errors += 1
-            continue
-        for entry in entries:
+try:
+    if os.environ.get("BUGWORLD_SCAN_SIMULATE_ERROR") == "1":
+        raise RuntimeError("simulated deep-scan failure 100% literal")
+    _last_progress = time.monotonic()
+    for root in roots:
+        root = os.path.abspath(root)
+        print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
+              % (root, max_seconds, max_entries, max_depth))
+        _root_start = time.monotonic()
+        _root_visited0, _root_excluded0, _root_perm0 = visited, excluded, perm_errors
+        _root_truncated = False
+        _r_reason = ""
+        # RUN10: breadth-first (shallow/nested projects first),
+        # bugworld-named children prioritised; DFS let deep cache
+        # trees eat the whole bound before shallow candidates.
+        stack = [(0, 0, 0, root, False)]; _seq = 1
+        while stack:
+            if visited >= max_entries or time.monotonic() - start > max_seconds:
+                truncated = True
+                _root_truncated = True
+                _r_reason = "entry_bound" if visited >= max_entries else ("global_deadline_exceeded_before_root" if visited == _root_visited0 and canon(root) != canon(roots[0]) else "deadline_exceeded")
+                truncated_reason = truncated_reason or _r_reason
+                break
+            depth, _prio, _s, folder, suppressed = heapq.heappop(stack)
+            visited += 1
+            if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
+                _last_progress = time.monotonic()
+                print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
+                      % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
+            kind = classify(folder, folder == root)
+            if kind and not suppressed:
+                if all(canon(folder) != canon(_p) for _k, _p in candidates):
+                    candidates.append((kind, folder))
+                if kind != "root_pair":
+                    suppressed = True
+            if depth >= max_depth:
+                continue
+            # RUN10: lazy scandir (never list() a huge folder), excluded
+            # by name before any stat, deadline checked per entry so the
+            # 30s bound is enforced inside one folder too.
             try:
-                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
-                    continue
+                _it = os.scandir(folder)
             except OSError:
                 perm_errors += 1
                 continue
-            if entry.name.lower() in excluded_names or entry.name in (".bughub", "dbug"):
-                excluded += 1
-                continue
-            stack.append((os.path.join(folder, entry.name), depth + 1, suppressed))
+            _examined = 0
+            with _it:
+              for entry in _it:
+                _examined += 1
+                if _examined % 128 == 0 and time.monotonic() - start > max_seconds:
+                    truncated = True; _root_truncated = True; _r_reason = "deadline_exceeded_during_enumeration"; truncated_reason = truncated_reason or _r_reason; break
+                if _excluded_name(entry.name):
+                    excluded += 1
+                    continue
+                try:
+                    if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                        continue
+                except OSError:
+                    perm_errors += 1
+                    continue
+                path = os.path.join(folder, entry.name)
+                if is_excluded(path, entry.name):
+                    excluded += 1
+                    continue
+                _seq += 1; heapq.heappush(stack, (depth + 1, _scan_prio(entry.name), _seq, path, suppressed))
+        print("SCAN_ROOT_STATS=root=%s visited=%d permission_errors=%d excluded=%d truncated=%s truncated_reason=%s elapsed_seconds=%.2f"
+              % (root, visited - _root_visited0, perm_errors - _root_perm0,
+                 excluded - _root_excluded0,
+                 "true" if _root_truncated else "false",
+                 _r_reason or "none", time.monotonic() - _root_start), flush=True)
+except Exception as _scan_exc:
+    # RUN12/13: deep-scan failure must never hide shallow proof
+    # or show a traceback. Shallow candidates stand; the deep
+    # remainder is UNKNOWN (fail closed, honest reason).
+    truncated = True
+    scan_error = type(_scan_exc).__name__ + ": " + str(_scan_exc).replace(chr(10), " ")
+    truncated_reason = truncated_reason or "scan_error"
+    print("SCAN_DEEP_ERROR=" + scan_error, flush=True)
+    print("  WARNING: the deep scan stopped early (" + scan_error + "). Installs already found by the shallow position checks above are still shown; anything beyond that is UNKNOWN, not 'none found'.", flush=True)
 seen, uniq = set(), []
 for kind, path in candidates:
     if path not in seen:
         seen.add(path); uniq.append((kind, path))
 candidates = uniq
+# Suppress a nested candidate inside an authentic scenario-two/home
+# outer (it is that project's subsidiary, not a separate delete
+# choice); a root pair does NOT suppress a separate project.
+candidates = [(k, p) for k, p in candidates if not any(
+    q != p and qk in ("scenario_two_outer", "home_root")
+    and canon(p).startswith(canon(q) + os.sep) for qk, q in candidates)]
 
 candidates.sort(key=lambda kp: (canon(kp[1]), kp[0]))
 for kind, path in candidates:
     print("SCAN_CANDIDATE=%s %s" % (kind, path))
+    if kind == "root_pair":
+        print("  scan found verified root pair at %s - top of the "
+              "hierarchy, port-leasing authority (outranks any "
+              "scenario-two outer)." % path)
+    elif kind == "scenario_two_outer":
+        print("  scan found verified scenario-two outer at %s "
+              "(contents verified; bugworld_project_1 marker present)."
+              % path)
+    else:
+        print("  scan found legacy single pair at %s (no "
+              "bugworld_project_1 marker; pre-minimum-two install, "
+              "not a scenario-two top)." % path)
 roots_found = [p for k, p in candidates if k == "root_pair"]
 home_found = [p for k, p in candidates if k == "home_root"]
 outers = [p for k, p in candidates if k == "scenario_two_outer"]
@@ -969,13 +1179,22 @@ elif len(outers) == 1:
     top_kind, top_path = "scenario_two_outer", outers[0]
 elif len(outers) > 1:
     top_kind, top_path = "ambiguous_multiple", ""
+elif truncated:
+    # B09: a truncated scan proves nothing about absence.
+    top_kind, top_path = "unknown_truncated", ""
 else:
     top_kind, top_path = "none", ""
-print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d truncated=%s elapsed_seconds=%.2f"
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d truncated=%s truncated_reason=%s elapsed_seconds=%.2f"
       % (visited, perm_errors, excluded,
-         "true" if truncated else "false", time.monotonic() - start))
-if truncated:
-    print("  WARNING: scan hit its bound and was truncated; a top outside the bound may exist undiscovered.")
+         "true" if truncated else "false", truncated_reason or "none", time.monotonic() - start))
+print("SCAN_TRUNCATED=%s" % ("true" if truncated else "false"))
+print("SCAN_ERROR=%s" % (scan_error or "none"))
+if truncated and not scan_error:
+    print("  WARNING: scan hit its bound and was truncated; the top beyond the bound is UNKNOWN, not 'none found'. Position-check and dominance results below state their own basis.")
+if top_kind == "ambiguous_multiple":
+    print("  WARNING: %d unrelated scenario-two outers found and no "
+          "root pair; port-leasing authority is ambiguous and needs "
+          "a ruling." % len(outers))
 print("SCAN_TOP_KIND=%s" % top_kind)
 print("SCAN_TOP_PATH=%s" % top_path)
 
@@ -1075,6 +1294,27 @@ for kind, path in candidates:
         if ($line -like 'SCAN_AUTHORITY_REASON=*') { $Script:ScanAuthorityReason = $line.Substring(22) }
         if ($line -like 'SCAN_CANDIDATE_DECISION=*') { $Script:ScanCandidateDecisions += $line.Substring(24) }
         if ($line -like 'SCAN_STALE_CANDIDATE=*') { $Script:ScanStaleCandidates += $line.Substring(21) }
+        if ($line -like 'SCAN_TRUNCATED=true*') { $Script:ScanTruncated = $true }
+        if ($line -like 'SCAN_ERROR=*') { $e = $line.Substring(11); if ($e -ne 'none') { $Script:ScanError = $e } }
+        if ($line -like 'SCAN_DEEP_ERROR=*') { $Script:ScanError = $line.Substring(16) }
+        if ($line -match '^SCAN_POSITION=(\S+) (.+) authentic$') { $Script:ScanShallowAuthentic += "$($Matches[1]) $($Matches[2])" }
+    }
+    # RUN12/13: shallow root/home proof dominates deep crash/truncate.
+    if ([string]::IsNullOrWhiteSpace($Script:ScanAuthorityPath)) {
+        foreach ($want in @('root_pair', 'home_root')) {
+            $hit = $Script:ScanShallowAuthentic | Where-Object { $_ -like "$want *" } | Select-Object -First 1
+            if ($hit) {
+                $Script:ScanAuthorityKind = $want
+                $Script:ScanAuthorityPath = $hit.Substring($want.Length + 1)
+                $Script:ScanAuthorityReason = if ($want -eq 'root_pair') { 'root-position' } else { 'home-root-position' }
+                $Script:ScanTopKind = $want; $Script:ScanTopPath = $Script:ScanAuthorityPath
+                break
+            }
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($Script:ScanTopKind)) {
+        $Script:ScanTopKind = if ($Script:ScanError) { 'unknown_scan_error' } elseif ($Script:ScanTruncated) { 'unknown_truncated' } else { 'unknown_scan_error' }
+        if (-not $Script:ScanError -and $Script:ScanTopKind -eq 'unknown_scan_error') { $Script:ScanError = 'scan produced no verdict' }
     }
     # Douglas ruling 2026-12-20: existence is not dominance. Only a
     # healthy running Orchestrator, or explicit user confirmation
@@ -1086,8 +1326,17 @@ for kind, path in candidates:
         Write-Warn 'Scan verdict: multiple healthy scenario-two outers - authority ambiguous.'
     } elseif ($Script:ScanAuthorityReason -eq 'stale-only') {
         Write-Warn 'Scan verdict: stale Bug World folder(s) found but none holds root/home-root position, is running/healthy or user-confirmed - NOT given dominance; a new install stands as its own dominant.'
+    } elseif ($Script:ScanTopKind -eq 'unknown_scan_error' -or ($Script:ScanError -and $Script:ScanTopKind -eq 'unknown_truncated')) {
+        Write-Warn "Scan verdict: UNKNOWN - the deep scan stopped early ($($Script:ScanError)) and no shallow top was proven. This is not proof that no existing top exists; no dominance is claimed."
+    } elseif ($Script:ScanTopKind -eq 'unknown_truncated') {
+        Write-Warn 'Scan verdict: UNKNOWN beyond the scan bound (truncated) - not proof that no existing top exists; no dominance is claimed from the truncated crawl.'
+    } elseif ($Script:ScanTopKind -eq 'none') {
+        Write-Info 'Scan verdict: no existing top found (scan completed within its bound).'
     } else {
-        Write-Info 'Scan verdict: no existing top found within the scan bound.'
+        Write-Warn "Scan verdict: UNKNOWN ($($Script:ScanTopKind)) - no dominance is claimed."
+    }
+    if (($Script:ScanTruncated -or $Script:ScanError) -and $Script:ScanAuthorityPath) {
+        Write-Warn 'Note: the deep scan did not finish, so other installs beyond the shallow proof are UNKNOWN; the shallow top above still stands.'
     }
 }
 
@@ -1146,14 +1395,132 @@ function Test-HealthUrl {
         return $true
     } catch { return $false }
 }
+# Pid files must tell the truth on Windows (RUN16 POST #1 forensic,
+# Dbug ruling 2026-12-21): Start-Process can return a launcher/shim
+# PID while a child process actually listens on the port, so the pid
+# file disagreed with the port holder. After a server's health check
+# passes, resolve the actual listening PID for its port and rewrite
+# the pid file if it differs (logging the correction). Best effort
+# only: this never fails the install. PS 5.1 compatible.
+function Update-PidFileFromListener {
+    param([string]$PidFile, [int]$Port, [string]$Label)
+    try {
+        $listenerPid = 0
+        try {
+            $connections = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop)
+            foreach ($connection in $connections) {
+                if ([int]$connection.OwningProcess -gt 0) { $listenerPid = [int]$connection.OwningProcess; break }
+            }
+        } catch { $listenerPid = 0 }
+        if ($listenerPid -le 0) {
+            # netstat fallback (Get-NetTCPConnection unavailable).
+            try {
+                foreach ($line in @(& netstat -ano -p TCP 2>$null)) {
+                    if ($line -match ('^\s*TCP\s+\S+:' + $Port + '\s+\S+\s+LISTENING\s+(\d+)\s*$')) {
+                        $listenerPid = [int]$Matches[1]
+                        break
+                    }
+                }
+            } catch { $listenerPid = 0 }
+        }
+        if ($listenerPid -le 0) { return }
+        $recordedPid = 0
+        if (Test-Path -LiteralPath $PidFile) {
+            $recordedText = ([System.IO.File]::ReadAllText($PidFile)).Trim()
+            if ($recordedText -match '^\d+$') { $recordedPid = [int]$recordedText }
+        }
+        if ($listenerPid -ne $recordedPid) {
+            [System.IO.File]::WriteAllText($PidFile, "$listenerPid", (New-Object System.Text.UTF8Encoding($false)))
+            Write-Info "Pid file corrected for $Label on port ${Port}: recorded PID $recordedPid, listening PID $listenerPid ($PidFile)."
+        }
+    } catch {
+        Write-Warn "Pid file check for $Label on port $Port could not be completed ($PidFile); install unaffected. $($_.Exception.Message)"
+    }
+}
+# ---------------------------------------------------------------------------
+# Option B workspace-config relocation (Dbug ruling 2026-12-21): there is
+# NO dbug\workspace\config directory. The authoritative runtime config
+# (bugworld_runtime.json + bugworld-runtime.js mirror; JSON snake_case,
+# JS hyphenated) and the PSP cascade resolvers
+# (psp_cascade.py / psp-cascade.js) live together in
+# dbug\workspace\sessions\<GUID_BA>\<ENV>\config - the GUID_BA (pair /
+# Bugworld) session config, beside guid_ca.json / identity.json /
+# services_manifest.json. Generated index/dashboard/tutorials pages
+# bake that relative sessions path in at install time (pages are no
+# longer generic across installs; whole-tree transplant still works).
+# A reader that knows the pair/workspace but not GUID_BA (existing-root
+# check, index writer in the scenario-two parent, link check, delete)
+# scans sessions\*\*\config\bugworld_runtime.json (and the legacy
+# pre-rename bugworld-runtime.json name, read-only), preferring an
+# Orchestrator-port match, then the newest file (a repair writes a
+# fresh session; older sessions may be stale). The pre-Option-B
+# workspace\config\bugworld-runtime.json location is likewise a
+# READ-ONLY legacy fallback for finding
+# an old install's ports; the installer never creates it, and a
+# repair/overwrite over an old-layout pair migrates it away (known
+# installer files removed, folder removed once empty; unknown files
+# are named and left, never silently deleted).
+# ---------------------------------------------------------------------------
+function Find-RuntimeConfigPath {
+    param([string]$WorkspaceDir, [int]$OrchestratorPort = 0)
+    $candidates = @()
+    $sessionsDir = Join-Path $WorkspaceDir 'sessions'
+    if (Test-Path -LiteralPath $sessionsDir) {
+        $candidates = @(Get-ChildItem -LiteralPath $sessionsDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                # New name first; bugworld-runtime.json is the legacy
+                # pre-rename name, recognised read-only for old installs.
+                foreach ($runtimeName in @('bugworld_runtime.json', 'bugworld-runtime.json')) {
+                    $candidate = Join-Path $_.FullName "config\$runtimeName"
+                    if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate }
+                }
+            }
+        })
+    }
+    if ($candidates.Count -gt 0) {
+        if ($OrchestratorPort -gt 0) {
+            foreach ($candidate in $candidates) {
+                try {
+                    $data = Get-Content -LiteralPath $candidate.FullName -Raw | ConvertFrom-Json
+                    if ($data.ports -and [int]$data.ports.orchestrator -eq $OrchestratorPort) { return $candidate.FullName }
+                } catch { }
+            }
+        }
+        return ($candidates | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+    }
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    $legacy = Join-Path $WorkspaceDir 'config\bugworld-runtime.json'
+    if (Test-Path -LiteralPath $legacy) { return $legacy }
+    return $null
+}
+function Remove-LegacyWorkspaceConfig {
+    param([string]$WorkspaceDir)
+    $legacyDir = Join-Path $WorkspaceDir 'config'
+    if (-not (Test-Path -LiteralPath $legacyDir)) { return }
+    foreach ($known in @('bugworld_runtime.json', 'bugworld-runtime.json', 'bugworld-runtime.js', 'psp_cascade.py', 'psp-cascade.js')) {
+        $knownPath = Join-Path $legacyDir $known
+        if (Test-Path -LiteralPath $knownPath) { Remove-Item -LiteralPath $knownPath -Force -ErrorAction SilentlyContinue }
+    }
+    $pycache = Join-Path $legacyDir '__pycache__'
+    if (Test-Path -LiteralPath $pycache) { Remove-Item -LiteralPath $pycache -Recurse -Force -ErrorAction SilentlyContinue }
+    $remaining = @(Get-ChildItem -LiteralPath $legacyDir -Force -ErrorAction SilentlyContinue)
+    if ($remaining.Count -eq 0) {
+        Remove-Item -LiteralPath $legacyDir -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $legacyDir)) {
+            Write-Ok "Option B migration: legacy dbug\workspace\config removed; runtime config now lives in sessions\<GUID_BA>\<ENV>\config."
+        }
+    } else {
+        Write-Warn "Option B migration: legacy dbug\workspace\config still holds unknown file(s) and was left in place (nothing unknown is deleted): $(($remaining | ForEach-Object { $_.Name }) -join ', '). The authoritative runtime config is in sessions\<GUID_BA>\<ENV>\config; remove the legacy folder by hand once you have checked those files."
+    }
+}
 function Get-ExistingRootInfo {
     param([string]$RootParent)
     $info = [ordered]@{
         OrchestratorPort = [int]$Script:BugworldYear; UbiPort = 2005; UciPort = 2004
         UbiPts = ''; UciPts = ''; GuidBA = ''; GuidCA = ''
     }
-    $runtimePath = Join-Path $RootParent 'dbug\workspace\config\bugworld-runtime.json'
-    if (Test-Path -LiteralPath $runtimePath) {
+    $runtimePath = Find-RuntimeConfigPath -WorkspaceDir (Join-Path $RootParent 'dbug\workspace')
+    if ($runtimePath -and (Test-Path -LiteralPath $runtimePath)) {
         try {
             $runtime = Get-Content -LiteralPath $runtimePath -Raw | ConvertFrom-Json
             if ($runtime.ports) {
@@ -1180,8 +1547,8 @@ function Get-ExistingRootInfo {
                 try {
                     $manifest = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
                     foreach ($srv in @($manifest.running_servers)) {
-                        if ($srv.node -eq 'UBI' -and $srv.pts_path -and [string]::IsNullOrWhiteSpace($info.UbiPts)) { $info.UbiPts = [string]$srv.pts_path }
-                        if ($srv.node -eq 'UCI' -and $srv.pts_path -and [string]::IsNullOrWhiteSpace($info.UciPts)) { $info.UciPts = [string]$srv.pts_path }
+                        if ($srv.node -eq 'UBI' -and $srv.pts_path -and [string]::IsNullOrWhiteSpace($info.UbiPts)) { $info.UbiPts = if ([System.IO.Path]::IsPathRooted([string]$srv.pts_path)) { [string]$srv.pts_path } else { Join-Path $RootParent ([string]$srv.pts_path -replace '/', '\') } }
+                        if ($srv.node -eq 'UCI' -and $srv.pts_path -and [string]::IsNullOrWhiteSpace($info.UciPts)) { $info.UciPts = if ([System.IO.Path]::IsPathRooted([string]$srv.pts_path)) { [string]$srv.pts_path } else { Join-Path $RootParent ([string]$srv.pts_path -replace '/', '\') } }
                     }
                 } catch { }
             }
@@ -1218,7 +1585,10 @@ function Invoke-StartExistingRootServices {
                 if (Test-HealthUrl $orchUrl) { $started = $true; break }
                 Start-Sleep -Seconds 1
             }
-            if ($started) { Write-Ok "Orchestrator started and answers on $($Info.OrchestratorPort) (pid $($proc.Id))." }
+            if ($started) {
+                Write-Ok "Orchestrator started and answers on $($Info.OrchestratorPort) (pid $($proc.Id))."
+                Update-PidFileFromListener -PidFile (Join-Path $runtimeRoot 'orchestrator.pid') -Port ([int]$Info.OrchestratorPort) -Label 'Orchestrator'
+            }
             else { Write-Warn "Orchestrator did not answer on $($Info.OrchestratorPort) within 30 seconds; see $logsRoot\orchestrator-error.log."; $allOk = $false }
         }
     }
@@ -1270,7 +1640,10 @@ function Invoke-StartExistingRootServices {
             if (Test-HealthUrl "http://127.0.0.1:$boundPort/health") { $started = $true; break }
             Start-Sleep -Seconds 1
         }
-        if ($started) { Write-Ok "Unelevated $($node.Label) started and answers HTTP /health on bound port $boundPort (pid $($proc.Id))." }
+        if ($started) {
+            Write-Ok "Unelevated $($node.Label) started and answers HTTP /health on bound port $boundPort (pid $($proc.Id))."
+            Update-PidFileFromListener -PidFile (Join-Path $runtimeRoot $node.PidName) -Port ([int]$boundPort) -Label "unelevated $($node.Label)"
+        }
         else { Write-Warn "Unelevated $($node.Label) did not answer HTTP /health on bound port $boundPort within 30 seconds; see $logPath and $errorLogPath. (An older framed-TCP-only server.py cannot answer /health; choose Repair or Overwrite.)"; $allOk = $false }
     }
     return $allOk
@@ -1424,16 +1797,26 @@ function Resolve-Fork {
         Write-Info "  Orchestrator on $($Script:BugworldYear), unelevated UBI straight to canonical 2005."
         Write-Info 'Scenario two: you cannot, or do not wish to, install at the root.'
         Write-Info '  bugworld_project_0 (renameable) at a location you choose, 2-10 flat sibling instances (minimum two), 5000-series ports.'
-        Write-Info 'Enter defaults to scenario two (chosen location). The root is an explicit choice only: type ROOT or YES for scenario one at the root.'
-        $answer = (Read-Host 'Install at a chosen location (scenario two, the Enter default)? Press Enter for yes, or type ROOT (or YES) for scenario one at the root').Trim()
-        if ($answer -eq '' -or $answer -in @('NO','no','N','n')) { $Script:ForkMode = 'non-root' }
-        elseif ($answer -in @('ROOT','root','YES','yes','Y','y')) { $Script:ForkMode = 'root' }
-        else { Write-Fatal 'Please answer Enter (scenario two, chosen location) or ROOT/YES (scenario one, root - explicit choice only). Nothing has been changed.' }
+        # B03 (RUN8/RUN9): Enter meant yes-to-scenario-two while YES
+        # meant scenario one. YES/Y/NO are gone: Enter = scenario two
+        # (listed first, recommended), ROOT = scenario one, and any
+        # other input re-prompts instead of silently mapping anywhere.
+        while ([string]::IsNullOrWhiteSpace($Script:ForkMode)) {
+            Write-Info 'Press Enter for scenario two (chosen location, recommended), or type ROOT for scenario one at the root.'
+            $answer = (Read-Host 'Scenario two at a chosen location? Press Enter to accept, or type ROOT for scenario one').Trim()
+            if ($answer -eq '') { $Script:ForkMode = 'non-root' }
+            elseif ($answer -ieq 'ROOT') { $Script:ForkMode = 'root' }
+            else {
+                Write-Host "Sorry, '$answer' is not one of the two choices, so nothing has been chosen yet." -ForegroundColor Yellow
+                Write-Host '  Press Enter = scenario two (chosen location, recommended)'
+                Write-Host '  Type ROOT   = scenario one (root pair, explicit choice only)'
+            }
+        }
     }
     if ($Script:ForkMode -eq 'root') {
         $rootParent = $RootParent.TrimEnd('\')
         if ($rootParent -match '^[A-Za-z]:$') { $rootParent += '\' }
-        if ([string]::IsNullOrWhiteSpace($rootParent)) { $rootParent = 'C:\' }
+        if ([string]::IsNullOrWhiteSpace($rootParent)) { $rootParent = "$env:SystemDrive\" }
         $script:RootParent = $rootParent
         $script:DbugRoot = Join-Path $rootParent 'dbug'
         $script:BugHubRoot = Join-Path $rootParent '.bughub'
@@ -1508,8 +1891,8 @@ function ConvertTo-JsonStringContent {
 }
 $UserNameJson = ConvertTo-JsonStringContent $UserName
 $DisplayName = $UserName
-$DbugDisplayName = "dbug ($UserName)"
-$AdminDisplayName = "admin ($UserName)"
+$DbugDisplayName = "dbug_$UserName"
+$AdminDisplayName = "admin_$UserName"
 $DbugDisplayNameJson = ConvertTo-JsonStringContent $DbugDisplayName
 $AdminDisplayNameJson = ConvertTo-JsonStringContent $AdminDisplayName
 $PairIndexJson = if ($PairIndex -gt 0) { "$PairIndex" } else { 'null' }
@@ -1534,50 +1917,227 @@ if (($Environment -eq '') -or ($Environment -cmatch '[^a-zA-Z0-9_-]')) {
 # SCENARIO TWO QUESTIONS + PARENT ORCHESTRATION (fork design)
 # Order: fork, username, ENV, location, project name, count, phrase.
 # ============================================================================
-function Resolve-ProjectQuestions {
-    if ($Script:ForkMode -ne 'non-root') { return }
-    if ([string]::IsNullOrWhiteSpace($script:Location)) {
-        $defaultLocation = $env:USERPROFILE
-        if ([string]::IsNullOrWhiteSpace($defaultLocation)) { $defaultLocation = 'C:\' }
-        Write-Section 'CHOSEN LOCATION'
-        $answer = (Read-Host "Where shall bugworld_project_0 live? Press Enter for $defaultLocation, or type a folder").Trim()
-        $script:Location = if ([string]::IsNullOrWhiteSpace($answer)) { $defaultLocation } else { $answer }
+# B04/B05/B06 (RUN8/RUN9): validate name + location + resolved target
+# AT PROMPT TIME, before WHAT WILL HAPPEN and before the confirmation
+# phrase, creating nothing. Invalid answers re-prompt; flag-supplied
+# invalid values fail loudly in non-interactive runs (flags never bypass
+# validation). bugworld_project_0 is the canonical top name and stays
+# allowed; bugworld_project_1..9 are reserved subsidiary names.
+function Get-ProjectNameProblem {
+    param([string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return 'The project name is empty.' }
+    if ($Name -ne $Name.Trim() -or $Name.StartsWith('.') -or $Name.EndsWith('.')) {
+        return "The project name '$Name' starts or ends with a space or a dot, which Windows folder names cannot safely do."
     }
-    if ($script:Location -match '^[A-Za-z]:$') { $script:Location += '\' }
-    if (-not [System.IO.Path]::IsPathRooted($script:Location)) {
-        Write-Fatal "The location '$($script:Location)' is not a full path starting with a drive letter. Nothing has been changed."
+    if ($Name -match '[\\/:*?"<>|]' -or $Name -in @('.', '..')) {
+        return "The project name '$Name' contains a path separator or a character Windows forbids in folder names."
     }
-    if (-not (Test-Path -LiteralPath $script:Location -PathType Container)) {
-        Write-Fatal "The folder '$($script:Location)' does not exist. Nothing has been changed."
+    if ($Name -in @('dbug', '.bughub', 'workspace', 'sessions', '.secrets')) {
+        return "The project name '$Name' is reserved: every project already contains a folder with that name inside it, so the project itself cannot use it. Try bugworld_project_0 or any other name you wish."
     }
-    if (-not $Script:ProjectNameGiven) {
-        $answer = (Read-Host 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish').Trim()
-        $script:ProjectName = if ([string]::IsNullOrWhiteSpace($answer)) { 'bugworld_project_0' } else { $answer }
+    if ($Name -imatch '^bugworld_project_[1-9][0-9]*$') {
+        return "The project name '$Name' is reserved for subsidiary instances inside a project (bugworld_project_1 to bugworld_project_9). The top project folder is bugworld_project_0, or any other name you wish."
     }
-    if ([string]::IsNullOrWhiteSpace($script:ProjectName) -or $script:ProjectName -match '[\\/:*?"<>|]' -or $script:ProjectName -in @('.','..')) {
-        Write-Fatal 'That project name cannot be used as a folder name. Nothing has been changed.'
+    $deviceBase = ($Name -split '\.')[0]
+    if ($deviceBase -in @('CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9', 'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9')) {
+        return "The project name '$Name' is a reserved Windows device name and cannot be a folder."
     }
-    if (-not $Script:InstancesGiven) {
-        $answer = (Read-Host 'How many Bugworld instances (2-10, minimum two embedded)? Press Enter for 2').Trim()
-        if ([string]::IsNullOrWhiteSpace($answer)) { $script:Instances = 2 }
-        else {
-            $parsed = 0
-            if (-not [int]::TryParse($answer, [ref]$parsed)) {
-                Write-Fatal "Instance count must be between 2 and 10 (you gave '$answer'). Nothing has been changed."
-            }
-            $script:Instances = $parsed
+    return ''
+}
+
+function Get-ProjectTargetProblem {
+    param([string]$Location, [string]$Name, [int]$InstanceCount)
+    $nameProblem = Get-ProjectNameProblem -Name $Name
+    if (-not [string]::IsNullOrWhiteSpace($nameProblem)) {
+        return [ordered]@{ field = 'name'; message = $nameProblem }
+    }
+    if ([string]::IsNullOrWhiteSpace($Location) -or -not [System.IO.Path]::IsPathRooted($Location)) {
+        return [ordered]@{ field = 'location'; message = "The location '$Location' is not a full path starting with a drive letter." }
+    }
+    if (-not (Test-Path -LiteralPath $Location -PathType Container)) {
+        return [ordered]@{ field = 'location'; message = "The folder '$Location' does not exist. The chosen location is the parent folder the project will live inside, and it must already exist." }
+    }
+    $locationLeaf = Split-Path -Leaf $Location.TrimEnd('\')
+    if ($locationLeaf -in @('dbug', '.bughub')) {
+        return [ordered]@{ field = 'location'; message = "The location '$Location' is inside a Bugworld pair folder ($locationLeaf). A project cannot live inside another pair." }
+    }
+    if ($locationLeaf -imatch '^bugworld_project_[1-9][0-9]*$') {
+        return [ordered]@{ field = 'location'; message = "The location '$Location' is a reserved subsidiary folder name. Choose the parent folder the project will live inside instead." }
+    }
+    foreach ($guard in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) {
+        if (Test-IsUnderOrEqual -Path $Location -Folder $guard) {
+            return [ordered]@{ field = 'location'; message = "The location '$Location' is under '$guard', where Bugworld must not install. Choose a folder of your own." }
         }
     }
-    if ($script:Instances -eq 1) {
-        Write-Fatal 'Scenario two needs a minimum of TWO embedded instances (2-10): the outer folder (renameable) plus exactly bugworld_project_1 inside it, which is the marker the machine scan verifies by contents. One instance is refused. Nothing has been changed.'
+    # Inside an existing pair/project? Walk up: a folder holding both
+    # dbug and .bughub is a pair parent. Drive root and home root are
+    # position pairs a scenario-two project may legitimately sit under
+    # (as their subsidiary), so those two are exempt.
+    $cursor = $Location.TrimEnd('\')
+    if ($cursor -match '^[A-Za-z]:$') { $cursor += '\' }
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $isDriveRoot = ($cursor -match '^[A-Za-z]:\\$')
+        $isHomeRoot = (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) -and ($cursor.TrimEnd('\') -ieq $env:USERPROFILE.TrimEnd('\'))
+        if (-not $isDriveRoot -and -not $isHomeRoot) {
+            $cursorLeaf = Split-Path -Leaf $cursor.TrimEnd('\')
+            if ($cursorLeaf -in @('dbug', '.bughub')) {
+                return [ordered]@{ field = 'location'; message = "The location '$Location' is inside a Bugworld pair folder ($cursor). A project cannot live inside another pair." }
+            }
+            if ((Test-Path -LiteralPath (Join-Path $cursor 'dbug') -PathType Container) -and (Test-Path -LiteralPath (Join-Path $cursor '.bughub') -PathType Container)) {
+                return [ordered]@{ field = 'location'; message = "The location '$Location' is inside the existing Bugworld pair/project at $cursor. A new project cannot be nested inside an existing one; choose a parent folder outside it." }
+            }
+        }
+        if ($isDriveRoot) { break }
+        $parentCursor = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($parentCursor) -or $parentCursor -ieq $cursor) { break }
+        $cursor = $parentCursor
     }
-    if ($script:Instances -lt 2 -or $script:Instances -gt 10) {
-        Write-Fatal "Instance count must be between 2 and 10 (you gave '$($script:Instances)'). Nothing has been changed."
+    $projectRoot = Join-Path $Location $Name
+    if (Test-Path -LiteralPath $projectRoot -PathType Leaf) {
+        return [ordered]@{ field = 'name'; message = "$projectRoot already exists as a file, so it cannot be the project folder." }
+    }
+    if (Test-Path -LiteralPath $projectRoot -PathType Container) {
+        $existing = @(Get-ChildItem -LiteralPath $projectRoot -Force -ErrorAction SilentlyContinue)
+        if ($existing.Count -gt 0) {
+            return [ordered]@{ field = 'name'; message = "$projectRoot already exists and is not empty. This installer will not merge into or overwrite an existing folder; choose another project name or location, or delete that project first." }
+        }
+    }
+    if ($InstanceCount -ne 0) {
+        if ($InstanceCount -lt 2 -or $InstanceCount -gt 10) {
+            return [ordered]@{ field = 'instances'; message = "Instance count must be between 2 and 10 (you gave '$InstanceCount'). Scenario two needs a minimum of TWO embedded instances: the outer folder (renameable) plus exactly bugworld_project_1 inside it, the marker the machine scan verifies by contents." }
+        }
+        # Pre-validate every instance before instance 1 is created (B11):
+        # no subsidiary folder or pair child may already exist.
+        for ($level = 1; $level -lt $InstanceCount; $level++) {
+            $subsidiary = Join-Path $projectRoot "bugworld_project_$level"
+            if (Test-Path -LiteralPath $subsidiary) {
+                return [ordered]@{ field = 'name'; message = "Subsidiary folder $subsidiary already exists, so instance $($level + 1) cannot be created cleanly. Choose another project name or location." }
+            }
+        }
+    }
+    return $null
+}
+
+function Resolve-ProjectQuestions {
+    if ($Script:ForkMode -ne 'non-root') { return }
+    $locationGiven = $Script:BoundParameters.ContainsKey('Location') -and -not [string]::IsNullOrWhiteSpace($script:Location)
+    $nameGiven = $Script:ProjectNameGiven
+    $instancesGiven = $Script:InstancesGiven
+    $needLocation = -not $locationGiven
+    $needName = -not $nameGiven
+    $needInstances = -not $instancesGiven
+    $nestingDecided = $false
+    while ($true) {
+        if ($needLocation) {
+            $defaultLocation = $env:USERPROFILE
+            if ([string]::IsNullOrWhiteSpace($defaultLocation)) { $defaultLocation = "$env:SystemDrive\" }
+            Write-Section 'CHOSEN LOCATION'
+            Write-Host 'The chosen location is the PARENT folder: the project folder will be created INSIDE it.'
+            $answer = (Read-Host "Which folder shall the project live inside? Press Enter for $defaultLocation, or type a folder").Trim()
+            $script:Location = if ([string]::IsNullOrWhiteSpace($answer)) { $defaultLocation } else { $answer }
+            $needLocation = $false
+        }
+        if ($script:Location -match '^[A-Za-z]:$') { $script:Location += '\' }
+        if ($needName) {
+            $answer = (Read-Host 'Name of the project folder? Press Enter for bugworld_project_0, or type any name you wish').Trim()
+            $script:ProjectName = if ([string]::IsNullOrWhiteSpace($answer)) { 'bugworld_project_0' } else { $answer }
+            $needName = $false
+        }
+        # B06 nesting warning (RUN9): chosen location basename equals the
+        # project name, so the result would nest X\X. Offer to use the
+        # chosen location AS the project folder (the Enter default).
+        if (-not $nestingDecided) {
+            $locationLeaf = Split-Path -Leaf $script:Location.TrimEnd('\')
+            if (-not [string]::IsNullOrWhiteSpace($locationLeaf) -and $locationLeaf -ieq $script:ProjectName) {
+                $nestedPath = Join-Path $script:Location $script:ProjectName
+                Write-Host '' -ForegroundColor Yellow
+                Write-Host "Careful: the folder you chose already ends with the project name, so the project would nest inside itself:" -ForegroundColor Yellow
+                Write-Host "  $nestedPath" -ForegroundColor Yellow
+                if ($Confirmed -or [Console]::IsInputRedirected) {
+                    Write-Warn "Non-interactive run: keeping the nested path exactly as given: $nestedPath"
+                    $nestingDecided = $true
+                } else {
+                    Write-Host "Press Enter to use $($script:Location) itself as the project folder (recommended),"
+                    Write-Host "type N to keep the nested $nestedPath, or R to re-enter location and name."
+                    $nestAnswer = (Read-Host 'Enter = use as project folder, N = nest, R = re-enter').Trim()
+                    if ($nestAnswer -eq '') {
+                        $parentOfLocation = Split-Path -Parent $script:Location.TrimEnd('\')
+                        if ([string]::IsNullOrWhiteSpace($parentOfLocation)) { $parentOfLocation = "$env:SystemDrive\" }
+                        if ($parentOfLocation -match '^[A-Za-z]:$') { $parentOfLocation += '\' }
+                        $script:Location = $parentOfLocation
+                        $locationGiven = $false
+                        $nestingDecided = $true
+                        Write-Host "Project folder will be: $(Join-Path $script:Location $script:ProjectName)"
+                    } elseif ($nestAnswer -in @('N', 'n')) {
+                        $nestingDecided = $true
+                        Write-Host "Keeping the nested project folder: $nestedPath"
+                    } elseif ($nestAnswer -in @('R', 'r')) {
+                        $script:Location = ''
+                        $needLocation = $true
+                        $needName = $true
+                        $locationGiven = $false
+                        $nameGiven = $false
+                        continue
+                    } else {
+                        Write-Host "Please press Enter, or type N or R. Nothing has been created yet." -ForegroundColor Yellow
+                        continue
+                    }
+                }
+            } else {
+                $nestingDecided = $true
+            }
+        }
+        # Validate name + location + target BEFORE asking the count and
+        # long before the confirmation phrase. Nothing is created here.
+        $problem = Get-ProjectTargetProblem -Location $script:Location -Name $script:ProjectName -InstanceCount 0
+        if ($null -ne $problem) {
+            if (($locationGiven -or $nameGiven) -and ($Confirmed -or [Console]::IsInputRedirected)) {
+                Write-Fatal "$($problem.message) Nothing has been changed."
+            }
+            Write-Host $problem.message -ForegroundColor Yellow
+            Write-Host 'Nothing has been created. Please choose again.' -ForegroundColor Yellow
+            if ($problem.field -eq 'location') { $needLocation = $true; $locationGiven = $false }
+            else { $needName = $true; $nameGiven = $false }
+            $nestingDecided = $false
+            continue
+        }
+        Write-Host "Project folder will be: $(Join-Path $script:Location $script:ProjectName)"
+        if ($needInstances) {
+            $answer = (Read-Host 'How many Bugworld instances (2-10, minimum two embedded)? Press Enter for 2').Trim()
+            if ([string]::IsNullOrWhiteSpace($answer)) {
+                $script:Instances = 2
+                $needInstances = $false
+            } else {
+                $parsed = 0
+                if ([int]::TryParse($answer, [ref]$parsed)) {
+                    $script:Instances = $parsed
+                    $needInstances = $false
+                } else {
+                    Write-Host "Instance count must be a whole number between 2 and 10 (you gave '$answer'). Nothing has been created." -ForegroundColor Yellow
+                    continue
+                }
+            }
+        }
+        $problem = Get-ProjectTargetProblem -Location $script:Location -Name $script:ProjectName -InstanceCount $script:Instances
+        if ($null -ne $problem) {
+            if (($locationGiven -or $nameGiven -or $instancesGiven) -and ($Confirmed -or [Console]::IsInputRedirected)) {
+                Write-Fatal "$($problem.message) Nothing has been changed."
+            }
+            Write-Host $problem.message -ForegroundColor Yellow
+            Write-Host 'Nothing has been created. Please choose again.' -ForegroundColor Yellow
+            if ($problem.field -eq 'location') { $needLocation = $true; $locationGiven = $false; $nestingDecided = $false }
+            elseif ($problem.field -eq 'instances') { $needInstances = $true; $instancesGiven = $false }
+            else { $needName = $true; $nameGiven = $false; $nestingDecided = $false }
+            continue
+        }
+        break
     }
     $Script:ProjectRoot = Join-Path $script:Location $script:ProjectName
-    if (Test-Path -LiteralPath $Script:ProjectRoot) {
-        Write-Fatal "$($Script:ProjectRoot) already exists. This draft will not merge into or overwrite an existing project. Nothing has been changed."
+    $Script:ProjectRootPreExistedEmpty = (Test-Path -LiteralPath $Script:ProjectRoot -PathType Container)
+    if ($Script:ProjectRootPreExistedEmpty) {
+        Write-Host "Note: $($Script:ProjectRoot) already exists as an empty folder; it will be used as the project folder and left in place if this run fails before creating anything inside it."
     }
+    Write-Host "Validated project folder: $($Script:ProjectRoot) ($($script:Instances) instance(s), flat layout, nothing created yet)."
 }
 
 
@@ -1592,7 +2152,7 @@ function Open-DashboardPages {
     foreach ($page in $Pages) {
         try {
             Start-Process -FilePath $page | Out-Null
-            Write-Ok "Dashboard page opened in default browser: $page"
+            Write-Ok "Index page opened in default browser: $page"
         } catch {
             Write-Warn "Dashboard: could not open $page in the default browser (install unaffected). $($_.Exception.Message)"
         }
@@ -1603,29 +2163,60 @@ function Open-DashboardPages {
 # Runtime index page (Douglas, 2026-12-18; location ruled by Dbug
 # 2026-12-19): third page built by the installer at runtime listing
 # every active dashboard. Both scenarios: index at
-# dbug\workspace\index.html next to dashboard.html (scenario one at the
-# root: C:\dbug\workspace\index.html; scenario two in the top pair's
-# dbug\workspace\, listing 2 up to 10, subsidiary links relative up and
-# across). Mirrors write_index_page in the shell.
+# dbug\workspace\index.html next to dashboard.html in EVERY pair
+# (memory-wall rule, Dbug forensic ruling 2026-12-21: the file set
+# outside sessions\{GUID_BA}/{GUID_CA} is identical across projects;
+# scenario two lists 2 up to 10, links relative up and across from
+# the self pair). Mirrors write_index_page in the shell.
 # Tutorials placeholder (Douglas, 2026-12-19): mirrors
 # write_tutorials_page in the shell. dbug\workspace\tutorials.html beside
 # index.html/dashboard.html in EVERY instance; index/dashboard link to it.
 
-# PSP runtime config + cascade resolvers (Dbug 2026-12-19; .sh parity).
-# Writes dbug\workspace\config\bugworld-runtime.json (+ .js mirror)
-# with ONLY public/runtime values and relative paths, plus the generic
-# psp_cascade.py / psp-cascade.js resolvers. Preserves instances list.
+# PSP runtime config + cascade resolvers (Dbug 2026-12-19; Option B
+# relocation 2026-12-21; .sh parity). Writes
+# dbug\workspace\sessions\<GUID_BA>\<ENV>\config\bugworld_runtime.json
+# (+ bugworld-runtime.js mirror) with ONLY public/runtime values and
+# relative paths,
+# plus the generic psp_cascade.py / psp-cascade.js resolvers beside it
+# (their home is the runtime config folder, so they find it from their
+# own location). No dbug\workspace\config is created; an old-layout
+# one is migrated away. Preserves instances list.
 function Get-RelativePts {
     param([string]$BaseName, [string]$NodeType, [string]$EnvName)
+    # Wall always GUID_BA (Dbug 2026-12-21); breakup is base_name's.
     $code = if ($BaseName.Length % 2 -eq 1) { $BaseName + '-' } else { $BaseName }
-    $parts = @('dbug', $NodeType, $BaseName, $EnvName) + ($code.ToCharArray() | ForEach-Object { [string]$_ }) + @($code.Substring($code.Length - 2), 'mcp', 'server.py')
+    $parts = @('dbug', $NodeType, $GuidBA, $EnvName) + ($code.ToCharArray() | ForEach-Object { [string]$_ }) + @($code.Substring($code.Length - 2), 'mcp', 'server.py')
     return ($parts -join '/')
+}
+# Relative path from one directory to a target path, forward
+# slashes (PSP: resolvable when the whole tree moves together).
+# Returns $null when no relative path exists (different drive or
+# different UNC share); callers keep the absolute path as recorded.
+# PS 5.1 compatible (no [System.IO.Path]::GetRelativePath).
+function Get-RelativePathForwardSlash {
+    param([string]$FromDir, [string]$ToPath)
+    try {
+        $fromFull = [System.IO.Path]::GetFullPath($FromDir)
+        $toFull = [System.IO.Path]::GetFullPath($ToPath)
+        $fromParts = @($fromFull.TrimEnd('\') -split '\\' | Where-Object { $_ -ne '' })
+        $toParts = @($toFull.TrimEnd('\') -split '\\' | Where-Object { $_ -ne '' })
+        if ($fromParts.Count -eq 0 -or $toParts.Count -eq 0) { return $null }
+        if ($fromParts[0] -ine $toParts[0]) { return $null }
+        if ($fromFull.StartsWith('\\') -and ($fromParts.Count -lt 2 -or $toParts.Count -lt 2 -or $fromParts[1] -ine $toParts[1])) { return $null }
+        $common = 0
+        while ($common -lt $fromParts.Count -and $common -lt $toParts.Count -and $fromParts[$common] -ieq $toParts[$common]) { $common++ }
+        $relParts = @()
+        for ($i = $common; $i -lt $fromParts.Count; $i++) { $relParts += '..' }
+        for ($i = $common; $i -lt $toParts.Count; $i++) { $relParts += $toParts[$i] }
+        if ($relParts.Count -eq 0) { return '.' }
+        return ($relParts -join '/')
+    } catch { return $null }
 }
 function Write-RuntimeConfig {
     param([string]$Name, [string]$SiblingName, [string]$SiblingHref)
-    $cfgDir = Join-Path $WorkspaceRoot 'config'
+    $cfgDir = Join-Path $WorkspaceRoot "sessions\$GuidBA\$Environment\config"
     New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
-    $cfgPath = Join-Path $cfgDir 'bugworld-runtime.json'
+    $cfgPath = Join-Path $cfgDir 'bugworld_runtime.json'
     $uciPort = [int]$Script:UbiPort - 1
     $cfg = [ordered]@{
         schema_version = 1
@@ -1645,8 +2236,8 @@ function Write-RuntimeConfig {
             unelevated_uci = [ordered]@{ role = 'UNELEVATED_UCI'; base_name = $GuidCA; type = $UciNodeType; port = $uciPort; canonical_port = 2004; port_ending = 4; pts_relative = (Get-RelativePts $GuidCA $UciNodeType $Environment) }
         }
         relative_paths = [ordered]@{
-            workspace = 'dbug/workspace'; config_dir = 'dbug/workspace/config'
-            runtime_config = 'dbug/workspace/config/bugworld-runtime.json'
+            workspace = 'dbug/workspace'; config_dir = "dbug/workspace/sessions/$GuidBA/$Environment/config"
+            runtime_config = "dbug/workspace/sessions/$GuidBA/$Environment/config/bugworld_runtime.json"
             secrets_file = 'dbug/workspace/.secrets/bugworld_session_vault.json'
             bugworld_session_config = "dbug/workspace/sessions/$GuidBA/$Environment/config"
             client_session_config = "dbug/workspace/sessions/$GuidCA/$Environment/config"
@@ -1654,15 +2245,32 @@ function Write-RuntimeConfig {
             tutorials_manifest = 'dbug/workspace/tutorials/tutorials_manifest.json'
         }
     }
-    if (Test-Path -LiteralPath $cfgPath) {
+    # Preserve the instances list from this session's config, from a
+    # legacy pre-rename bugworld-runtime.json in the same folder, or
+    # from a pre-Option-B workspace\config copy when migrating an old
+    # pair (both legacy names read-only).
+    $preserveFrom = $cfgPath
+    if (-not (Test-Path -LiteralPath $preserveFrom)) {
+        $legacyCfg = Join-Path $cfgDir 'bugworld-runtime.json'
+        if (Test-Path -LiteralPath $legacyCfg) { $preserveFrom = $legacyCfg }
+    }
+    if (-not (Test-Path -LiteralPath $preserveFrom)) {
+        $legacyCfg = Join-Path $WorkspaceRoot 'config\bugworld-runtime.json'
+        if (Test-Path -LiteralPath $legacyCfg) { $preserveFrom = $legacyCfg }
+    }
+    if (Test-Path -LiteralPath $preserveFrom) {
         try {
-            $old = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+            $old = Get-Content -LiteralPath $preserveFrom -Raw | ConvertFrom-Json
             if ($old.instances) { $cfg['instances'] = $old.instances }
         } catch { }
     }
     $json = $cfg | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText($cfgPath, $json, (New-Object System.Text.UTF8Encoding($false)))
     [System.IO.File]::WriteAllText((Join-Path $cfgDir 'bugworld-runtime.js'), "window.BUGWORLD_RUNTIME = $json;`n", (New-Object System.Text.UTF8Encoding($false)))
+    # Migration: a legacy pre-rename bugworld-runtime.json in this
+    # folder is superseded by bugworld_runtime.json just written.
+    $legacyRuntimeJson = Join-Path $cfgDir 'bugworld-runtime.json'
+    if (Test-Path -LiteralPath $legacyRuntimeJson) { Remove-Item -LiteralPath $legacyRuntimeJson -Force -ErrorAction SilentlyContinue }
     $pspPy = @'
 #!/usr/bin/env python3
 """PSP cascade resolver (Portable Services Principle of Bugworld).
@@ -1679,10 +2287,13 @@ the Bugworld year, ports and node PTS paths by cascade:
      guid_ca.json (public) yields GUID_BA (folder), ENV (folder) and
      GUID_CA (file);
   4. client config folder sessions/<GUID_CA>/<ENV>/config, checking
-     ata_state.json existence there (empty = pre-foundation);
+     ata_state.json existence there ({} = pre-foundation);
   5. Bugworld year / ports / node types from the runtime config
-     dbug/workspace/config/bugworld-runtime.json, falling back to
-     .bughub/config.json / .bughub/config/bughub.json for the year.
+     dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+     bugworld_runtime.json (Option B, Dbug 2026-12-21: no
+     dbug/workspace/config directory; this resolver lives beside
+     the runtime config), falling back to .bughub/config.json /
+     .bughub/config/bughub.json for the year.
 Usage: python3 psp_cascade.py [start-path]  -> JSON on stdout.
 """
 import glob
@@ -1718,13 +2329,55 @@ def find_pair_root(start):
         cur = parent
 
 
-def _rel_pts(base, ntype, env):
+def _find_runtime(workspace, own_base=None, own_env=None, beside=None):
+    """Option B (Dbug 2026-12-21): authoritative runtime config lives at
+    sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+    dbug/workspace/config directory. A reader that does not know
+    GUID_BA scans sessions/*/*/config/, preferring a guid match for
+    its own memory-wall base, then the newest file (a repair writes a
+    fresh session, so newest is current; older sessions may be stale).
+    The pre-Option-B workspace/config location is a read-only legacy
+    fallback so old installs remain readable/deletable."""
+    if beside:
+        # bugworld-runtime.json is the legacy pre-rename name
+        # (read-only fallback for old installs).
+        for _name in ("bugworld_runtime.json",
+                      "bugworld-runtime.json"):
+            data = _read_json(os.path.join(beside, _name))
+            if isinstance(data, dict) and data:
+                return data
+    cands = []
+    # Legacy pre-rename name included read-only for old installs.
+    for _name in ("bugworld_runtime.json",
+                  "bugworld-runtime.json"):
+        for path in glob.glob(os.path.join(
+                workspace, "sessions", "*", "*", "config", _name)):
+            data = _read_json(path)
+            if isinstance(data, dict) and data:
+                cands.append((path, data))
+    if cands:
+        if own_base:
+            for path, data in cands:
+                if own_base in (data.get("guid_ba"), data.get("guid_ca")) \
+                        and (not own_env
+                             or str(data.get("env")) == str(own_env)):
+                    return data
+        cands.sort(key=lambda item: os.path.getmtime(item[0]))
+        return cands[-1][1]
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    return _read_json(os.path.join(
+        workspace, "config", "bugworld-runtime.json")) or {}
+
+
+def _rel_pts(base, ntype, env, wall=None):
+    # Wall always GUID_BA (passed in); breakup is base_name's.
     code = base + "-" if len(base) % 2 == 1 else base
-    return "/".join(["dbug", ntype, base, env] + list(code) +
+    return "/".join(["dbug", ntype, wall or base, env] + list(code) +
                     [code[-2:], "mcp", "server.py"])
 
 
 def resolve(start=None):
+    explicit_start = start is not None
     start = start or os.path.dirname(os.path.abspath(__file__))
     pair = find_pair_root(start)
     if not pair:
@@ -1733,8 +2386,19 @@ def resolve(start=None):
     secrets = os.path.join(workspace, ".secrets",
                            "bugworld_session_vault.json")
     secrets_present = os.path.isfile(secrets)  # presence only, never read
-    runtime = _read_json(os.path.join(
-        workspace, "config", "bugworld-runtime.json")) or {}
+    # Beside this resolver first (its Option B home is the runtime
+    # config folder itself); an explicit start path inside
+    # sessions/<GUID_BA>/<ENV>/config hints that session instead.
+    hint_base = hint_env = None
+    parts = os.path.abspath(start).split(os.sep)
+    if "sessions" in parts:
+        i = len(parts) - 1 - parts[::-1].index("sessions")
+        if len(parts) > i + 2:
+            hint_base, hint_env = parts[i + 1], parts[i + 2]
+    runtime = _find_runtime(
+        workspace, own_base=hint_base, own_env=hint_env,
+        beside=None if explicit_start else
+        os.path.dirname(os.path.abspath(__file__)))
     # Cascade step 3: current runtime config first (RUN4 repair fix:
     # older sessions from a previous install remain under sessions/,
     # so the first guid_ca.json found may be stale); guid_ca.json
@@ -1769,8 +2433,14 @@ def resolve(start=None):
         node = dict(nodes.get(key) or {})
         ntype = node.get("type")
         rel = node.get("pts_relative")
-        if not rel and ntype:
-            rel = _rel_pts(base, ntype, env)
+        if ntype:
+            corrected = _rel_pts(base, ntype, env, ba)
+            # Prefer corrected wall when materialised; otherwise keep
+            # a recorded pre-correction path so old installs restart.
+            if os.path.isfile(os.path.join(pair, corrected)):
+                rel = corrected
+            elif not rel:
+                rel = corrected
         out_nodes[key] = {
             "base_name": base, "type": ntype,
             "port": node.get("port"), "pts_relative": rel,
@@ -1821,16 +2491,68 @@ function findPairRoot(start) {
     cur = parent;
   }
 }
-function relPts(base, type, env) {
+function relPts(base, type, env, wall) {
+  // Wall always GUID_BA; breakup is the node's own base_name.
   const code = base.length % 2 === 1 ? base + '-' : base;
-  return ['dbug', type, base, env].concat(code.split(''), [code.slice(-2), 'mcp', 'server.py']).join('/');
+  return ['dbug', type, wall || base, env].concat(code.split(''), [code.slice(-2), 'mcp', 'server.py']).join('/');
+}
+function findRuntime(workspace, hint) {
+  // Option B (Dbug 2026-12-21): authoritative runtime config lives at
+  // sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+  // dbug/workspace/config directory. A reader that does not know
+  // GUID_BA scans sessions/*/*/config/, preferring a hint match
+  // (own guid base, or this pair's Orchestrator port), then the
+  // newest file (a repair writes a fresh session). The pre-Option-B
+  // workspace/config location is a read-only legacy fallback.
+  hint = hint || {};
+  if (hint.beside) {
+    // bugworld-runtime.json is the legacy pre-rename name (read-only).
+    const beside = readJson(path.join(hint.beside, 'bugworld_runtime.json'))
+      || readJson(path.join(hint.beside, 'bugworld-runtime.json'));
+    if (beside) return beside;
+  }
+  const sessions = path.join(workspace, 'sessions');
+  const cands = [];
+  if (fs.existsSync(sessions)) {
+    for (const b of fs.readdirSync(sessions)) {
+      const bDir = path.join(sessions, b);
+      let envs = [];
+      try { if (!fs.statSync(bDir).isDirectory()) continue; envs = fs.readdirSync(bDir); } catch (e) { continue; }
+      for (const e of envs) {
+        // Legacy pre-rename name included read-only for old installs.
+        for (const name of ['bugworld_runtime.json', 'bugworld-runtime.json']) {
+          const p = path.join(bDir, e, 'config', name);
+          const data = readJson(p);
+          if (data) { let m = 0; try { m = fs.statSync(p).mtimeMs; } catch (err) {} cands.push({ p, data, m }); }
+        }
+      }
+    }
+  }
+  if (cands.length) {
+    for (const c of cands) {
+      if (hint.base && (c.data.guid_ba === hint.base || c.data.guid_ca === hint.base)
+          && (!hint.env || String(c.data.env) === String(hint.env))) return c.data;
+      if (hint.orchPort && c.data.ports && Number(c.data.ports.orchestrator) === Number(hint.orchPort)) return c.data;
+    }
+    cands.sort((a, b) => a.m - b.m);
+    return cands[cands.length - 1].data;
+  }
+  // Legacy pre-Option-B location + pre-rename name (read-only).
+  return readJson(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
 }
 function resolveCascade(start) {
   const pair = findPairRoot(start || __dirname);
   if (!pair) throw new Error('PSP cascade: no Bugworld pair root above ' + (start || __dirname));
   const workspace = path.join(pair, 'dbug', 'workspace');
   const secretsPresent = fs.existsSync(path.join(workspace, '.secrets', 'bugworld_session_vault.json'));
-  const runtime = readJson(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
+  const hint = {};
+  if (!start) hint.beside = __dirname;
+  const startParts = path.resolve(start || __dirname).split(path.sep);
+  const sessIdx = startParts.lastIndexOf('sessions');
+  if (sessIdx >= 0 && startParts.length > sessIdx + 2) {
+    hint.base = startParts[sessIdx + 1]; hint.env = startParts[sessIdx + 2];
+  }
+  const runtime = findRuntime(workspace, hint);
   // Runtime config first (RUN4 repair fix: stale sessions may remain).
   let ba = runtime.guid_ba || null, env = runtime.env || null, ca = runtime.guid_ca || null;
   const sessions = path.join(workspace, 'sessions');
@@ -1860,7 +2582,12 @@ function resolveCascade(start) {
   const nodes = {};
   for (const [key, base] of [['unelevated_ubi', ba], ['unelevated_uci', ca]]) {
     const node = (runtime.nodes || {})[key] || {};
-    const rel = node.pts_relative || (node.type ? relPts(base, node.type, env) : null);
+    let rel = node.pts_relative || null;
+    if (node.type) {
+      const corrected = relPts(base, node.type, env, ba);
+      if (fs.existsSync(path.join(pair, corrected))) rel = corrected;
+      else if (!rel) rel = corrected;
+    }
     nodes[key] = { base_name: base, type: node.type || null, port: node.port || null,
       pts_relative: rel, pts_path: rel ? path.join(pair, rel) : null,
       pts_exists: rel ? fs.existsSync(path.join(pair, rel)) : false };
@@ -1879,10 +2606,11 @@ module.exports = { resolveCascade, findPairRoot };
     [System.IO.File]::WriteAllText((Join-Path $cfgDir 'psp_cascade.py'), $pspPy, (New-Object System.Text.UTF8Encoding($false)))
     [System.IO.File]::WriteAllText((Join-Path $cfgDir 'psp-cascade.js'), $pspJs, (New-Object System.Text.UTF8Encoding($false)))
     Write-Ok "PSP runtime config + cascade resolvers: $cfgPath (+ .js mirror, psp_cascade.py, psp-cascade.js)"
+    Remove-LegacyWorkspaceConfig -WorkspaceDir $WorkspaceRoot
 }
 
 function Write-TutorialsPage {
-    param([string]$TutorialsPath)
+    param([string]$TutorialsPath, [string]$IndexHref = 'index.html')
     $wsDir = Split-Path -Parent $TutorialsPath
     $tutDir = Join-Path $wsDir 'tutorials'
     New-Item -ItemType Directory -Force -Path $tutDir | Out-Null
@@ -1905,7 +2633,7 @@ window.BUGWORLD_TUTORIALS_MANIFEST = {
 };
 '@
     [System.IO.File]::WriteAllText((Join-Path $tutDir 'tutorials_manifest.json'), $manifest, (New-Object System.Text.UTF8Encoding($false)))
-    [System.IO.File]::WriteAllText((Join-Path $tutDir 'tutorials_manifest.js'), $manifestJs, (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText((Join-Path $tutDir 'tutorials-manifest.js'), $manifestJs, (New-Object System.Text.UTF8Encoding($false)))
     $page = @'
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -2014,7 +2742,7 @@ with your node's own <code>server.py</code> path; do this once for UBI
 and once for UCI, in separate terminal windows):</p>
 <pre>python3 /path/to/your/dbug/&lt;type&gt;/&lt;base_name&gt;/&lt;ENV&gt;/&hellip;/mcp/server.py</pre>
 <p>Windows PowerShell (<code>pwsh</code>) example:</p>
-<pre>python C:\path\to\your\dbug\&lt;type&gt;\&lt;base_name&gt;\&lt;ENV&gt;\&hellip;\mcp\server.py</pre>
+<pre>python &lt;path-to-your&gt;\dbug\&lt;type&gt;\&lt;base_name&gt;\&lt;ENV&gt;\&hellip;\mcp\server.py</pre>
 <p>Leave that terminal window open while the server runs; closing it or
 pressing Ctrl+C stops the server (the node falls back to not running
 until started again). Then refresh the dashboard: a server that answers
@@ -2027,12 +2755,14 @@ the organisation for the <strong>current Bugworld year</strong>:
 <code>dbug/workspace/tutorials</code> in that repository. The
 organisation is <code>bugworld&lt;year&gt;</code> for the Bugworld year
 recorded in your runtime config
-(<code>dbug/workspace/config/bugworld-runtime.json</code>) &mdash;
+(<code>dbug/workspace/__BUGWORLD_RUNTIME_JSON__</code>) &mdash;
 currently <strong>Bugworld <span class="bw-year">&lt;year&gt;</span></strong>
 for this installation. Nothing about the year is hard-coded in this
-page (PSP &mdash; Portable Services Principle): the page reads the
-runtime config when it opens, and each snippet below reads the same
-runtime config when you run it, so after a Chinese New Year transition
+page (PSP &mdash; Portable Services Principle; Option B: the relative
+sessions path to the runtime config is baked in at install time, the
+values are not): the page reads the runtime config when it opens, and
+each snippet below reads the same runtime config when you run it, so
+after a Chinese New Year transition
 updates the runtime config the snippets follow automatically. The
 <code>tutorials_manifest.json</code> there is updated with the latest tutorials inventory; the snippet downloads it (and the tutorials it
 lists) into your <code>workspace/tutorials/</code> folder, beside
@@ -2041,27 +2771,27 @@ refresh this list. Open a terminal in your
 <code>dbug/workspace</code> folder and copy-paste one snippet.
 Run it again any time to update; nothing else is touched.</p>
 <h3>Windows &mdash; PowerShell</h3>
-<pre>$cfg=Get-Content config/bugworld-runtime.json -Raw | ConvertFrom-Json
+<pre>$cfg=Get-Content __BUGWORLD_RUNTIME_JSON__ -Raw | ConvertFrom-Json
 $bugworldYear=$cfg.bugworld_year  # from your runtime config, never hard-coded
 $org=&quot;bugworld$bugworldYear&quot;
 $base=&quot;https://raw.githubusercontent.com/$org/dbug/main/workspace/tutorials&quot;
 New-Item -ItemType Directory -Force tutorials | Out-Null
 $m=Invoke-RestMethod &quot;$base/tutorials_manifest.json&quot;
 $m | ConvertTo-Json -Depth 5 | Set-Content tutorials/tutorials_manifest.json
-&quot;window.BUGWORLD_TUTORIALS_MANIFEST = $($m | ConvertTo-Json -Depth 5);&quot; | Set-Content tutorials/tutorials_manifest.js
+&quot;window.BUGWORLD_TUTORIALS_MANIFEST = $($m | ConvertTo-Json -Depth 5);&quot; | Set-Content tutorials/tutorials-manifest.js
 $m.tutorials | ForEach-Object { Invoke-WebRequest &quot;$base/$($_.href -replace &#x27;^tutorials/&#x27;,&#x27;&#x27;)&quot; -OutFile $_.href }
 &#x27;Done - refresh tutorials.html&#x27;</pre>
 <h3>Linux &mdash; shell</h3>
 <pre>python3 - &lt;&lt;&#x27;PY&#x27;
 import json, urllib.request, pathlib
-cfg=json.load(open(&#x27;config/bugworld-runtime.json&#x27;))
+cfg=json.load(open(&#x27;__BUGWORLD_RUNTIME_JSON__&#x27;))
 bugworld_year=cfg[&#x27;bugworld_year&#x27;]  # from your runtime config, never hard-coded
 org=f&#x27;bugworld{bugworld_year}&#x27;
 base=f&#x27;https://raw.githubusercontent.com/{org}/dbug/main/workspace/tutorials&#x27;
 pathlib.Path(&#x27;tutorials&#x27;).mkdir(exist_ok=True)
 m=json.load(urllib.request.urlopen(base+&#x27;/tutorials_manifest.json&#x27;))
 pathlib.Path(&#x27;tutorials/tutorials_manifest.json&#x27;).write_text(json.dumps(m,indent=2))
-pathlib.Path(&#x27;tutorials/tutorials_manifest.js&#x27;).write_text(&#x27;window.BUGWORLD_TUTORIALS_MANIFEST = &#x27;+json.dumps(m,indent=2)+&#x27;;&#x27;)
+pathlib.Path(&#x27;tutorials/tutorials-manifest.js&#x27;).write_text(&#x27;window.BUGWORLD_TUTORIALS_MANIFEST = &#x27;+json.dumps(m,indent=2)+&#x27;;&#x27;)
 for t in m[&#x27;tutorials&#x27;]:
     data=urllib.request.urlopen(base+&#x27;/&#x27;+t[&#x27;href&#x27;].removeprefix(&#x27;tutorials/&#x27;)).read()
     pathlib.Path(t[&#x27;href&#x27;]).write_bytes(data)
@@ -2071,18 +2801,19 @@ PY</pre>
 <section class="card"><h2>Tutorials</h2>
 <p><input id="q" type="search" placeholder="Search tutorials&hellip;" aria-label="Search tutorials"></p>
 <div id="list"><p>Loading tutorial list&hellip;</p></div></section>
-<p><a href="index.html">BUGWORLD Index</a> &middot;
+<p><a href="__BUGWORLD_INDEX_HREF__">BUGWORLD Index</a> &middot;
 <a href="dashboard.html">Dashboard</a></p>
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
-<script src="config/bugworld-runtime.js"></script>
-<script src="tutorials/tutorials_manifest.js"></script>
+<script src="__BUGWORLD_RUNTIME_JS__"></script>
+<script src="tutorials/tutorials-manifest.js"></script>
 <script>
 // Canonical list: tutorials/tutorials_manifest.json (edit that; regenerate
 // the .js mirror). Browsers block fetch() of local files under file://, so
 // under file:// this page uses the .js mirror loaded above; served over
 // http(s) it fetches the canonical JSON. Adding tutorials therefore never
 // requires touching index.html, dashboard.html or this page.
-// PSP: year/org derived at runtime from config/bugworld-runtime.js.
+// PSP: year/org derived at runtime from __BUGWORLD_RUNTIME_JS__
+// (Option B sessions path baked in at install time).
 (function(){const r=window.BUGWORLD_RUNTIME||{};const y=r.bugworld_year;
  if(y){document.querySelectorAll('.bw-year').forEach(e=>e.textContent=y);
  document.querySelectorAll('.bw-org').forEach(e=>e.textContent='bugworld'+y);}})();
@@ -2111,29 +2842,111 @@ document.getElementById('q').addEventListener('input',render);
 load();
 </script></body></html>
 '@
-    # PSP: no year/GUID/ENV substituted into this page; it reads the
-    # runtime config at open/run time (see .sh parity note).
+    # PSP + Option B (2026-12-21): no year/port substituted into this
+    # page; it reads the runtime config at open/run time. The relative
+    # sessions path to that config (this pair's GUID_BA/ENV, known at
+    # generation time) and the RELATIVE index href (B07 triangle) are
+    # baked in: beside this page in every pair (index.html lives in
+    # every workspace, memory-wall rule 2026-12-21).
+    if ([string]::IsNullOrWhiteSpace($GuidBA) -or [string]::IsNullOrWhiteSpace($Environment)) {
+        Write-Fatal 'Tutorials page cannot be built: GUID_BA/ENV are not known, so the Option B sessions runtime-config path cannot be baked in. Nothing else was changed by this step.'
+    }
+    $runtimeRelDir = "sessions/$GuidBA/$Environment/config"
+    $page = $page.Replace('__BUGWORLD_RUNTIME_JSON__', "$runtimeRelDir/bugworld_runtime.json")
+    $page = $page.Replace('__BUGWORLD_RUNTIME_JS__', "$runtimeRelDir/bugworld-runtime.js")
+    $page = $page.Replace('__BUGWORLD_INDEX_HREF__', $IndexHref)
     [System.IO.File]::WriteAllText($TutorialsPath, $page, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Ok "Tutorials page (PSP generic; year/org from runtime config at runtime) + empty manifest: $TutorialsPath ; $tutDir\tutorials_manifest.json (beside sessions/)"
+    Write-Ok "Tutorials page (Option B sessions runtime path baked in; year/org from runtime config at runtime) + empty manifest: $TutorialsPath ; $tutDir\tutorials_manifest.json (beside sessions/)"
 }
 
 function Write-IndexPage {
-    param([string]$IndexPath, [array]$Instances)
-    # PSP: instance list is runtime config, not page content.
-    $cfgDir = Join-Path (Split-Path -Parent $IndexPath) 'config'
-    New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
-    $cfgPath = Join-Path $cfgDir 'bugworld-runtime.json'
-    $cfg = [ordered]@{}
-    if (Test-Path -LiteralPath $cfgPath) {
-        try {
-            $old = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
-            foreach ($prop in $old.PSObject.Properties) { $cfg[$prop.Name] = $prop.Value }
-        } catch { }
+    param([string]$IndexPath, [array]$Instances, [int]$SelfPairIndex = 1)
+    # PSP + Option B + memory-wall rule (Dbug forensic ruling
+    # 2026-12-21): index.html is written into EVERY pair's
+    # dbug\workspace (the file set outside sessions\{GUID_BA} and
+    # sessions\{GUID_CA} is identical across projects), not only the
+    # top pair's. The instance list is runtime config, not page
+    # content: it is merged into THIS workspace's own runtime config
+    # under sessions\<GUID_BA>\<ENV>\config (the scenario-two parent
+    # does not know a pair's GUID_BA, so the config is found by
+    # scanning this workspace's sessions, preferring the SELF pair's
+    # Orchestrator port), dashboard/tutorials hrefs are rewritten
+    # relative to the self pair's workspace, and that relative
+    # sessions path is baked into index.html.
+    # dbug\workspace\config is never created; a pre-Option-B copy
+    # found there, or a legacy pre-rename bugworld-runtime.json, is
+    # migrated to bugworld_runtime.json in its sessions home.
+    $wsDir = Split-Path -Parent $IndexPath
+    $selfOrch = 0
+    if ($SelfPairIndex -ge 1 -and $SelfPairIndex -le $Instances.Count -and $Instances[$SelfPairIndex - 1].orchestrator_port) { $selfOrch = [int]$Instances[$SelfPairIndex - 1].orchestrator_port }
+    elseif ($Instances.Count -gt 0 -and $Instances[0].orchestrator_port) { $selfOrch = [int]$Instances[0].orchestrator_port }
+    $cfgPath = Find-RuntimeConfigPath -WorkspaceDir $wsDir -OrchestratorPort $selfOrch
+    if (-not $cfgPath) {
+        Write-Fatal "Index page cannot be built: no runtime config found under $wsDir\sessions\<GUID_BA>\<ENV>\config (Option B). The install remains in place; delete it and retry."
     }
-    $cfg['instances'] = $Instances
+    $cfg = [ordered]@{}
+    try {
+        $old = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
+        foreach ($prop in $old.PSObject.Properties) { $cfg[$prop.Name] = $prop.Value }
+    } catch { }
+    $legacyDir = Join-Path $wsDir 'config'
+    $legacyRuntimePath = ''
+    if ($cfgPath.StartsWith($legacyDir)) {
+        if (-not $cfg['guid_ba'] -or $null -eq $cfg['env'] -or '' -eq [string]$cfg['env']) {
+            Write-Fatal "Index page cannot migrate the pre-Option-B runtime config at $cfgPath : it carries no guid_ba/env, so its sessions home is unknown. Nothing was changed by this step."
+        }
+        $cfgDir = Join-Path $wsDir "sessions\$($cfg['guid_ba'])\$($cfg['env'])\config"
+        New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+        $cfgPath = Join-Path $cfgDir 'bugworld_runtime.json'
+        if (-not $cfg['relative_paths']) { $cfg['relative_paths'] = [ordered]@{} }
+        $cfg['relative_paths'].config_dir = "dbug/workspace/sessions/$($cfg['guid_ba'])/$($cfg['env'])/config"
+        $cfg['relative_paths'].runtime_config = "dbug/workspace/sessions/$($cfg['guid_ba'])/$($cfg['env'])/config/bugworld_runtime.json"
+    } elseif ((Split-Path -Leaf $cfgPath) -eq 'bugworld-runtime.json') {
+        # Legacy pre-rename name in its sessions home: migrate to
+        # bugworld_runtime.json; the old-name file is removed below,
+        # after the new one is written.
+        $legacyRuntimePath = $cfgPath
+        $cfgPath = Join-Path (Split-Path -Parent $cfgPath) 'bugworld_runtime.json'
+    }
+    if ($cfg['relative_paths'] -and $cfg['relative_paths'].runtime_config) {
+        $cfg['relative_paths'].runtime_config = ([string]$cfg['relative_paths'].runtime_config).Replace('bugworld-runtime.json', 'bugworld_runtime.json')
+    }
+    $cfgDir = Split-Path -Parent $cfgPath
+    # Dashboard/tutorials hrefs relative to the SELF pair's workspace
+    # (flat layout: pair 1 at <root>\dbug\workspace, pair k>1 at
+    # <root>\bugworld_project_{k-1}\dbug\workspace). Each instance is
+    # cloned so the caller's list stays reusable for the next pair.
+    $selfInstances = @()
+    foreach ($instance in $Instances) {
+        $entry = [ordered]@{}
+        foreach ($key in $instance.Keys) { $entry[$key] = $instance[$key] }
+        $targetPair = 1
+        if ($entry['pair_index']) { $targetPair = [int]$entry['pair_index'] }
+        if ($targetPair -eq $SelfPairIndex) {
+            $entry['dashboard_href'] = 'dashboard.html'
+            $entry['tutorials_href'] = 'tutorials.html'
+        } elseif ($SelfPairIndex -le 1) {
+            $entry['dashboard_href'] = "../../bugworld_project_$($targetPair - 1)/dbug/workspace/dashboard.html"
+            $entry['tutorials_href'] = "../../bugworld_project_$($targetPair - 1)/dbug/workspace/tutorials.html"
+        } elseif ($targetPair -le 1) {
+            $entry['dashboard_href'] = '../../../dbug/workspace/dashboard.html'
+            $entry['tutorials_href'] = '../../../dbug/workspace/tutorials.html'
+        } else {
+            $entry['dashboard_href'] = "../../../bugworld_project_$($targetPair - 1)/dbug/workspace/dashboard.html"
+            $entry['tutorials_href'] = "../../../bugworld_project_$($targetPair - 1)/dbug/workspace/tutorials.html"
+        }
+        $selfInstances += $entry
+    }
+    $cfg['instances'] = $selfInstances
     $json = $cfg | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText($cfgPath, $json, (New-Object System.Text.UTF8Encoding($false)))
     [System.IO.File]::WriteAllText((Join-Path $cfgDir 'bugworld-runtime.js'), "window.BUGWORLD_RUNTIME = $json;`n", (New-Object System.Text.UTF8Encoding($false)))
+    if ($legacyRuntimePath -and (Test-Path -LiteralPath $legacyRuntimePath)) { Remove-Item -LiteralPath $legacyRuntimePath -Force -ErrorAction SilentlyContinue }
+    Remove-LegacyWorkspaceConfig -WorkspaceDir $wsDir
+    # The JS mirror name is explicit: bugworld_runtime.json
+    # (snake_case) mirrors to bugworld-runtime.js (hyphenated); it is
+    # never derived by merely swapping the extension.
+    $runtimeRelJs = ($cfgPath.Substring($wsDir.Length).TrimStart('\') -replace '\\', '/') -replace 'bugworld[_-]runtime\.json$', 'bugworld-runtime.js'
     $page = @'
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -2152,10 +2965,11 @@ footer{color:#8b949e;margin-top:2rem}
 <p><a href="dashboard.html">Open dashboard</a> &middot; <a href="tutorials.html">BUGWORLD Tutorials</a> &mdash; start the tutorial course here.</p>
 <div id="cards"><section class="card"><h2>Dashboard</h2><p><a href="dashboard.html">Open dashboard</a></p></section></div>
 <footer>BUGWORLD &middot; DBUG without the e &middot; Bugs are free !!!</footer>
-<script src="config/bugworld-runtime.js"></script>
+<script src="__BUGWORLD_RUNTIME_JS__"></script>
 <script>
-// PSP: instances/ports come from config/bugworld-runtime.js at runtime;
-// nothing installation-specific is embedded in this page.
+// PSP + Option B: instances/ports come from __BUGWORLD_RUNTIME_JS__
+// at runtime (sessions path baked in at install time); no values
+// are embedded in this page.
 const _rawInstances = (window.BUGWORLD_RUNTIME && window.BUGWORLD_RUNTIME.instances) || [];
 const INSTANCES = Array.isArray(_rawInstances) ? _rawInstances : [_rawInstances];
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
@@ -2165,7 +2979,7 @@ if(INSTANCES.length){document.getElementById("cards").innerHTML = INSTANCES.map(
     +"<h2>"+esc(i.name)+" <span class=\\"role\\">"+esc(String(i.role).toUpperCase())+"</span></h2>"
     +"<p>Orchestrator "+i.orchestrator_port+" &middot; UBI "+i.ubi_port+" &middot; UCI "+i.uci_port+"</p>"
     +"<p class=\\"status\\">Checking servers&hellip;</p>"
-    +"<p><a href=\\""+esc(i.dashboard_href)+"\\">Open dashboard</a></p></section>";
+    +"<p><a href=\\""+esc(i.dashboard_href)+"\\">Open dashboard</a>"+(i.tutorials_href?" &middot; <a href=\\""+esc(i.tutorials_href)+"\\">Tutorials</a>":"")+"</p></section>";
 }).join("");}
 async function probe(port, path){try{const r=await fetch("http://127.0.0.1:"+port+path);return r.ok;}catch(e){return false;}}
 async function refresh(){
@@ -2180,14 +2994,264 @@ async function refresh(){
 refresh(); setInterval(refresh,5000);
 </script></body></html>
 '@
+    $page = $page.Replace('__BUGWORLD_RUNTIME_JS__', $runtimeRelJs)
     [System.IO.File]::WriteAllText($IndexPath, $page, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Ok "Index page (PSP generic) built: $IndexPath ($($Instances.Count) dashboard(s) in runtime config)"
+    Write-Ok "Index page built: $IndexPath ($($Instances.Count) dashboard(s) in runtime config $cfgPath; Option B path $runtimeRelJs baked in)"
+}
+
+
+function Assert-RelativePageLinks {
+    param([string[]]$WorkspaceDirs, [string[]]$IndexHrefs = @())
+    # B07 build-time link check (parity: check_page_links in the .sh):
+    # every relative STATIC href/src in the index/dashboard/tutorials
+    # triangle (and every *_href/siblingHref recorded in the runtime
+    # config) must resolve to a file that exists, relative to the page
+    # itself - so a renamed/nested/transplanted project keeps working
+    # and a wrong link is loud, never a silent 404.
+    # $IndexHrefs is parallel to $WorkspaceDirs: 'index.html' for
+    # every pair (index beside dashboard/tutorials in every
+    # workspace, memory-wall rule 2026-12-21). Missing
+    # index/dashboard/tutorials is a failure, never silently skipped.
+    # Only static markup attributes are validated: <script> blocks are
+    # stripped first, so JS string concatenation / template fragments
+    # such as href="'+CFG.siblingHref+'" are never mistaken for links
+    # (their runtime values are checked via the runtime config below).
+    # ALL workspaces are checked and every failure reported before
+    # this fails the install (exit 1, like the .sh).
+    $checked = 0
+    $broken = @()
+    for ($w = 0; $w -lt $WorkspaceDirs.Count; $w++) {
+        $wsDir = $WorkspaceDirs[$w]
+        $indexHref = 'index.html'
+        if ($w -lt $IndexHrefs.Count -and -not [string]::IsNullOrWhiteSpace($IndexHrefs[$w])) { $indexHref = $IndexHrefs[$w] }
+        $localIndex = ($indexHref -eq 'index.html')
+        $triangle = @{
+            'index.html' = @('dashboard.html', 'tutorials.html')
+            'dashboard.html' = @($indexHref, 'tutorials.html')
+            'tutorials.html' = @($indexHref, 'dashboard.html')
+        }
+        $pageNames = @('dashboard.html', 'tutorials.html')
+        if ($localIndex) { $pageNames = @('index.html') + $pageNames }
+        foreach ($pageName in $pageNames) {
+            $pagePath = Join-Path $wsDir $pageName
+            if (-not (Test-Path -LiteralPath $pagePath)) {
+                $broken += "$pagePath : missing"
+                continue
+            }
+            $html = [System.IO.File]::ReadAllText($pagePath)
+            # Static markup only: drop script BODIES but keep the
+            # opening tag, so a baked <script src="sessions/...">
+            # (Option B) is link-checked like any other static src.
+            $static = [regex]::Replace($html, '(?is)(<script\b[^>]*>).*?</script\s*>', '$1')
+            foreach ($need in $triangle[$pageName]) {
+                if (($static -notlike "*href=`"$need`"*") -and ($static -notlike "*href='$need'*")) {
+                    $broken += "$pagePath : triangle link to $need missing"
+                }
+            }
+            foreach ($match in [regex]::Matches($static, "(?:href|src)\s*=\s*""([^""]*)""|(?:href|src)\s*=\s*'([^']*)'")) {
+                $href = $match.Groups[1].Value
+                if ([string]::IsNullOrEmpty($href)) { $href = $match.Groups[2].Value }
+                if ([string]::IsNullOrWhiteSpace($href)) { continue }
+                if ($href -match '^(https?:|mailto:|data:|#|javascript:)') { continue }
+                # Defence in depth: JS concatenation/template fragment.
+                if ($href.Contains("'") -or $href.Contains('${') -or $href.Contains('{{')) { continue }
+                if ($href -match '^(/|file:|[A-Za-z]:[\\/])') {
+                    $broken += "$pagePath -> $href (absolute href; PSP: sibling pages are relative)"
+                    continue
+                }
+                $hrefPath = (($href -split '#')[0] -split '\?')[0]
+                if ([string]::IsNullOrWhiteSpace($hrefPath)) { continue }
+                $checked++
+                $resolved = [System.IO.Path]::GetFullPath((Join-Path $wsDir $hrefPath.Replace('/', '\')))
+                if (-not (Test-Path -LiteralPath $resolved)) {
+                    $broken += "$pagePath -> $href (missing: $resolved)"
+                }
+            }
+        }
+        $cfgPath = Find-RuntimeConfigPath -WorkspaceDir $wsDir
+        if ($cfgPath -and (Test-Path -LiteralPath $cfgPath)) {
+            $cfgText = [System.IO.File]::ReadAllText($cfgPath)
+            foreach ($match in [regex]::Matches($cfgText, '"(?:dashboard_href|tutorials_href|siblingHref)"\s*:\s*"([^"]*)"')) {
+                $href = $match.Groups[1].Value
+                if ([string]::IsNullOrWhiteSpace($href)) { continue }
+                if ($href -match '^(https?:|mailto:|data:|#|javascript:)') { continue }
+                if ($href -match '^(/|file:|[A-Za-z]:[\\/])') {
+                    $broken += "$cfgPath -> $href (absolute href; PSP: sibling pages are relative)"
+                    continue
+                }
+                $checked++
+                $resolved = [System.IO.Path]::GetFullPath((Join-Path $wsDir $href.Replace('/', '\')))
+                if (-not (Test-Path -LiteralPath $resolved)) {
+                    $broken += "$cfgPath -> $href (missing: $resolved)"
+                }
+            }
+        }
+    }
+    if ($broken.Count -gt 0) {
+        Write-Warn "Page link check FAILED: $($broken.Count) relative link(s) do not resolve:"
+        foreach ($entry in $broken) { Write-Host "  LINK CHECK FAILED: $entry" -ForegroundColor Red }
+        Write-Fatal 'Page link check failed (see LINK CHECK FAILED lines above). The install remains in place; delete it with delete_ipo_regime.ps1 and retry.'
+    }
+    Write-Ok "Page link check: $checked static relative index/dashboard/tutorials link(s) verified on disk in $($WorkspaceDirs.Count) workspace(s)."
+}
+
+# ---------------------------------------------------------------------------
+# Scoped Bugworld port purge (Dbug approved 2026-12-20, after RUN7).
+# Scans ONLY Bugworld ports (2004/2005/2026 and 5004/5005/5026 ..
+# 5904/5905/5926); acts only on ports this operation needs, so other
+# Bugworld installs are reported, never killed. Holder identified by
+# PID/name/path/command line/health. Provably ours (command line/path
+# inside a Bugworld install, or health signature) is tree-stopped,
+# graceful then force. Foreign holder needs typed phrase
+# PURGE FOREIGN PROCESS <pid>; PID <= 4 never touched.
+# BUGWORLD_PURGE_PORTS overrides scan/act list (test hook).
+# PS 5.1 compatible, pure ASCII.
+# ---------------------------------------------------------------------------
+function Get-BugworldCanonicalPorts {
+    if (-not [string]::IsNullOrWhiteSpace($env:BUGWORLD_PURGE_PORTS)) {
+        return @($env:BUGWORLD_PURGE_PORTS -split '[, ]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+    }
+    $ports = @(2004, 2005, 2026)
+    foreach ($basePort in @(5000,5100,5200,5300,5400,5500,5600,5700,5800,5900)) {
+        $ports += @(($basePort + 4), ($basePort + 5), ($basePort + 26))
+    }
+    return $ports
+}
+function Get-PurgeProcessInfo {
+    param([int]$ProcessId)
+    $name = ''; $commandLine = ''; $exePath = ''
+    try {
+        $cim = Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" -ErrorAction SilentlyContinue
+        if ($null -ne $cim) { $name = "$($cim.Name)"; $commandLine = "$($cim.CommandLine)"; $exePath = "$($cim.ExecutablePath)" }
+    } catch { }
+    if ([string]::IsNullOrWhiteSpace($name)) {
+        $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+        if ($null -ne $proc) { $name = $proc.ProcessName; try { $exePath = $proc.Path } catch { } }
+    }
+    return [ordered]@{ pid = $ProcessId; name = $name; command_line = $commandLine; exe_path = $exePath }
+}
+function Test-PurgeHealthSignature {
+    param([int]$Port, [int]$ProcessId)
+    foreach ($path in @('/bughub/v1/health', '/health')) {
+        try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port$path" -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
+        } catch { continue }
+        $service = "$($health.service)"
+        if ($service -eq 'bughub-orchestrator' -and -not [string]::IsNullOrWhiteSpace("$($health.bughub_root)")) { return $true }
+        if ($service -like 'activate-*-node' -and "$($health.pid)" -eq "$ProcessId") { return $true }
+    }
+    return $false
+}
+function Stop-PurgeProcessTree {
+    param([int]$ProcessId)
+    $all = @()
+    try { $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue) } catch { }
+    $tree = @($ProcessId); $frontier = @($ProcessId)
+    while ($frontier.Count -gt 0) {
+        $next = @()
+        foreach ($proc in $all) {
+            if (($frontier -contains [int]$proc.ParentProcessId) -and ($tree -notcontains [int]$proc.ProcessId) -and ([int]$proc.ProcessId -gt 4)) {
+                $tree += [int]$proc.ProcessId; $next += [int]$proc.ProcessId
+            }
+        }
+        $frontier = $next
+    }
+    Write-Host "  stopping process tree: $($tree -join ', ') (graceful first)"
+    for ($i = $tree.Count - 1; $i -ge 0; $i--) { Stop-Process -Id $tree[$i] -ErrorAction SilentlyContinue }
+    $waited = 0
+    while ((Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) -and ($waited -lt 5)) { Start-Sleep -Seconds 1; $waited++ }
+    foreach ($treePid in $tree) {
+        if (Get-Process -Id $treePid -ErrorAction SilentlyContinue) { Stop-Process -Id $treePid -Force -ErrorAction SilentlyContinue }
+    }
+    Start-Sleep -Seconds 1
+    return (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue))
+}
+function Invoke-BugworldPortPurge {
+    param([int[]]$NeededPorts)
+    $scanPorts = @(@(Get-BugworldCanonicalPorts) + @($NeededPorts) | Select-Object -Unique)
+    if (-not [string]::IsNullOrWhiteSpace($env:BUGWORLD_PURGE_PORTS)) { $NeededPorts = $scanPorts }
+    Write-Host "Scoped Bugworld port purge: scanning Bugworld ports only; acting only on ports this operation needs: $($NeededPorts -join ' ')"
+    $purged = @()
+    $holders = @()
+    foreach ($port in $scanPorts) {
+        foreach ($connection in @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+            $holders += [ordered]@{ port = $port; address = "$($connection.LocalAddress)"; pid = [int]$connection.OwningProcess }
+        }
+    }
+    if ($holders.Count -eq 0) { Write-Host '  purge: no Bugworld port holders found.'; return $true }
+    # Pass 1: confirm every foreign holder BEFORE stopping anything.
+    $confirmedForeign = @()
+    foreach ($holder in $holders) {
+        if ($holder.address -notin @('127.0.0.1', '::1')) { continue }
+        if ($NeededPorts -notcontains $holder.port) { continue }
+        if ($holder.pid -le 4 -or $holder.pid -eq $PID) { continue }
+        $info = Get-PurgeProcessInfo -ProcessId $holder.pid
+        $ours = ($info.command_line -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or ($info.exe_path -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or (Test-PurgeHealthSignature -Port $holder.port -ProcessId $holder.pid)
+        if (-not $ours) {
+            Write-Host "  holder: PID $($holder.pid), process '$($info.name)', exe '$($info.exe_path)', listening on $($holder.address):$($holder.port), command line: $($info.command_line)"
+            Write-Host "  FOREIGN holder on Bugworld port $($holder.port). It will NOT be stopped unless you type exactly:"
+            Write-Host "    PURGE FOREIGN PROCESS $($holder.pid)"
+            $phrase = (Read-Host 'Type the words, or press Enter to stop safely').Trim()
+            if ($phrase -ne "PURGE FOREIGN PROCESS $($holder.pid)") {
+                Write-Host "STOPPED: foreign holder PID $($holder.pid) on port $($holder.port) was not purged; no holders were stopped." -ForegroundColor Red
+                return $false
+            }
+            Write-Host '  foreign holder purge confirmed by typed phrase.'
+            $confirmedForeign += $holder.pid
+        }
+    }
+    foreach ($holder in $holders) {
+        if ($holder.address -notin @('127.0.0.1', '::1')) {
+            Write-Host "  info: port $($holder.port) non-loopback listener $($holder.address) PID $($holder.pid); not touched."
+            continue
+        }
+        $info = Get-PurgeProcessInfo -ProcessId $holder.pid
+        Write-Host "  holder: PID $($holder.pid), process '$($info.name)', exe '$($info.exe_path)', listening on $($holder.address):$($holder.port), command line: $($info.command_line)"
+        if ($NeededPorts -notcontains $holder.port) {
+            Write-Host "  info: port $($holder.port) is not needed by this operation; holder left alone."
+            continue
+        }
+        if ($holder.pid -le 4 -or $holder.pid -eq $PID) {
+            Write-Host "STOPPED: port $($holder.port) holder PID $($holder.pid) is protected (PID <= 4 or this script); never purged." -ForegroundColor Red
+            return $false
+        }
+        $ours = ($info.command_line -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or ($info.exe_path -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or (Test-PurgeHealthSignature -Port $holder.port -ProcessId $holder.pid)
+        if ($ours) {
+            Write-Host '  provably Bugworld (path/health signature); purging.'
+        } elseif ($confirmedForeign -contains $holder.pid) {
+            Write-Host "  foreign holder PID $($holder.pid) purge was confirmed in pass 1; purging."
+        } else {
+            Write-Host "STOPPED: foreign holder PID $($holder.pid) on port $($holder.port) was not confirmed; not purged." -ForegroundColor Red
+            return $false
+        }
+        if (-not (Stop-PurgeProcessTree -ProcessId $holder.pid)) {
+            Write-Host "STOPPED: holder PID $($holder.pid) on port $($holder.port) would not stop." -ForegroundColor Red
+            return $false
+        }
+        $purged += "$($holder.port)/PID$($holder.pid)"
+    }
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        $still = @()
+        foreach ($port in $NeededPorts) {
+            foreach ($connection in @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+                if ("$($connection.LocalAddress)" -in @('127.0.0.1', '::1')) { $still += $port }
+            }
+        }
+        if ($still.Count -eq 0) { break }
+        Start-Sleep -Seconds 1
+    }
+    if ($still.Count -gt 0) {
+        Write-Host "STOPPED: Bugworld port(s) still busy after purge wait: $($still -join ' ')" -ForegroundColor Red
+        return $false
+    }
+    Write-Host "  purge verified: needed Bugworld ports are free on loopback.$(if ($purged.Count -gt 0) { ' Purged: ' + ($purged -join ' ') })"
+    return $true
 }
 
 function Invoke-ProjectParent {
     if ($Script:ForkMode -ne 'non-root') { return }
     # Hierarchy: look UP from the (possibly renamed) top folder. A root
-    # .bughub (C:\.bughub) or any ancestor pair above it outranks this
+    # .bughub (<system-drive>\.bughub) or any ancestor pair above it outranks this
     # project; otherwise the top folder's Orchestrator is dominant.
     # Looking INSIDE, bugworld_project_1..9 flat inside marks subsidiaries.
     if ($Script:ScanAuthorityKind -eq 'ambiguous_healthy') {
@@ -2219,14 +3283,22 @@ function Invoke-ProjectParent {
         Write-Info "Hierarchy: $aboveBugHub sits above this project and is more senior; every pair here is a subsidiary deferring to the dominant, which leases/releases ports."
     }
     Write-Info 'Seniority is declared in each pair''s config at install (Muse proposal, not yet confirmed by Dbug).'
-    Invoke-OfferDeleteStaleFolders -Target $Script:ProjectRoot
     Write-Host ''
     Write-Host 'If you are happy with the plan above, type exactly this and press Enter:'
-    Write-Host '    INITIALIZE IPO REGIME'
-    $confirmation = (Read-Host 'Type the words to go ahead').Trim()
-    if ($confirmation -ne 'INITIALIZE IPO REGIME') {
-        Write-Fatal 'Those words did not match, so nothing has been changed.'
+    if (-not (Confirm-TypedPhrase -Phrase 'INITIALIZE IPO REGIME')) {
+        # Truthful (B05): validation created nothing and the stale-folder
+        # offer has not run yet, so this claim is verified by construction.
+        Write-Fatal 'Those words did not match after 3 attempts, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME'
     }
+    # Only now, after the typed confirmation, may anything change.
+    $purgePorts = @()
+    for ($lvl = 0; $lvl -lt $script:Instances; $lvl++) {
+        $purgePorts += @((5004 + $lvl * 100), (5005 + $lvl * 100), (5000 + $lvl * 100 + $Script:OrchYearEnding))
+    }
+    if (-not (Invoke-BugworldPortPurge -NeededPorts $purgePorts)) {
+        Write-Fatal 'Scoped Bugworld port purge did not clear the ports this install needs. No install was started.'
+    }
+    Invoke-OfferDeleteStaleFolders -Target $Script:ProjectRoot
     $hostExe = (Get-Process -Id $PID).Path
     if ([string]::IsNullOrWhiteSpace($hostExe)) { $hostExe = 'pwsh' }
     if ([string]::IsNullOrWhiteSpace($PSCommandPath)) {
@@ -2237,11 +3309,17 @@ function Invoke-ProjectParent {
     $allRunningServers = @()
     $manifestParents = @()
     $indexInstances = @()
+    $hierarchyPairs = @()
     for ($level = 0; $level -lt $script:Instances; $level++) {
         $pair = $level + 1
         $ubiRequested = 5005 + $level * 100
+        $uciRequested = 5004 + $level * 100
         $orchRequested = 5000 + $level * 100 + $Script:OrchYearEnding
         $ubi = Resolve-DbpaPort -Port $ubiRequested -Label "pair $pair unelevated UBI"
+        # Child derives unelevated UCI as UbiPort - 1 (ending 04), so
+        # the bound UCI port recorded below is $ubi - 1, exactly as
+        # the index/manifest records already assume.
+        $uci = $ubi - 1
         $orch = Resolve-DbpaPort -Port $orchRequested -Label "pair $pair Orchestrator"
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
         Write-Section "Instance $pair of $($script:Instances): $parent (UBI $ubi, Orchestrator $orch)"
@@ -2269,24 +3347,51 @@ function Invoke-ProjectParent {
         if (-not [string]::IsNullOrWhiteSpace($dominantBugHub)) { $childArgs += @('-DominantBugHub', $dominantBugHub) }
         if (-not [string]::IsNullOrWhiteSpace($Environment)) { $childArgs += @('-Environment', $Environment) }
         if (-not [string]::IsNullOrWhiteSpace($UserName)) { $childArgs += @('-UserName', $UserName) }
+        if (-not [string]::IsNullOrWhiteSpace($script:ProjectName)) { $childArgs += @('-ProjectName', $script:ProjectName) }
         if ($level -lt ($script:Instances - 1)) { $childArgs += '-SubsidiariesExpected' }
         $env:BUGWORLD_SCAN_DONE = '1'
         $env:BUGWORLD_DOMINANCE_REASON = if ($Script:ScanAuthorityReason) { $Script:ScanAuthorityReason } elseif ($topIsDominant) { 'new-install' } else { 'ancestor' }
         & $hostExe @childArgs
         $env:BUGWORLD_SCAN_DONE = ''
         if ($LASTEXITCODE -ne 0) {
-            Write-Fatal "Instance $pair could not be created (exit $LASTEXITCODE). Earlier instances are left as they are; remove the project with the delete draft before retrying."
+            $childExit = $LASTEXITCODE
+            $remaining = @()
+            if (Test-Path -LiteralPath $Script:ProjectRoot) {
+                $remaining = @(Get-ChildItem -LiteralPath $Script:ProjectRoot -Force -ErrorAction SilentlyContinue)
+            }
+            if ($remaining.Count -eq 0) {
+                if ($Script:ProjectRootPreExistedEmpty) {
+                    Write-Fatal "Instance $pair could not be created (exit $childExit). The project folder $($Script:ProjectRoot) was an empty folder before this run and is still empty; nothing else was created."
+                }
+                if (Test-Path -LiteralPath $Script:ProjectRoot) {
+                    Remove-Item -LiteralPath $Script:ProjectRoot -Force -ErrorAction SilentlyContinue
+                }
+                if (Test-Path -LiteralPath $Script:ProjectRoot) {
+                    Write-Fatal "Instance $pair could not be created (exit $childExit). The empty project folder $($Script:ProjectRoot) created by this run could not be removed; please remove it by hand. Nothing else was created."
+                }
+                Write-Fatal "Instance $pair could not be created (exit $childExit). The empty project folder created by this run was removed again; nothing remains."
+            }
+            Write-Host "What remains under $($Script:ProjectRoot):" -ForegroundColor Yellow
+            foreach ($entry in $remaining) { Write-Host "  $($entry.FullName)" -ForegroundColor Yellow }
+            Write-Fatal "Instance $pair could not be created (exit $childExit). Earlier/partial instances above are left exactly as they are (not silently rolled back); remove the whole project with: delete_ipo_regime.ps1 -Project $($Script:ProjectRoot) - then retry."
         }
         $defersToOrNull = $null
         if (-not [string]::IsNullOrWhiteSpace($defersTo)) { $defersToOrNull = $defersTo }
+        # Port-binding parity with the .sh parent: UCI requested/
+        # bound/bump fields included (supervise reads
+        # unelevated_uci_bound from port-binding.json). The hierarchy
+        # block below is kept as-is.
         $binding = [ordered]@{
             pair_index = $pair
             unelevated_ubi_requested = $ubiRequested
             unelevated_ubi_bound = $ubi
+            unelevated_uci_requested = $uciRequested
+            unelevated_uci_bound = $uci
             orchestrator_requested = $orchRequested
             orchestrator_bound = $orch
             dbpa_bumps = [ordered]@{
                 ubi = [int](($ubi - $ubiRequested) / 10000)
+                uci = [int](($uci - $uciRequested) / 10000)
                 orchestrator = [int](($orch - $orchRequested) / 10000)
             }
             hierarchy = [ordered]@{
@@ -2302,8 +3407,19 @@ function Invoke-ProjectParent {
         }
         $bindingPath = Join-Path $parent '.bughub\config\port-binding.json'
         [System.IO.File]::WriteAllText($bindingPath, ($binding | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $hierarchyPairs += [ordered]@{
+            pair_index = $pair
+            role = $hierarchyRole
+            seniority_rank = $seniorityRank
+            pair_parent = $parent
+            bughub_root = (Join-Path $parent '.bughub')
+            unelevated_ubi_port = $ubi
+            unelevated_uci_port = $uci
+            orchestrator_port = $orch
+            parent_bughub_root = $defersToOrNull
+        }
         $projectLabel = if ($pair -eq 1) { $script:ProjectName } else { "bugworld_project_$($pair - 1)" }
-        $indexInstances += [ordered]@{ name=$projectLabel; role=$hierarchyRole; pair_index=$pair; orchestrator_port=$orch; ubi_port=$ubi; uci_port=($ubi - 1); dashboard_href=$(if ($pair -eq 1) { 'dashboard.html' } else { "../../bugworld_project_$($pair - 1)/dbug/workspace/dashboard.html" }) }
+        $indexInstances += [ordered]@{ name=$projectLabel; role=$hierarchyRole; pair_index=$pair; orchestrator_port=$orch; ubi_port=$ubi; uci_port=($ubi - 1); dashboard_href=$(if ($pair -eq 1) { 'dashboard.html' } else { "../../bugworld_project_$($pair - 1)/dbug/workspace/dashboard.html" }); tutorials_href=$(if ($pair -eq 1) { 'tutorials.html' } else { "../../bugworld_project_$($pair - 1)/dbug/workspace/tutorials.html" }) }
         $manifestParents += $parent
         foreach ($srv in @(
             @('bughub-orchestrator','ORCHESTRATOR',$orch,$null,'/bughub/v1/health'),
@@ -2313,6 +3429,92 @@ function Invoke-ProjectParent {
         }
         $previousParent = $parent
         $parent = Join-Path $Script:ProjectRoot "bugworld_project_$pair"
+    }
+    # Hierarchy manifest BEHIND THE BUGWORLD FORK in EVERY pair
+    # (Dbug ruling 2026-12-21 15:22 GMT): the whole declared chain
+    # plus a "self" object for that pair, written to
+    # sessions\<GUID_BA>\<ENV>\config\hierarchy.json - NOT to
+    # .bughub\config\hierarchy.json any more (that old location is a
+    # legacy fallback marker for delete/scan only). Purpose: from
+    # inside every Bugworld you must be able to know its position in
+    # the hierarchy - whether it sits underneath the dominant bughub,
+    # and where the dominant bughub Orchestrator service is in the
+    # filesystem at large. Saved in the Bugworld fork it survives a
+    # reset of the client; the client bugbase and client-fork config
+    # are lost on client reset, Bugworld-fork config survives. Each
+    # copy therefore carries self.role / self.seniority_rank /
+    # self.underneath_dominant_bughub, the dominant identity
+    # (dominant_bughub_root + dominant_orchestrator_port), and
+    # dominant_bughub_root_relative_to_this_file (relative from this
+    # hierarchy.json's own directory, forward slashes, resolvable
+    # per PSP when the whole tree moves together) beside the
+    # absolute dominant_bughub_root as recorded at install - the
+    # absolute path answers "where in the filesystem at large" when
+    # the dominant is external, but goes stale on transplant, while
+    # the relative path survives whole-tree moves but not separation
+    # from an external dominant. If the dominant is an external
+    # pair, its own manifest is NOT rewritten here; its declared
+    # Orchestrator port is read from its bughub.json when readable,
+    # else recorded as null.
+    $topRole = if ($topIsDominant) { 'dominant' } else { 'subsidiary' }
+    $dominantOrchestratorPort = $null
+    if ($topIsDominant) {
+        if ($hierarchyPairs.Count -gt 0) { $dominantOrchestratorPort = [int]$hierarchyPairs[0].orchestrator_port }
+    } else {
+        try {
+            $declaredCfg = Get-Content -LiteralPath (Join-Path $dominantBugHub 'config\bughub.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+            if ($declaredCfg.control.listen_port) { $dominantOrchestratorPort = [int]$declaredCfg.control.listen_port }
+        } catch { $dominantOrchestratorPort = $null }
+    }
+    $hierarchyManifest = [ordered]@{
+        design_status = 'deterministic_dominance_douglas_2026-12-20'
+        dominance_reason = if ($Script:ScanAuthorityReason -and ($Script:ScanAuthorityReason -notin @('stale-only', 'none'))) { $Script:ScanAuthorityReason } elseif ($topRole -eq 'subsidiary') { 'ancestor' } else { 'new-install' }
+        scan_candidate_decisions = $Script:ScanCandidateDecisions
+        stale_folder_decisions = $Script:StaleFolderDecisions
+        central_hub = 'dominant leases/releases ports; subsidiaries defer directly to the dominant'
+        dominant_bughub_root = $dominantBugHub
+        dominant_orchestrator_port = $dominantOrchestratorPort
+        project_root = $Script:ProjectRoot
+        top_folder_name = $script:ProjectName
+        top_role = $topRole
+        pairs = $hierarchyPairs
+    }
+    foreach ($hierarchyPair in $hierarchyPairs) {
+        $pairManifest = [ordered]@{}
+        foreach ($key in $hierarchyManifest.Keys) { $pairManifest[$key] = $hierarchyManifest[$key] }
+        $pairManifest['self'] = [ordered]@{
+            pair_index = $hierarchyPair.pair_index
+            role = $hierarchyPair.role
+            seniority_rank = $hierarchyPair.seniority_rank
+            pair_parent = $hierarchyPair.pair_parent
+            # True for subsidiaries; false only for the dominant
+            # itself. With an external dominant every pair here is
+            # underneath it, which the root comparison gives directly.
+            underneath_dominant_bughub = ($hierarchyPair.bughub_root -ine $dominantBugHub)
+        }
+        $pairManifest['dominant_bughub_root_relative_to_this_file'] = $null
+        # The parent does not know the pair's GUID_BA: the BA config
+        # dir is the sessions\<GUID_BA>\<ENV>\config holding
+        # identity.json (the CA config holds client_profile.json
+        # instead, which distinguishes them). $Environment is the
+        # ENV every child tenancy was given.
+        $sessionsDir = Join-Path $hierarchyPair.pair_parent 'dbug\workspace\sessions'
+        $identityFiles = @()
+        if (Test-Path -LiteralPath $sessionsDir) {
+            $identityFiles = @(Get-ChildItem -LiteralPath $sessionsDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                $candidate = Join-Path $_.FullName "$Environment\config\identity.json"
+                if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate }
+            })
+        }
+        if ($identityFiles.Count -eq 0) {
+            Write-Warn "Hierarchy manifest: no BA session config (sessions\<GUID_BA>\$Environment\config\identity.json) found under $($hierarchyPair.pair_parent); hierarchy.json not written for pair $($hierarchyPair.pair_index)."
+            continue
+        }
+        $baConfigDir = Split-Path -Parent (($identityFiles | Sort-Object LastWriteTime | Select-Object -Last 1).FullName)
+        $pairManifest['dominant_bughub_root_relative_to_this_file'] = Get-RelativePathForwardSlash -FromDir $baConfigDir -ToPath $dominantBugHub
+        $hierarchyPath = Join-Path $baConfigDir 'hierarchy.json'
+        [System.IO.File]::WriteAllText($hierarchyPath, ($pairManifest | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Ok "Hierarchy manifest (pair $($hierarchyPair.pair_index), $($hierarchyPair.role)): $hierarchyPath (dominant: $dominantBugHub)"
     }
     # Supervisor check finalise (Douglas 2026-12-18): health-probe all
     # running servers, stamp timestamp + activated/running status, and
@@ -2341,25 +3543,41 @@ function Invoke-ProjectParent {
         }
     }
     Write-Ok 'services_manifest.json CHECKED: all running servers recorded with timestamp and activated/running status; canonical services empty, supervisor starts none by default'
-    # Index in the top pair's dbug\workspace\ next to dashboard.html
-    # (Dbug ruling 2026-12-19). Only the index page opens.
+    # Index in EVERY pair's dbug\workspace\ next to dashboard.html
+    # (memory-wall rule, Dbug forensic ruling 2026-12-21). Each index
+    # merges the instance list into that workspace's own runtime
+    # config, hrefs relative to its self pair. Only the top pair's
+    # index page opens.
     $indexPath = Join-Path $Script:ProjectRoot 'dbug\workspace\index.html'
-    Write-IndexPage -IndexPath $indexPath -Instances $indexInstances
+    for ($i = 0; $i -lt $manifestParents.Count; $i++) {
+        Write-IndexPage -IndexPath (Join-Path $manifestParents[$i] 'dbug\workspace\index.html') -Instances $indexInstances -SelfPairIndex ($i + 1)
+    }
+    # Check EVERY instance workspace; every pair's index href is the
+    # local 'index.html'.
+    $allWorkspaces = @($manifestParents | ForEach-Object { Join-Path $_ 'dbug\workspace' })
+    $allIndexHrefs = @()
+    for ($i = 0; $i -lt $allWorkspaces.Count; $i++) {
+        $allIndexHrefs += 'index.html'
+    }
+    Assert-RelativePageLinks -WorkspaceDirs $allWorkspaces -IndexHrefs $allIndexHrefs
     Open-DashboardPages -Pages @($indexPath)
     Write-Section 'DONE - YOUR BUGWORLD PROJECT IS READY'
     Write-Ok "$($script:Instances) instance(s) created under $($Script:ProjectRoot), each a separate tenancy. Core three auto-start by default yes (Orchestrator not graded; UBI/UCI Grade 0.2 verified running or Grade 0.1 not running without Python). "
-    Write-Ok "Delete with: delete_ipo_regime.v2.2-draft2.ps1 -Project $($Script:ProjectRoot)"
+    Write-Ok "Delete with: delete_ipo_regime.ps1 -Project $($Script:ProjectRoot)"
     $Script:ProjectParentDone = $true
 }
 Resolve-ProjectQuestions
 Invoke-ProjectParent
 if ($Script:ProjectParentDone) { return }
+# Tenancy run (not the scenario-two parent): mint this tenancy's
+# GUID pair now - see Initialize-TenancyGuids above.
+Initialize-TenancyGuids
 
 # ---------------------------------------------------------------------------
-# Timestamps (bash: ISO-8601 'o' format and yyMMdd-HHmmss-ffffff, UTC)
+# Timestamps (bash: ISO-8601 'o' format and yyMMdd_HHmmss_ffffff, UTC; JSON snake_case underscores, Dbug 2026-12-21)
 # ---------------------------------------------------------------------------
 $TimestampIso = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.ffffffZ')
-$TimestampFile = (Get-Date).ToUniversalTime().ToString('yyMMdd-HHmmss-ffffff')
+$TimestampFile = (Get-Date).ToUniversalTime().ToString('yyMMdd_HHmmss_ffffff')
 $MachineName = $env:COMPUTERNAME
 
 # Install location was resolved by Resolve-Fork above (v2.2 fork).
@@ -2391,13 +3609,12 @@ $BugHubRuntimeRoot = Join-Path $BugHubRoot 'runtime'
 $BugHubArchiveRoot = Join-Path $BugHubRoot '.archive'
 $BugHubArchiveDownloadsRoot = Join-Path $BugHubArchiveRoot 'downloads'
 $BugHubSrcRoot = Join-Path $BugHubRoot 'src'
-$BugHubSrcConfigRoot = Join-Path $BugHubSrcRoot 'config'
 $BugHubSrcRoutesRoot = Join-Path $BugHubSrcRoot 'routes'
 $BugHubSrcArchiveRoot = Join-Path $BugHubSrcRoot '.archive'
 
 $MasterVaultPath = Join-Path $SecretsRoot 'bugworld_session_vault.json'
 $PublicRecordPath = Join-Path $SecretsRoot "bugworld_session_$TimestampFile.json"
-$JournalPath = Join-Path $SecretsArchiveRoot "ipo-regime-journal-$TimestampFile.json"
+$JournalPath = Join-Path $SecretsArchiveRoot "ipo_regime_journal_$TimestampFile.json"
 $GuidCaPointerPath = Join-Path $BugworldConfigRoot 'guid_ca.json'
 $IpoValidatorCaPath = Join-Path $ClientConfigRoot 'ata_state.json'
 $ClientProfilePath = Join-Path $ClientConfigRoot 'client_profile.json'
@@ -2420,7 +3637,7 @@ $RecordPtsConfigPath = Join-Path $BugHubRuntimeRoot 'record-pts.json'
 # ---------------------------------------------------------------------------
 # JSON ESCAPING (RUN 1 fix, 2026-12-09).
 #   A backslash inside JSON starts an escape, so a Windows path written
-#   raw into a JSON file is invalid: "C:\.bughub" contains "\.", which
+#   raw into a JSON file is invalid: "<system-drive>\.bughub" contains "\.", which
 #   is not a valid escape, and Node's JSON.parse fails with "Bad escaped
 #   character in JSON". The bash installer never meets this because its
 #   paths use forward slashes. The manifest and config.js already
@@ -2635,6 +3852,9 @@ function Write-Journal {
   "machine_name": "$MachineName",
   "dbug_root": "$DbugRootJson",
   "environment": "$Environment",
+  "bugworld_year": $($Script:BugworldYear),
+  "safety_lock": true,
+  "bug_switch": true,
   "protocol_version": "$ProtocolVersion",
   "client_user_name": "$UserNameJson",
   "fork_mode": "$($Script:ForkMode)", "pair_index": $PairIndexJson, "orchestrator_port": $($Script:OrchestratorPort), "ubi_port": $($Script:UbiPort),
@@ -2752,13 +3972,27 @@ Write-Host "  3. Build your servers path (the PTS) and start your server on port
 Write-Host 'It will not switch on peer mode, and it will not overwrite any file that already exists.'
 Write-Host ''
 
-Write-Host ''
-Write-Host 'One last check before anything is made. If you are happy with the plan above, type exactly this and press Enter:'
-Write-Host '    INITIALIZE IPO REGIME'
-Write-Host 'Anything else stops the script safely and changes nothing.'
-$confirmation = (Read-Host 'Type the words to go ahead').Trim()
-if ($confirmation -ne 'INITIALIZE IPO REGIME') {
-    Write-Fatal 'Those words did not match, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME'
+# RUN16 fix: exactly one typed confirmation per install run. The
+# scenario-two parent already asked it and passes -Confirmed to each
+# child tenancy; a child must never re-ask (shell parity: CONFIRMED
+# suppresses the prompt). Only a standalone/root run asks here.
+if (-not $Confirmed -and -not $ChildTenancy) {
+    Write-Host ''
+    Write-Host 'One last check before anything is made. If you are happy with the plan above, type exactly this and press Enter:'
+    Write-Host 'Anything else stops the script safely and changes nothing.'
+    if (-not (Confirm-TypedPhrase -Phrase 'INITIALIZE IPO REGIME')) {
+        Write-Fatal 'Those words did not match after 3 attempts, so nothing has been changed. If you meant to go ahead, run the installer again and type exactly: INITIALIZE IPO REGIME'
+    }
+}
+if (-not $ChildTenancy) {
+    $purgePorts = @()
+    foreach ($candidatePort in @(([int]$Script:UbiPort - 1), $Script:UbiPort, $Script:OrchestratorPort)) {
+        if ($candidatePort -gt 0) { $purgePorts += [int]$candidatePort }
+    }
+    if ($purgePorts.Count -eq 0) { $purgePorts = @(2004, 2005, 2026) }
+    if (-not (Invoke-BugworldPortPurge -NeededPorts $purgePorts)) {
+        Write-Fatal 'Scoped Bugworld port purge did not clear the ports this install needs. Nothing has been changed.'
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -2770,11 +4004,11 @@ if ($confirmation -ne 'INITIALIZE IPO REGIME') {
 #   sessions/{GUID_CA}/{ENV}/db     : (empty)
 #   sessions/{GUID_CA}/{ENV}/logs   : (empty)
 #   workspace/.secrets/             : bugworld_session_vault.json (A-06),
-#                                     bugworld_session_<timestamp>.json
-#   workspace/.secrets/.archive/    : ipo-regime-journal-<timestamp>.json
+#                                     bugworld_session_<YYMMDD_HHMMSS_ffffff>.json
+#   workspace/.secrets/.archive/    : ipo_regime_journal_<YYMMDD_HHMMSS_ffffff>.json
 #   NOTE: no channel/ tree is created (A-07, OPEN-05).
 #   DIFFERENCE FROM BASH (Douglas's ruling 2026-12-09 07:32 GMT): the
-#   IPO marker is ONE empty file only, at the GUID_CA config. The bash
+#   IPO marker is ONE file only (content {}), at the GUID_CA config. The bash
 #   installer writes it in BOTH session configs; this script does not
 #   create the GUID_BA copy at all.
 # ---------------------------------------------------------------------------
@@ -3079,26 +4313,38 @@ dHJpbmcoKX0pfSk7bG9nLnRleHRDb250ZW50PSdTdGF0dXM6ICcrcmVzLnN0YXR1cysnXG4nK2F3
 YWl0IHJlcy50ZXh0KCk7fWNhdGNoKGUpe2xvZy50ZXh0Q29udGVudD0nRXJyb3I6ICcrZS5tZXNz
 YWdlKydcbklzIHRoZSBkb21pbmFudCBCdWdodWIgT3JjaGVzdHJhdG9yIHJ1bm5pbmcgb24gcG9y
 dCA1MDI2Pyc7fX0KcmVuZGVyKCk7cG9sbEFsbCgpO3NldEludGVydmFsTXMoZG9jdW1lbnQuZ2V0
-RWxlbWVudEJ5SWQoJ2ludGVydmFsJykudmFsdWUpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+
+RWxlbWVudEJ5SWQoJ2ludGVydmFsJykudmFsdWUpOwo8L3NjcmlwdD4KPC9ib2R5Pgo8
+L2h0bWw+
 Cg==
 '@
 [System.IO.File]::WriteAllBytes($DashboardPath, [Convert]::FromBase64String(($DashboardB64 -replace '\s','')))
 
-# Per-project dashboard (PSP): values to runtime config; page generic.
+# Per-project dashboard (PSP + Option B): values to runtime config;
+# the relative sessions path to it is baked into the page.
 $DashName = Split-Path -Leaf (Split-Path -Parent $DbugRoot)
+# B07 relative triangle: index.html lives in EVERY pair's workspace
+# (memory-wall rule, Dbug forensic ruling 2026-12-21), so every
+# dashboard/tutorials page links beside itself. All hrefs relative
+# (PSP).
+$IndexHref = 'index.html'
 if ($PairIndex -eq 1) { $DashSibling = 'bugworld_project_1'; $DashHref = '../../bugworld_project_1/dbug/workspace/dashboard.html' }
-elseif ($PairIndex -gt 1) { $DashSibling = $script:ProjectName; $DashHref = '../../dbug/workspace/dashboard.html' }
+elseif ($PairIndex -gt 1) { $DashSibling = $script:ProjectName; $DashHref = '../../../dbug/workspace/dashboard.html' }
 else { $DashSibling = ''; $DashHref = '' }
 Write-RuntimeConfig -Name $DashName -SiblingName $DashSibling -SiblingHref $DashHref
 $DashHtml = [System.IO.File]::ReadAllText($DashboardPath)
 $runtimeCfgJs = "(function(){var r=window.BUGWORLD_RUNTIME||{};return {name:r.name||'Bugworld',role:r.role||'',orchestratorPort:r.orchestratorPort||0,ubiPort:r.ubiPort||0,uciPort:r.uciPort||0,dominantOrchestratorPort:r.dominantOrchestratorPort||r.orchestratorPort||0,siblingName:r.siblingName||'',siblingHref:r.siblingHref||''};})()"
 $DashHtml = [regex]::Replace($DashHtml, '/\*BUGWORLD_CONFIG_START\*/.*?/\*BUGWORLD_CONFIG_END\*/', $runtimeCfgJs.Replace('$', '$$'), 'Singleline')
-if ($DashHtml -notmatch 'config/bugworld-runtime\.js') {
-    $DashHtml = $DashHtml.Replace("<script>`n'use strict';", "<script src=`"config/bugworld-runtime.js`"></script>`n<script>`n'use strict';")
+$runtimeRelJs = "sessions/$GuidBA/$Environment/config/bugworld-runtime.js"
+$DashHtml = $DashHtml.Replace('config/bugworld-runtime.js', $runtimeRelJs)
+if ($DashHtml -notmatch [regex]::Escape($runtimeRelJs)) {
+    $DashHtml = $DashHtml.Replace("<script>`n'use strict';", "<script src=`"$runtimeRelJs`"></script>`n<script>`n'use strict';")
 }
 $DashHtml = $DashHtml.Replace('.bughub orchestrator, canonical (scenario two: 5026 dominant / 5126 subsidiary)', '.bughub orchestrator, canonical year port (scenario two: 50<yy> dominant / 51<yy> subsidiary, yy = Bugworld year ending)')
 $DashHtml = $DashHtml.Replace('Is the dominant Bughub Orchestrator running on port 5026?', 'Is the dominant Bughub Orchestrator running on its runtime-config port?')
-if ($DashHtml -notmatch 'index\.html') { $DashHtml = $DashHtml.Replace('</body>', '<p style="margin:1rem 0"><a href="index.html">BUGWORLD Index</a> &middot; <a href="tutorials.html">BUGWORLD Tutorials</a></p></body>') }
+$dashNav = ''
+if ($DashHtml -notmatch 'href="[^"]*index\.html"') { $dashNav += '<a href="' + $IndexHref + '">BUGWORLD Index</a>' }
+if ($DashHtml -notmatch 'href="tutorials\.html"') { if ($dashNav) { $dashNav += ' &middot; ' }; $dashNav += '<a href="tutorials.html">BUGWORLD Tutorials</a>' }
+if ($dashNav) { $DashHtml = $DashHtml.Replace('</body>', '<p style="margin:1rem 0">' + $dashNav + '</p></body>') }
 # Grade 0 panel (Dbug 2026-12-19, parity with .sh): per unelevated node
 # grade + running/not running probed live; Orchestrator service not graded.
 if ($DashHtml -notmatch 'grade0-panel') {
@@ -3119,9 +4365,9 @@ if ($DashHtml -notmatch 'grade0-panel') {
     $DashHtml = $DashHtml.Replace('</body>', $gradePanel + '</body>')
 }
 [System.IO.File]::WriteAllText($DashboardPath, $DashHtml)
-Write-Ok "Dashboard PSP-generic: ports/name/role from config/bugworld-runtime.js at runtime"
+Write-Ok "Dashboard: ports/name/role from $runtimeRelJs at runtime (Option B sessions path baked in)"
 Write-Ok "Dashboard written (per-project): $DashboardPath"
-Write-TutorialsPage -TutorialsPath (Join-Path $WorkspaceRoot 'tutorials.html')
+Write-TutorialsPage -TutorialsPath (Join-Path $WorkspaceRoot 'tutorials.html') -IndexHref $IndexHref
 
 Write-Section 'Writing the safety journal (a note of what this run did, so it can be undone if needed)'
 New-Item -ItemType Directory -Path (Split-Path -Parent $JournalPath) -Force | Out-Null
@@ -3129,10 +4375,12 @@ Write-Journal -Status 'in_progress' -BugHubCreated $BugHubCreated
 Write-Ok "Safety journal written: $JournalPath"
 
 Write-Section 'Making the locked vault for your secret codes, and the public record (which holds only your public tenancy code)'
-# Master vault, schema v2 (port of initialize_ipo_regime.ps1; filename A-06).
+# Master vault, schema v3 (Dbug 2026-12-21 evening: explicit
+# bugworld_year plus safety_lock/bug_switch Booleans, both true;
+# protocol_version retained for compatibility; no GUID_D/E/F yet).
 $VaultJson = @"
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "created_at": "$TimestampIso",
   "GUID_A": "$GuidA",
   "GUID_B": "$GuidB",
@@ -3140,6 +4388,9 @@ $VaultJson = @"
   "GUID_BA": "$GuidBA",
   "GUID_CA": "$GuidCA",
   "environment": "$Environment",
+  "bugworld_year": $($Script:BugworldYear),
+  "safety_lock": true,
+  "bug_switch": true,
   "protocol_version": "$ProtocolVersion",
   "client_user_name": "$UserNameJson",
   "client_profile_schema_version": 1,
@@ -3174,8 +4425,13 @@ Write-NewFile -Path $GuidCaPointerPath -Content $GuidCaJson
 
 # Peer-channel identity, schema v2 (port of initialize_ipo_regime.ps1).
 # Placed in the BA session config per the scaffold (A-07, OPEN-05).
-# listen_port 0 and peer_mode_enabled false: peer mode is disabled.
-# (Douglas's ruling 2026-12-09 07:25 GMT: listen_port 0 means nothing.)
+# listen_port is the real (DBPA-resolved) unelevated UBI port;
+# peer_mode_enabled false: peer mode is disabled. dbug_root is
+# RELATIVE (PSP, Dbug forensic ruling 2026-12-21): identity.json sits
+# in dbug\workspace\sessions\{GUID_BA}\{ENV}\config, so five levels
+# up (config, {ENV}, {GUID_BA}, sessions, workspace) is dbug itself.
+# No script reads identity dbug_root; the safety journal's dbug_root
+# is a separate record and is unchanged.
 $IdentityJson = @"
 {
   "schema_version": 2,
@@ -3184,9 +4440,9 @@ $IdentityJson = @"
   "guid_ca": "$GuidCA",
   "environment": "$Environment",
   "protocol_version": "$ProtocolVersion",
-  "dbug_root": "$DbugRootJson",
+  "dbug_root": "../../../../..",
   "listen_host": "127.0.0.1",
-  "listen_port": 0,
+  "listen_port": $($Script:UbiPort),
   "peer_mode_enabled": false,
   "created_at": "$TimestampIso",
   "updated_at": "$TimestampIso"
@@ -3194,7 +4450,7 @@ $IdentityJson = @"
 "@
 Write-NewFile -Path $IdentityPath -Content $IdentityJson
 
-Write-Section 'Making your profile and the empty checklist'
+Write-Section 'Making your profile and the checklist'
 # Client profile, schema v1 (port of initialize_ipo_regime.ps1).
 $ProfileJson = @"
 {
@@ -3212,12 +4468,14 @@ $ProfileJson = @"
 "@
 Write-NewFile -Path $ClientProfilePath -Content $ProfileJson
 
-# Empty IPO marker (port of initialize_ipo_regime.ps1: empty content).
-# ONE file only, at the GUID_CA config, per Douglas's ruling 2026-12-09
-# 07:32 GMT: its mere existence tells us we are in the IPO regime
-# phase; it is deleted later when we make the transition. The GUID_BA
-# copy the bash installer writes is NOT created here.
-Write-NewFile -Path $IpoValidatorCaPath -Content ''
+# IPO marker: ONE file only, at the GUID_CA config, per Douglas's
+# ruling 2026-12-09 07:32 GMT: its mere existence tells us we are in
+# the IPO regime phase; it is deleted later when we make the
+# transition. Content is {} (valid empty JSON object, Dbug forensic
+# ruling 2026-12-21 - no longer zero bytes; readers test existence
+# only). The GUID_BA copy the bash installer writes is NOT created
+# here.
+Write-NewFile -Path $IpoValidatorCaPath -Content '{}'
 Write-Ok "Done: your tenancy's folders, secret codes and profile are made. Next: the control service's folders and files."
 
 # ---------------------------------------------------------------------------
@@ -3229,7 +4487,7 @@ Write-Ok "Done: your tenancy's folders, secret codes and profile are made. Next:
 #   runtime/bugbase-schema.sql, runtime/initialize-bugbase.js,
 #   runtime/initialize-bugbase.json, runtime/seed-ipo-bootstrap-lease.js,
 #   runtime/record-pts.js, src/service.manifest.json, src/package.json,
-#   src/config/defaults.json, src/config.js, src/database.js, src/logger.js,
+#   src/config.js, src/database.js, src/logger.js,
 #   src/portAllocator.js, src/routes/*.js, src/serviceFactory.js, src/main.js
 #   NOTE: the scaffold says src/main.ts (OPEN-03); this draft writes
 #   JavaScript main.js and does not invent a TypeScript rewrite.
@@ -3244,7 +4502,6 @@ New-Directory $BugHubRuntimeRoot
 New-Directory $BugHubArchiveRoot
 New-Directory $BugHubArchiveDownloadsRoot
 New-Directory $BugHubSrcRoot
-New-Directory $BugHubSrcConfigRoot
 New-Directory $BugHubSrcRoutesRoot
 New-Directory $BugHubSrcArchiveRoot
 
@@ -3891,6 +5148,15 @@ if (-not (Test-Path -LiteralPath $BugHubDbPath)) {
 } else {
     Write-Warn "Database already exists: $BugHubDbPath"
 }
+# One-shot helper input cleanup (2026-12-21): initialize-bugbase.json
+# holds absolute paths and is only an input to the helper above, so
+# it is deleted once that step has succeeded (or was not needed). On
+# failure Write-Fatal exits first and the file remains for diagnosis;
+# a retry rewrites it fresh. Same rule for the seed/record-pts
+# inputs below. delete-in-progress.json is NOT one-shot installer
+# input: it is the delete marker supervise honours, semantics
+# unchanged.
+Remove-Item -LiteralPath $InitializerConfigPath -Force -ErrorAction SilentlyContinue
 
 Write-Section "Recording the bootstrap leases for UBI port $($Script:UbiPort) and UCI port $($Script:UbiPort - 1) (canonical 2004)"
 # The prior lease agreement for the UBI bootstrap port, hard-coded into
@@ -3917,7 +5183,8 @@ $SeedJson = @"
 Write-TextFile -Path $SeedConfigPath -Content $SeedJson -Restricted
 & node $SeedScriptPath $SeedConfigPath
 if ($LASTEXITCODE -ne 0) { Write-Fatal "The bootstrap lease for port $($Script:UbiPort) could not be recorded. Please look at the lines just above this message, then run the installer again. If it fails a second time, stop and ask for help." }
-Write-Ok "Bootstrap leases recorded for UBI port $($Script:UbiPort) and UCI port $($Script:UbiPort - 1)."
+Remove-Item -LiteralPath $SeedConfigPath -Force -ErrorAction SilentlyContinue
+Write-Ok "Bootstrap leases recorded for UBI port $($Script:UbiPort) and UCI port $($Script:UbiPort - 1) (one-shot seed input deleted)."
 
 # Session bugbase.db (scaffold: BA session db/ holds bugbase.db; OPEN-02).
 # Created with the same schema, WITHOUT a machine_registry row: this is a
@@ -3931,13 +5198,20 @@ if (-not (Test-Path -LiteralPath $SessionDbPath)) {
 } else {
     Write-Warn "Session database already exists: $SessionDbPath"
 }
+# Bugworld-fork state (Dbug 2026-12-21 evening): year + safety lock +
+# bug switch live on the Bugworld side, so a client reset cannot lose
+# them. Idempotent singleton row; initialize records both switches on.
+$BugworldStateJs = "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.argv[1]);const year=Number(process.argv[2]);db.exec('CREATE TABLE IF NOT EXISTS bugworld_state (id INTEGER PRIMARY KEY CHECK (id = 1), bugworld_year INTEGER NOT NULL, safety_lock INTEGER NOT NULL CHECK (safety_lock IN (0,1)), bug_switch INTEGER NOT NULL CHECK (bug_switch IN (0,1)), recorded_at TEXT NOT NULL)');const cols=db.prepare('PRAGMA table_info(bugworld_state)').all().map(r=>r.name);for(const [n,d] of [['bugworld_year','INTEGER NOT NULL DEFAULT 2026'],['safety_lock','INTEGER NOT NULL DEFAULT 1'],['bug_switch','INTEGER NOT NULL DEFAULT 1'],['recorded_at','TEXT NOT NULL DEFAULT \'\'']]){if(!cols.includes(n))db.exec('ALTER TABLE bugworld_state ADD COLUMN '+n+' '+d);}db.prepare('INSERT OR REPLACE INTO bugworld_state (id,bugworld_year,safety_lock,bug_switch,recorded_at) VALUES (1,?,1,1,?)').run(year,new Date().toISOString());db.close();"
+& node -e $BugworldStateJs $SessionDbPath $Script:BugworldYear
+if ($LASTEXITCODE -ne 0) { Write-Fatal "Bugworld state could not be recorded in $SessionDbPath." }
+Write-Ok "Bugworld state recorded (year $($Script:BugworldYear), safety_lock on, bug_switch on): $SessionDbPath"
 
 Write-Section "Writing the control service's description file"
 # service.manifest.json - port of build_bughub_orchestrator.ps1, adapted:
 # listen_port 19001 -> 2026 (A-01); entry "src/main.js" -> "main.js"
 # because the manifest sits in src/ in this layout (A-02).
 # WINDOWS PATH FIX (one of only two deviations from verbatim reuse): the
-# bash manifest hardcodes the database path as /home/hatch/.bughub/db/
+# bash manifest hardcodes the database path as <old-home>/.bughub/db/
 # bugbase.db (bash C-05). On Windows that path does not exist, so it is
 # replaced here with this run's real path (backslashes doubled, as JSON
 # requires). Everything else in the file is verbatim.
@@ -3950,7 +5224,7 @@ $ManifestJson = @'
   "entry": "main.js",
   "listen_host": "127.0.0.1",
   "listen_port": null,
-  "listen_port_source": "PSP cascade/runtime config: .bughub/config/bughub.json control.listen_port (dbug/workspace/config/bugworld-runtime.json ports.orchestrator)",
+  "listen_port_source": "PSP cascade/runtime config: .bughub/config/bughub.json control.listen_port (dbug/workspace/sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json ports.orchestrator)",
   "port_class": "machine_control_plane",
   "health_path": "/bughub/v1/health",
   "api_prefix": "/bughub/v1",
@@ -3986,28 +5260,23 @@ $PackageJson = @'
 '@
 Write-NewFile -Path (Join-Path $BugHubSrcRoot 'package.json') -Content $PackageJson
 
-Write-Section "Writing the control service's default settings"
-$DefaultsJson = @'
-{
-  "listen_host": "127.0.0.1",
-  "listen_port": null,
-  "listen_port_source": "PSP cascade/runtime config: .bughub/config/bughub.json control.listen_port",
-  "api_prefix": "/bughub/v1",
-  "secondary_lease_range_start": null,
-  "secondary_lease_range_end": null,
-  "allocation_modes": { "5x9": 45 },
-  "max_cells_per_instance": 5,
-  "cell_tens_digits_downward": [9,8,7,6,5],
-  "usable_ports_per_cell": 9
+# defaults.json removed (Dbug 2026-12-21 evening): it was a stale
+# duplicate; only allocation_modes was read, now derived in config.js
+# from portAllocator constants. Remove a stale copy left by an
+# old-layout install, and src/config only if it is then empty.
+$StaleDefaultsPath = Join-Path $BugHubSrcRoot 'config\defaults.json'
+if (Test-Path -LiteralPath $StaleDefaultsPath) {
+    Remove-Item -LiteralPath $StaleDefaultsPath -Force
+    Write-Ok 'Stale src/config/defaults.json removed (allocation_modes now derived from portAllocator constants).'
 }
-'@
-Write-NewFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
-# PSP defaults are generic; rewritten fresh so no stale port survives.
-Write-TextFile -Path (Join-Path $BugHubSrcConfigRoot 'defaults.json') -Content $DefaultsJson
+$StaleSrcConfigRoot = Join-Path $BugHubSrcRoot 'config'
+if ((Test-Path -LiteralPath $StaleSrcConfigRoot) -and -not (Get-ChildItem -LiteralPath $StaleSrcConfigRoot -Force)) {
+    Remove-Item -LiteralPath $StaleSrcConfigRoot -Force
+}
 
 Write-Section "Writing the control service's settings reader"
 # WINDOWS PATH FIX (the second of only two deviations from verbatim
-# reuse): config.js falls back to '/home/hatch/.bughub' when the
+# reuse): config.js falls back to '<old-home>/.bughub' when the
 # BUGHUB_ROOT environment variable is not set. That fallback is replaced
 # here with this run's real root (backslashes doubled, as JavaScript
 # requires inside a single-quoted string). The installer also sets
@@ -4019,6 +5288,7 @@ $ConfigJs = @'
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { ALLOCATION_MODE, MAX_SERVICES_PER_INSTANCE } = require('./portAllocator');
 
 function readJsonFile(filePath) {
     if (!fs.existsSync(filePath)) {
@@ -4032,18 +5302,66 @@ function readJsonFile(filePath) {
 // generic. The .bughub root is derived from this file's own location
 // (src/config.js -> ../) unless BUGHUB_ROOT overrides; GUID_BA / ENV /
 // GUID_CA / Bugworld year come from the runtime config beside it
-// (../dbug/workspace/config/bugworld-runtime.json) cross-checked by
+// (../dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+// bugworld_runtime.json; Option B, Dbug 2026-12-21 - no
+// dbug/workspace/config directory) cross-checked by
 // cascade: secrets-file presence (existence only) ->
 // sessions/<GUID_BA>/<ENV>/config/guid_ca.json ->
 // sessions/<GUID_CA>/<ENV>/config/ata_state.json existence. A copy
 // transplanted into another Bugworld resolves that Bugworld's values.
+function findRuntime(workspace, hint) {
+  // Option B (Dbug 2026-12-21): authoritative runtime config lives at
+  // sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+  // dbug/workspace/config directory. A reader that does not know
+  // GUID_BA scans sessions/*/*/config/, preferring a hint match
+  // (own guid base, or this pair's Orchestrator port), then the
+  // newest file (a repair writes a fresh session). The pre-Option-B
+  // workspace/config location is a read-only legacy fallback.
+  hint = hint || {};
+  if (hint.beside) {
+    // bugworld-runtime.json is the legacy pre-rename name (read-only).
+    const beside = readJsonFile(path.join(hint.beside, 'bugworld_runtime.json'))
+      || readJsonFile(path.join(hint.beside, 'bugworld-runtime.json'));
+    if (beside) return beside;
+  }
+  const sessions = path.join(workspace, 'sessions');
+  const cands = [];
+  if (fs.existsSync(sessions)) {
+    for (const b of fs.readdirSync(sessions)) {
+      const bDir = path.join(sessions, b);
+      let envs = [];
+      try { if (!fs.statSync(bDir).isDirectory()) continue; envs = fs.readdirSync(bDir); } catch (e) { continue; }
+      for (const e of envs) {
+        // Legacy pre-rename name included read-only for old installs.
+        for (const name of ['bugworld_runtime.json', 'bugworld-runtime.json']) {
+          const p = path.join(bDir, e, 'config', name);
+          const data = readJsonFile(p);
+          if (data) { let m = 0; try { m = fs.statSync(p).mtimeMs; } catch (err) {} cands.push({ p, data, m }); }
+        }
+      }
+    }
+  }
+  if (cands.length) {
+    for (const c of cands) {
+      if (hint.base && (c.data.guid_ba === hint.base || c.data.guid_ca === hint.base)
+          && (!hint.env || String(c.data.env) === String(hint.env))) return c.data;
+      if (hint.orchPort && c.data.ports && Number(c.data.ports.orchestrator) === Number(hint.orchPort)) return c.data;
+    }
+    cands.sort((a, b) => a.m - b.m);
+    return cands[cands.length - 1].data;
+  }
+  // Legacy pre-Option-B location + pre-rename name (read-only).
+  return readJsonFile(path.join(workspace, 'config', 'bugworld-runtime.json')) || {};
+}
 function pspCascade(bughubRoot) {
     const pairRoot = path.dirname(bughubRoot);
     const workspace = path.join(pairRoot, 'dbug', 'workspace');
     const secretsPresent = fs.existsSync(path.join(
         workspace, '.secrets', 'bugworld_session_vault.json'));
-    const runtime = readJsonFile(path.join(
-        workspace, 'config', 'bugworld-runtime.json')) || {};
+    const machine = readJsonFile(path.join(
+        bughubRoot, 'config', 'bughub.json')) || {};
+    const runtime = findRuntime(workspace, {
+        orchPort: machine.control && machine.control.listen_port });
     // Runtime config first (RUN4 repair fix: stale sessions may remain).
     let guidBa = runtime.guid_ba || null, env = runtime.env || null, guidCa = runtime.guid_ca || null;
     const sessions = path.join(workspace, 'sessions');
@@ -4076,10 +5394,6 @@ function resolveConfig() {
         throw new Error(`BUGHUB machine configuration not found: ${configPath}`);
     }
 
-    const serviceRoot = path.join(bughubRoot, 'src');
-    const defaultsPath = path.join(serviceRoot, 'config', 'defaults.json');
-    const serviceDefaults = readJsonFile(defaultsPath) || {};
-
     const databasePath = path.join(bughubRoot, 'db', 'bugbase.db');
 
     if (!fs.existsSync(databasePath)) {
@@ -4104,7 +5418,7 @@ function resolveConfig() {
         orchestratorPort: machineConfig.control.listen_port,
         secondaryLeaseRangeStart: null,
         secondaryLeaseRangeEnd: null,
-        allocationModes: serviceDefaults.allocation_modes || {},
+        allocationModes: { [ALLOCATION_MODE]: MAX_SERVICES_PER_INSTANCE },
         psp,
         guidBa: psp.guidBa, guidCa: psp.guidCa, env: psp.env,
         bugworldYear: psp.bugworldYear,
@@ -4118,7 +5432,7 @@ module.exports = {
 };
 '@
 # PSP: no absolute path written into config.js; it derives its root.
-Write-NewFile -Path (Join-Path $BugHubSrcRoot 'config.js') -Content $ConfigJs
+Write-TextFile -Path (Join-Path $BugHubSrcRoot 'config.js') -Content $ConfigJs
 
 Write-Section "Writing the control service's database file"
 $DatabaseJs = @'
@@ -4208,6 +5522,50 @@ $AllocatorJs = @'
 'use strict';
 
 /*
+ * portAllocator.js -- NEW v2.2 allocator (Dbug ruling 2026-12-20).
+ * Merged 2026-12-20 (Dbug approval): M Pro amended allocator
+ * (header, bugswitch-control, year range to 2049,
+ * topOrchestratorPort/cellsForProject helpers) merged with the
+ * Muse Productions scan-cache exclusions (Edge/Chrome/VS Code
+ * AppData, B09) and scan root-stats/unknown_truncated handling
+ * from the PS1-embedded copy. Existing lease API unchanged.
+ *
+ * CELL MAP -- five lease cells per project, 45 usable ports each.
+ * Project n (bugworld_project_0 .. bugworld_project_9) owns the
+ * hundred-block 5000+100n .. 5099+100n. Lease cells (endings):
+ *   50-59, 60-69, 70-79, 80-89, 90-99
+ * leased downward 90s first. The 0-ending port of each cell
+ * (x50, x60, x70, x80, x90) is emergency reserve, never allocated,
+ * leaving 9 usable ports per cell, 45 per project.
+ *   bugworld_project_0: 5050-5099 cells in block 5000-5099
+ *   bugworld_project_1: 5150-5199 cells in block 5100-5199
+ *   ... through ...
+ *   bugworld_project_9: 5950-5999 cells in block 5900-5999
+ * Endings 00-49 of each block are never leased as cells: UCI x04,
+ * UBI x05 and the Orchestrator year ending live there.
+ *
+ * TOP-SENIORITY ORCHESTRATOR -- yearly port = Bugworld year:
+ * 2026..2049 (topOrchestratorPort). Bugworld years turn at the
+ * precise Chinese New Year new-moon moment, not 1 January;
+ * 2026 -> 2027 at 2027-02-06T15:56:07.253000Z (canonical;
+ * exact root-find .253204Z, rounded by Dbug ruling 2026-12-19).
+ * Subsidiary Orchestrators mirror the year ending in their block
+ * (5026/5126/... in 2026). Endings 26-49 stay clear of the lease
+ * cells above, which is why cells start at ending 50.
+ *
+ * PRINCIPLES: PTL Please Tread Lightly; RUP Respect Unknown
+ * Processes; PSP Portable Services Principle. This allocator
+ * never terminates unrelated/unknown processes.
+ *
+ * DBPA (Deterministic Bump Port Allocation) scope, Dbug
+ * 2026-12-20: if our own canonical port is bound by a stale
+ * process we instigated, purge that holder first and bind the
+ * canonical port where it is expected -- do not reflexively bump
+ * 2005 -> 12005. DBPA +10,000 is for foreign/unresolvable
+ * collisions. (Purging is the installer's job, not this file's.)
+ */
+
+/*
  * DRAFT v2.2 -- pre-foundation -- Bugworld 2026 -- NOT LOCKED.
  * Hard-lock date: 2026-12-22. Do not deploy over the running
  * .bughub/src/portAllocator.js without Dbug Pro's approval.
@@ -4238,7 +5596,7 @@ $AllocatorJs = @'
  *   2026...2031 organisations exist; in Bugworld 2027 the ending
  *   becomes 27, not 26 -- hence working down, away from the years).
  *   Worked example, pair 2 (5105/5126): cells 5190-5199, 5180-5189,
- *   5170-5179, 5160-5169, 5150-5159, 5140-5149, in that order.
+ *   5170-5179, 5160-5169, 5150-5159, in that order.
  *   That's it; don't give any more.
  * - Five cells = 50 ports, 45 usable once the five reserved
  *   0-ending ports are excluded.
@@ -4308,7 +5666,7 @@ const SCENARIO_TWO_MAX_INSTANCES = 10;
 const SERIES_START = 5000;
 const SERIES_END = 5999;
 const UBI_BASE_PORT = 5005;
-const ORCHESTRATOR_BASE_PORT = 5026;
+const ORCHESTRATOR_BASE_PORT = 5026; // derived: 5000 + Bugworld year ending
 const PAIR_STEP = 100;
 const CELL_TENS_DIGITS_DOWNWARD = [9, 8, 7, 6, 5]; // five cells, endings 90-99 down to 50-59
 const MAX_CELLS_PER_INSTANCE = CELL_TENS_DIGITS_DOWNWARD.length; // five
@@ -4341,7 +5699,7 @@ const CANONICAL_SERVICES = [
     { name: 'ubi', root_port: 2005 },
     { name: 'script-writer', root_port: 2006 },
     { name: 'peer-api', root_port: 2007 },
-    { name: 'bug-switch-control', root_port: 2008 },
+    { name: 'bugswitch-control', root_port: 2008 },
     { name: 'first-foundation', root_port: 2009 },
     { name: 'emergency-reserve-2010', root_port: 2010, emergency_reserve: true },
     { name: 'theia-blueprint', root_port: 2011 },
@@ -4363,9 +5721,9 @@ function orchestratorEndingForYear(bugworldYear) {
         ? DEFAULT_BUGWORLD_YEAR
         : bugworldYear;
 
-    if (!Number.isInteger(year) || year < 2026 || year > 2031) {
+    if (!Number.isInteger(year) || year < 2026 || year > 2049) {
         throw new RangeError(
-            `bugworld_year must be an integer between 2026 and 2031: ${year}`
+            `bugworld_year must be an integer between 2026 and 2049: ${year}`
         );
     }
 
@@ -4450,9 +5808,9 @@ function isEmergencyReservePort(port) {
 }
 
 /*
- * The six leasable cells of a pair's hundred-block, in lease order:
- * working down from the top, tens digit 9 first, 4 last. Cells with
- * tens digit 0-3 are never leased; the year endings 26-31 live there.
+ * The five leasable cells of a pair's hundred-block, in lease order:
+ * working down from the top, tens digit 9 first, 5 last. Cells with
+ * tens digit 0-4 are never leased; year endings 26-49 live there.
  */
 function cellsForPair(pairIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
     const pair = siblingPairPorts(pairIndex, bugworldYear);
@@ -4647,7 +6005,17 @@ function declaredDominanceClaim(declared) {
 const SCAN_EXCLUDED_ABS = new Set(['/proc', '/sys', '/dev', '/run',
     '/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc', '/snap', '/boot']);
 const SCAN_EXCLUDED_NAMES = new Set(['node_modules', '.git', 'target',
-    '.cache', '__pycache__', '.secrets', '.bughub', 'dbug']);
+    '.cache', '__pycache__', '.secrets', '.bughub', 'dbug',
+    // B09: browser/editor cache trees (RUN7) - blind crawl only;
+    // position checks and explicit paths are never excluded.
+    'user data', '.vscode', 'appdata', 'code cache', 'gpucache',
+    'cache_storage', 'service worker', 'cacheddata', 'crashpad',
+    '.theia-ide', '.theia', 'site-packages', 'dist-packages',
+    'accountpictures', '.venv', 'venv', '.nuget', '.m2',
+    '.gradle', '.cargo', '.rustup', '.npm', '.yarn',
+    'globalstorage', 'workspacestorage',
+    'windows', 'program files', 'program files (x86)', 'programdata',
+    '$recycle.bin', 'system volume information', 'recovery']);
 const SCAN_NODE_TYPES = ['agent', 'alias', 'id', 'openid', 'superid'];
 
 function scanIsDir(candidate) {
@@ -4685,15 +6053,22 @@ function scanMachineHierarchy(options = {}) {
     let truncated = false;
     const candidates = [];
 
+    const rootStats = [];
     for (const root of roots) {
-        const stack = [[root, 0, false]];
-        while (stack.length > 0) {
+        const rootStarted = Date.now();
+        const rootVisited0 = visited;
+        const rootExcluded0 = excluded;
+        const rootPerm0 = permissionErrors;
+        let rootTruncated = false;
+        const stack = [[root, 0, false]]; let stackHead = 0;
+        while (stackHead < stack.length) {
             if (visited >= maxEntries
                 || (Date.now() - started) / 1000 > maxSeconds) {
                 truncated = true;
+                rootTruncated = true;
                 break;
             }
-            let [folder, depth, suppressed] = stack.pop();
+            let [folder, depth, suppressed] = stack[stackHead++];
             visited += 1;
             if (verifiedPair(folder)) {
                 const inner = path.join(folder, 'bugworld_project_1');
@@ -4715,19 +6090,41 @@ function scanMachineHierarchy(options = {}) {
                 permissionErrors += 1;
                 continue;
             }
+            entries.sort((a, b) => {
+                const prio = n => n.toLowerCase().startsWith('bugworld') ? 0
+                    : n.toLowerCase().startsWith('dbug') ? 1 : 2;
+                return prio(a.name) - prio(b.name)
+                    || a.name.localeCompare(b.name);
+            });
+            let examined = 0;
             for (const entry of entries) {
+                examined += 1;
+                if (examined % 128 === 0
+                    && (Date.now() - started) / 1000 > maxSeconds) {
+                    truncated = true; rootTruncated = true; break;
+                }
+                const lname = entry.name.toLowerCase();
+                if (SCAN_EXCLUDED_NAMES.has(lname)
+                    || lname.startsWith('python3')
+                    || lname.startsWith('python-')) {
+                    excluded += 1;
+                    continue;
+                }
                 if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
                 const child = path.join(folder, entry.name);
-                if (SCAN_EXCLUDED_ABS.has(child)
-                    || SCAN_EXCLUDED_NAMES.has(entry.name)) {
+                if (SCAN_EXCLUDED_ABS.has(child)) {
                     excluded += 1;
                     continue;
                 }
                 stack.push([child, depth + 1, suppressed]);
             }
         }
+        rootStats.push({ root, visited: visited - rootVisited0,
+            permission_errors: permissionErrors - rootPerm0,
+            excluded: excluded - rootExcluded0,
+            truncated: rootTruncated,
+            elapsed_seconds: (Date.now() - rootStarted) / 1000 });
     }
-
     const unique = [...new Map(candidates.map(c => [c.path, c])).values()];
     const rootPairs = unique.filter(c => c.kind === 'root_pair');
     const outers = unique.filter(c => c.kind === 'scenario_two_outer');
@@ -4739,6 +6136,9 @@ function scanMachineHierarchy(options = {}) {
         topKind = 'scenario_two_outer'; topPath = outers[0].path;
     } else if (outers.length > 1) {
         topKind = 'ambiguous_multiple';
+    } else if (truncated) {
+        // B09: truncated means unknown beyond the bound, never 'none'.
+        topKind = 'unknown_truncated';
     }
     return {
         top_kind: topKind,
@@ -4750,6 +6150,7 @@ function scanMachineHierarchy(options = {}) {
             excluded,
             truncated,
             elapsed_seconds: (Date.now() - started) / 1000,
+            root_stats: rootStats,
             roots,
             bounds: { max_seconds: maxSeconds, max_entries: maxEntries,
                 max_depth: maxDepth }
@@ -6756,6 +8157,38 @@ function createPortAllocator(database, config, logger) {
     };
 }
 
+const TOP_ORCHESTRATOR_FIRST_YEAR = 2026;
+const TOP_ORCHESTRATOR_LAST_YEAR = 2049;
+
+/* Yearly port of the top-seniority .bughub Orchestrator: the
+ * Bugworld year itself, 2026..2049. Years turn at the Chinese
+ * New Year new moon (2026->2027 canonical 2027-02-06T15:56:07.253000Z;
+ * exact root-find .253204Z). */
+function topOrchestratorPort(bugworldYear) {
+    if (!Number.isInteger(bugworldYear)
+        || bugworldYear < TOP_ORCHESTRATOR_FIRST_YEAR
+        || bugworldYear > TOP_ORCHESTRATOR_LAST_YEAR) {
+        throw new RangeError(
+            `bugworld_year must be an integer between ${TOP_ORCHESTRATOR_FIRST_YEAR} and ${TOP_ORCHESTRATOR_LAST_YEAR}: ${bugworldYear}`
+        );
+    }
+    return bugworldYear;
+}
+
+/* Five lease cells for bugworld_project_<projectIndex>, 0..9.
+ * Project 0 is pair_index 1 (block 5000), project 9 pair 10. */
+function cellsForProject(projectIndex, bugworldYear = DEFAULT_BUGWORLD_YEAR) {
+    if (!Number.isInteger(projectIndex) || projectIndex < 0 || projectIndex > 9) {
+        throw new RangeError(`project_index must be an integer between 0 and 9: ${projectIndex}`);
+    }
+    return cellsForPair(projectIndex + 1, bugworldYear).map(cell => ({
+        project_index: projectIndex,
+        project_name: `bugworld_project_${projectIndex}`,
+        ...cell
+    }));
+}
+
+
 module.exports = {
     createPortAllocator,
     CELL_SIZE,
@@ -6763,6 +8196,7 @@ module.exports = {
     MAX_PAIRS,
     MAX_CELLS_PER_INSTANCE,
     MAX_SERVICES_PER_INSTANCE,
+    ALLOCATION_MODE,
     ALLOCATION_STRATEGY,
     DEFAULT_BUGWORLD_YEAR,
     CANONICAL_SERVICES,
@@ -6776,6 +8210,8 @@ module.exports = {
     isReservedSiblingPort,
     isEmergencyReservePort,
     cellsForPair,
+    topOrchestratorPort,
+    cellsForProject,
     usablePortsInCell,
     isLeasableCellPort,
     dbpaSequence,
@@ -7708,7 +9144,7 @@ if ($OrchDraftDir -and (Test-Path -LiteralPath (Join-Path $OrchDraftDir 'portAll
     Copy-Item -LiteralPath (Join-Path $OrchDraftDir 'portAllocator.v2.2-draft.js') -Destination $allocatorPath -Force
     $allocatorText = [System.IO.File]::ReadAllText($allocatorPath)
     $allocatorBase = 5000 + $Script:OrchYearEnding
-    $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
+    $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;( // derived:[^\r\n]*)?', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
     [System.IO.File]::WriteAllText($allocatorPath, $allocatorText, (New-Object System.Text.UTF8Encoding($false)))
     foreach ($pair in @(
         @('database.v2.2-draft.js', (Join-Path $BugHubSrcRoot 'database.js')),
@@ -7724,10 +9160,10 @@ if ($OrchDraftDir -and (Test-Path -LiteralPath (Join-Path $OrchDraftDir 'portAll
     if (Test-Path -LiteralPath $allocatorPath) {
         $allocatorText = [System.IO.File]::ReadAllText($allocatorPath)
         $allocatorBase = 5000 + $Script:OrchYearEnding
-        $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
+        $allocatorText = $allocatorText -replace 'const ORCHESTRATOR_BASE_PORT = \d+;( // derived:[^\r\n]*)?', "const ORCHESTRATOR_BASE_PORT = $allocatorBase; // derived: 5000 + Bugworld year ending"
         [System.IO.File]::WriteAllText($allocatorPath, $allocatorText, (New-Object System.Text.UTF8Encoding($false)))
     }
-    Write-Ok 'portAllocator: real v2.2 allocator embedded in this script used (five downward cells, bugbase.db leases); no overlay beside script needed.'
+    Write-Ok 'portAllocator: real v2.2 allocator embedded in this script used (five lease cells (endings 50-99), bugbase.db leases); no overlay beside script needed.'
 }
 
 # ---------------------------------------------------------------------------
@@ -7806,6 +9242,7 @@ if (-not $OrchestratorStarted) {
     Write-Fatal "The control service started but did not answer within 30 seconds. Its logs are at $OrchestratorLog and $OrchestratorErrorLog - please look at the last lines of those files. If you cannot see the problem, stop and ask for help."
 }
 Write-Ok "The control service answers: http://127.0.0.1:$($Script:OrchestratorPort)/bughub/v1/health"
+Update-PidFileFromListener -PidFile $OrchestratorPidFile -Port ([int]$Script:OrchestratorPort) -Label 'Orchestrator'
 Write-Info "Next: building your server's path."
 
 }
@@ -7824,15 +9261,19 @@ Write-Info "Next: building your server's path."
 #   directory below and the node_pts classification always agree.
 # ---------------------------------------------------------------------------
 Write-Section "Step 5 of 6 - Building your servers' paths (the PTS for unelevated UBI and unelevated UCI)"
-# Deterministic PTS for BOTH unelevated nodes (Grade 0, Dbug 2026-12-19):
-# dbug\<type>\<base_name>\<ENV>\<char-dirs>\<derived_pair>\mcp\server.py
-# UBI from GUID_BA, UCI from GUID_CA. OCCR/ZTTD as in the .sh.
+# Deterministic PTS for BOTH unelevated nodes (Grade 0, Dbug 2026-12-19;
+# memory-wall correction 2026-12-21 21:09-21:13 GMT):
+# dbug\<type>\{GUID_BA}\<ENV>\<base code_name char-dirs>\<derived_pair>\
+# mcp\server.py. Wall ALWAYS GUID_BA/ENV; UBI base GUID_BA, UCI base
+# GUID_CA (never the wall; sole exception workspace/sessions fork).
+# OCCR counts base_name (11 odd -> append '-', code_name 12, derived
+# pair last base char + '-'). OCCR/ZTTD as in the .sh.
 function Build-PtsPath {
     param([string]$BaseName, [string]$NodeType)
     if ($BaseName.Length % 2 -eq 1) { $codeName = $BaseName + '-' } else { $codeName = $BaseName }
     $path = $DbugRoot
     $path = Join-Path $path $NodeType
-    $path = Join-Path $path $BaseName
+    $path = Join-Path $path $GuidBA
     $path = Join-Path $path $Environment
     foreach ($ch in $codeName.ToCharArray()) { $path = Join-Path $path $ch }
     $path = Join-Path $path $codeName.Substring($codeName.Length - 2, 2)
@@ -7866,6 +9307,7 @@ $RecordPtsJson = @"
 Write-TextFile -Path $RecordPtsConfigPath -Content $RecordPtsJson -Restricted
 & node $RecordPtsScriptPath $RecordPtsConfigPath
 if ($LASTEXITCODE -ne 0) { Write-Fatal 'Your UBI server''s path could not be recorded. Please look at the lines just above this message, then run the installer again.' }
+Remove-Item -LiteralPath $RecordPtsConfigPath -Force -ErrorAction SilentlyContinue
 $RecordPtsUciConfigPath = Join-Path $BugHubRuntimeRoot 'record-pts-uci.json'
 $RecordPtsUciJson = @"
 {
@@ -7884,6 +9326,7 @@ $RecordPtsUciJson = @"
 Write-TextFile -Path $RecordPtsUciConfigPath -Content $RecordPtsUciJson -Restricted
 & node $RecordPtsScriptPath $RecordPtsUciConfigPath
 if ($LASTEXITCODE -ne 0) { Write-Fatal 'Your UCI server''s path could not be recorded. Please look at the lines just above this message, then run the installer again.' }
+Remove-Item -LiteralPath $RecordPtsUciConfigPath -Force -ErrorAction SilentlyContinue
 Record-Grade0 -Node 'UBI' -Grade '0' -Evidence 'registered: unelevated node row created in client bugbase (Grade 0)'
 Record-Grade0 -Node 'UCI' -Grade '0' -Evidence 'registered: unelevated node row created in client bugbase (Grade 0)'
 Write-Ok "Grade 0 registered: UNELEVATED_UBI and UNELEVATED_UCI rows in client bugbase $ClientDbPath"
@@ -7912,9 +9355,8 @@ $ServerPy = @'
 #!/usr/bin/env python3
 """UNELEVATED_UBI server.
 
-Adapted from the real server.py at
-C:\\dbug\\team\\8nrFLQ2s1Yp\\0\\000000\\dsa_1\\mcp\\server.py
-(the dsa_1 node server, uploaded by Douglas 2026-12-07).
+Adapted from the real dsa_1 node server.py
+(uploaded by Douglas 2026-12-07; no install path is baked in - PSP).
 
 PROTOCOL (in plain words): dual protocol on one port (2026-12-18).
 Legacy: plain TCP, each message a JSON object with a 4-byte big-endian
@@ -7974,6 +9416,7 @@ OPEN (not decided):
   BUGWORLD_HOST=0.0.0.0 as the docker-compose.mcp.yml files do:
   UNVERIFIED.
 """
+import glob
 import json
 import os
 import signal
@@ -8000,7 +9443,9 @@ LISTEN_HOST = "127.0.0.1"
 # GUID_CA from the Bugworld config sessions/<GUID_BA>/<ENV>/config/
 # guid_ca.json; client config sessions/<GUID_CA>/<ENV>/config with
 # ata_state.json existence check; year/ports/types from
-# dbug/workspace/config/bugworld-runtime.json. Its own role (UBI vs
+# dbug/workspace/sessions/<GUID_BA>/<ENV>/config/
+# bugworld_runtime.json (Option B, Dbug 2026-12-21: no
+# dbug/workspace/config directory). Its own role (UBI vs
 # UCI) comes from its own memory-wall segment <type>/<base>/<ENV>:
 # base == GUID_BA -> UBI, base == GUID_CA -> UCI. Transplanted into
 # another Bugworld, it binds that Bugworld's port for its node.
@@ -8010,6 +9455,46 @@ def _psp_read_json(path):
             return json.load(fh)
     except Exception:
         return None
+
+
+def _find_runtime(workspace, own_base=None, own_env=None, beside=None):
+    """Option B (Dbug 2026-12-21): authoritative runtime config lives at
+    sessions/<GUID_BA>/<ENV>/config/bugworld_runtime.json; there is no
+    dbug/workspace/config directory. A reader that does not know
+    GUID_BA scans sessions/*/*/config/, preferring a guid match for
+    its own memory-wall base, then the newest file (a repair writes a
+    fresh session, so newest is current; older sessions may be stale).
+    The pre-Option-B workspace/config location is a read-only legacy
+    fallback so old installs remain readable/deletable."""
+    if beside:
+        # bugworld-runtime.json is the legacy pre-rename name
+        # (read-only fallback for old installs).
+        for _name in ("bugworld_runtime.json",
+                      "bugworld-runtime.json"):
+            data = _psp_read_json(os.path.join(beside, _name))
+            if isinstance(data, dict) and data:
+                return data
+    cands = []
+    # Legacy pre-rename name included read-only for old installs.
+    for _name in ("bugworld_runtime.json",
+                  "bugworld-runtime.json"):
+        for path in glob.glob(os.path.join(
+                workspace, "sessions", "*", "*", "config", _name)):
+            data = _psp_read_json(path)
+            if isinstance(data, dict) and data:
+                cands.append((path, data))
+    if cands:
+        if own_base:
+            for path, data in cands:
+                if own_base in (data.get("guid_ba"), data.get("guid_ca")) \
+                        and (not own_env
+                             or str(data.get("env")) == str(own_env)):
+                    return data
+        cands.sort(key=lambda item: os.path.getmtime(item[0]))
+        return cands[-1][1]
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    return _psp_read_json(os.path.join(
+        workspace, "config", "bugworld-runtime.json")) or {}
 
 
 def psp_resolve():
@@ -8028,8 +9513,17 @@ def psp_resolve():
     workspace = os.path.join(pair, "dbug", "workspace")
     secrets_present = os.path.isfile(os.path.join(
         workspace, ".secrets", "bugworld_session_vault.json"))
-    runtime = _psp_read_json(os.path.join(
-        workspace, "config", "bugworld-runtime.json")) or {}
+    # Own memory-wall segment first: wall is always GUID_BA/ENV
+    # (Dbug 2026-12-21), hinting this pair's runtime config. Old
+    # pre-correction UCI trees hint GUID_CA and still match.
+    here_parts = here.split(os.sep)
+    hint_base = hint_env = None
+    if "dbug" in here_parts:
+        i = len(here_parts) - 1 - here_parts[::-1].index("dbug")
+        if len(here_parts) > i + 3:
+            hint_base, hint_env = here_parts[i + 2], here_parts[i + 3]
+    runtime = _find_runtime(workspace, own_base=hint_base,
+                            own_env=hint_env)
     # Runtime config first (RUN4 repair fix: stale sessions from a
     # previous install remain, and picking the first guid_ca.json
     # made a repaired UCI resolve as UBI on the UBI port).
@@ -8055,13 +9549,28 @@ def psp_resolve():
     ata_present = bool(ca and env is not None and os.path.isfile(
         os.path.join(workspace, "sessions", ca, str(env), "config",
                      "ata_state.json")))
-    # Own memory-wall segment: .../dbug/<type>/<base>/<ENV>/.../mcp/
+    # Own PTS: .../dbug/<type>/{GUID_BA}/<ENV>/<base code_name
+    # char-dirs>/<derived>/mcp/ (wall always GUID_BA, Dbug
+    # 2026-12-21; pre-correction UCI wall was GUID_CA). Role comes
+    # from whose code_name the character breakup spells.
     parts = here.split(os.sep)
-    own_base = own_type = own_env = None
+    own_base = own_type = own_env = own_wall = None
+    own_code = ""
     if "dbug" in parts:
         i = len(parts) - 1 - parts[::-1].index("dbug")
         if len(parts) > i + 3:
-            own_type, own_base, own_env = parts[i + 1], parts[i + 2], parts[i + 3]
+            own_type, own_wall, own_env = parts[i + 1], parts[i + 2], parts[i + 3]
+            own_code = "".join(parts[i + 4:-2]) if len(parts) > i + 5 else ""
+    def _code(base_name):
+        return base_name + "-" if base_name and len(base_name) % 2 == 1 else (base_name or "")
+    if own_code and ca and own_code == _code(ca):
+        own_base = ca
+    elif own_code and ba and own_code == _code(ba):
+        own_base = ba
+    elif own_wall and own_wall == ca:
+        own_base = ca  # pre-correction UCI tree
+    else:
+        own_base = ba
     role = os.environ.get("BUGWORLD_NODE_ROLE")
     if not role:
         role = "UCI" if (own_base and own_base == ca) else "UBI"
@@ -8635,6 +10144,7 @@ try {
     Write-Fatal "Your server is running, but the control service cannot be reached. The control service may have stopped. Please check its logs at $OrchestratorLog and $OrchestratorErrorLog, then run the installer again. If it fails again, stop and ask for help."
 }
 Write-Ok "The control service answers at $($Script:OrchestratorPort)"
+Update-PidFileFromListener -PidFile $UbiPidFile -Port ([int]$UbiBoundPort) -Label 'unelevated UBI'
 $UbiGrade = '0.2'
 Record-Grade0 -Node 'UBI' -Grade '0.2' -Evidence "activated: server verified running, health http://127.0.0.1:$UbiBoundPort/health (Grade 0.2)"
 Write-Ok "Grade 0.2 activated: UNELEVATED_UBI verified running on port $UbiBoundPort"
@@ -8648,32 +10158,26 @@ Write-Ok "Grade 0.2 activated: UNELEVATED_UBI verified running on port $UbiBound
 # Grade 0: manifest/grade records are written even when quiet or no
 # Python (Grade 0.1 not running); UCI activation uses its PTS server.py.
 if ($true) {
-    $UciDir = Join-Path $BugHubRoot 'runtime\uci'
-    New-Item -ItemType Directory -Force -Path $UciDir | Out-Null
-    $UciServerPath = Join-Path $UciDir 'uci-server.js'
     $UciPidFile = Join-Path $BugHubRoot 'runtime\uci-server.pid'
-    $uciJs = @"
-const http=require('http');
-const port=$UciPort, boss=$($Script:OrchestratorPort);
-function beat(event){const body=JSON.stringify({server_key:'UCI:'+port,service:'activate-uci-node',node:'UCI',elevation:'unelevated',port:port,canonical_port:2004,port_ending:4,process_id:process.pid,status:'online',health:'ok',event:event,started_at:new Date().toISOString()});
- const req=http.request({host:'127.0.0.1',port:boss,path:'/bughub/v1/mcp-servers/heartbeat',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}},res=>res.resume());
- req.on('error',()=>{});req.end(body);}
-const server=http.createServer((req,res)=>{
- res.setHeader('Access-Control-Allow-Origin','*');
- res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
- res.setHeader('Access-Control-Allow-Headers','Content-Type');
- if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
- if(req.url==='/health'){res.writeHead(200,{'Content-Type':'application/json'});
-  return res.end(JSON.stringify({status:'ok',service:'activate-uci-node',node:'UCI',elevation:'unelevated',mode:'activate',phase:'pre-foundation',host:'127.0.0.1',port:port,canonical_port:2004,port_ending:4,port_ending_label:'04',pid:process.pid}));}
- if(req.url==='/mcp'&&req.method==='POST'){let d='';req.on('data',c=>d+=c);req.on('end',()=>{
-  let id=null;try{id=JSON.parse(d).id}catch(e){}
-  res.writeHead(200,{'Content-Type':'application/json'});
-  res.end(JSON.stringify({jsonrpc:'2.0',id:id,result:{status:'ok',node:'UCI',elevation:'unelevated'}}));});return;}
- res.writeHead(404,{'Content-Type':'application/json'});res.end('{"status":"not_found"}');});
-server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heartbeat'),15000);});
-"@
-    [System.IO.File]::WriteAllText($UciServerPath, $uciJs, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Ok "Legacy UCI Node stub materialised (fallback only, not the PTS server): $UciServerPath"
+    # Legacy UCI stub removal (Dbug 2026-12-21): the pre-Option-B
+    # installer materialised a fallback Node stub
+    # (.bughub\runtime\uci\uci-server.js here,
+    # .bughub\runtime\activate-uci-node.js in the .sh) that was never
+    # the PTS server and never ran - activation always uses the UCI
+    # PTS server.py. It is no longer materialised; a copy left by an
+    # old-layout install is removed on repair/overwrite (the PTS is
+    # materialised by this run, so nothing needs the stub).
+    foreach ($legacyStub in @('runtime\uci\uci-server.js', 'runtime\activate-uci-node.js')) {
+        $legacyStubPath = Join-Path $BugHubRoot $legacyStub
+        if (Test-Path -LiteralPath $legacyStubPath) {
+            Remove-Item -LiteralPath $legacyStubPath -Force -ErrorAction SilentlyContinue
+            Write-Ok "Legacy UCI Node stub removed (not the PTS server): $legacyStubPath"
+        }
+    }
+    $legacyUciDir = Join-Path $BugHubRoot 'runtime\uci'
+    if ((Test-Path -LiteralPath $legacyUciDir) -and (@(Get-ChildItem -LiteralPath $legacyUciDir -Force -ErrorAction SilentlyContinue).Count -eq 0)) {
+        Remove-Item -LiteralPath $legacyUciDir -Force -ErrorAction SilentlyContinue
+    }
     Write-Info "Unelevated UCI PTS server.py (Grade 0.1 materialised): $UciPtsPath"
     if ($QuietTenancy) {
         Write-Section 'Quiet tenancy: UCI server NOT started, no port bound; node stays Grade 0.1 materialised'
@@ -8731,6 +10235,7 @@ server.listen(port,'127.0.0.1',()=>{beat('register');setInterval(()=>beat('heart
         }
         if (-not $UciStarted) { Write-Fatal "The unelevated UCI server did not answer HTTP /health on bound port $UciPort within 30 seconds (node remains Grade 0.1). Its logs are at $UciLog and $UciErrorLog." }
         Write-Ok "Unelevated UCI activated on 127.0.0.1:$UciPort (pid $($uciProc.Id)); boss heartbeat 15s to Orchestrator $($Script:OrchestratorPort)"
+        Update-PidFileFromListener -PidFile $UciPidFile -Port ([int]$UciPort) -Label 'unelevated UCI'
         $UciGrade = '0.2'
         Record-Grade0 -Node 'UCI' -Grade '0.2' -Evidence "activated: server verified running, health http://127.0.0.1:$UciPort/health (Grade 0.2)"
         Write-Ok "Grade 0.2 activated: UNELEVATED_UCI verified running on port $UciPort"
@@ -8800,7 +10305,8 @@ if (-not $ChildTenancy -and -not $QuietTenancy) {
     # dbug\workspace\index.html, opened in the default browser unless
     # -NoOpen; dashboard link is relative (dashboard.html).
     $indexPath = Join-Path $WorkspaceRoot 'index.html'
-    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$(if ($UbiBoundPort) { [int]$UbiBoundPort } else { [int]$Script:UbiPort }); uci_port=$UciPort; dashboard_href='dashboard.html' })
+    Write-IndexPage -IndexPath $indexPath -Instances @([ordered]@{ name=(Split-Path -Leaf $indexDir); role=$Script:HierarchyRole; pair_index=1; orchestrator_port=$Script:OrchestratorPort; ubi_port=$(if ($UbiBoundPort) { [int]$UbiBoundPort } else { [int]$Script:UbiPort }); uci_port=$UciPort; dashboard_href='dashboard.html'; tutorials_href='tutorials.html' })
+    Assert-RelativePageLinks -WorkspaceDirs @($WorkspaceRoot)
     Open-DashboardPages -Pages @($indexPath)
 }
 Write-Ok "Tenancy folders: $DbugRoot"
@@ -8826,8 +10332,9 @@ Write-Ok "Tenancy database: $SessionDbPath"
 Write-Ok 'Peer mode: off'
 if (-not $QuietTenancy) {
     Write-Host ''
-    Write-Host 'To stop the two programs when you are done:'
-    Write-Host "  Stop-Process -Id (Get-Content $UbiPidFile)   (stops your server)"
+    Write-Host 'To stop the three programs when you are done:'
+    Write-Host "  Stop-Process -Id (Get-Content $UbiPidFile)   (stops your server, UNELEVATED_UBI)"
+    Write-Host "  Stop-Process -Id (Get-Content $UciPidFile)   (stops the unelevated UCI server)"
     Write-Host "  Stop-Process -Id (Get-Content $OrchestratorPidFile)   (stops the control service)"
 }
 Write-Host ''
