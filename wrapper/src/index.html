@@ -9,29 +9,65 @@
 <main>
   <h1><span class="ball" aria-hidden="true"></span> DBUG IPO Installer</h1>
   <p class="sub">Set up your own tenancy — free, no paid plan, no card. DBUG without the e.</p>
-  <p class="sub">This runs the BUGWORLD IPO installer. It makes two folders on your PC: <code>C:\dbug</code> and <code>C:\.bughub</code>.</p>
+  <p class="sub">Version 2.2 draft (pre-foundation). Two ways in: at the <strong>root</strong> of the machine
+  (unelevated UBI on 2005, Bughub Orchestrator on the Bugworld year port, 2026 in Bugworld 2026),
+  or at a <strong>location you choose</strong>, as <code>bugworld_project_0</code> — renameable —
+  with flat sibling instances on the 5000-series ports (pair 1: 5005/5026, pair 2: 5105/5126, and so on).</p>
+  <p class="sub"><strong>Hierarchy:</strong> one central hub manages the port bindings. A
+  <code>.bughub</code> at the root is the top, most senior <strong>dominant</strong> (“number one boss”);
+  otherwise the top project folder’s Orchestrator is dominant and the flat sibling pairs are
+  <strong>subsidiaries</strong> deferring directly to the dominant. The dominant leases and releases ports.
+  If a root pair already exists above your chosen location, the root stays dominant and your
+  project top folder becomes its subsidiary. <em>Seniority declared at install time is a design
+  proposal, not yet confirmed by Dbug.</em></p>
+  <p class="sub hint">Windows note: the bundled PowerShell (.ps1) pair is the v2.2 draft2 fork pair but is
+  <strong>untested</strong> — the Windows build and testing wait for BUGBASE-PC1/PC2 on 2026-12-20.</p>
 
   <section id="hashes">
     <h2>1. Check the files first</h2>
-    <p>Before anything runs, the app checks the fingerprints of both scripts. If either one has changed, it will not run.</p>
+    <p>Before anything runs, the app checks the fingerprints of both scripts and of the four
+    Orchestrator overlay files the installer copies into each pair. If a script has changed, it will not run.</p>
     <button id="btn-hashes">Check hashes</button>
     <div id="hash-results" class="mono"></div>
   </section>
 
+  <section id="choices">
+    <h2>2. Your choices</h2>
+    <fieldset>
+      <legend>Where shall it live? (the fork)</legend>
+      <label><input type="radio" name="fork" value="non-root" checked>
+        Chosen location — <code>bugworld_project_0</code> (scenario two)</label>
+      <label><input type="radio" name="fork" value="root">
+        At the root of the machine (scenario one, canonical 2005 / year port)</label>
+    </fieldset>
+    <label>Your user name (display only) <input id="user-name" type="text" placeholder="any name you wish" autocomplete="off"></label>
+    <label>ENV (environment) <input id="env-value" type="text" value="0" autocomplete="off"></label>
+    <label>Location <input id="location" type="text" placeholder="home folder if left blank" autocomplete="off"></label>
+    <label>Project folder name <input id="project-name" type="text" value="bugworld_project_0" autocomplete="off"></label>
+    <label>How many Bugworld instances (2–10, minimum two embedded)
+      <input id="instances" type="number" min="2" max="10" value="2"></label>
+    <p class="hint">Root runs ignore the project name and instance count. Scenario two
+    forces a minimum of <strong>two embedded instances</strong>: inside the outer folder
+    (<code>bugworld_project_0</code>, renameable — a skin) sit three directories —
+    <code>.bughub</code>, <code>dbug</code> and exactly <code>bugworld_project_1</code>,
+    the marker the whole-machine scan verifies by contents. One instance is refused.</p>
+  </section>
+
   <section id="delete">
-    <h2>2. Delete first (clean start)</h2>
-    <p>This deletes exactly <code>C:\dbug</code> and <code>C:\.bughub</code> — nothing else. Type the exact words to go ahead:</p>
-    <label>Confirmation <input id="delete-confirm" type="text" placeholder="DELETE IPO REGIME" autocomplete="off"></label>
+    <h2>3. Delete first (clean start)</h2>
+    <p id="delete-explain">This deletes the whole project tree at the location and name above — nothing else.
+    Type the exact words to go ahead:</p>
+    <label>Confirmation <input id="delete-confirm" type="text" placeholder="DELETE BUGWORLD PROJECT" autocomplete="off"></label>
     <button id="btn-delete">Run delete script</button>
   </section>
 
   <section id="install">
-    <h2>3. Run the installer</h2>
-    <label>Your user name <input id="user-name" type="text" value="douglas" autocomplete="off"></label>
-    <p><label><input id="yes-tick" type="checkbox"> Yes — make the main control folder with my tenancy folders (Step 1)</label></p>
+    <h2>4. Run the installer</h2>
+    <p><label><input id="yes-tick" type="checkbox"> Yes — I have read the choices above and want this installed</label></p>
     <label>Confirmation <input id="install-confirm" type="text" placeholder="INITIALIZE IPO REGIME" autocomplete="off"></label>
     <button id="btn-install">Run installer</button>
-    <p class="hint">Six steps, in order. The installer will ask for nothing else — the two answers above are fed to it.</p>
+    <p class="hint">The answers above are fed to the script as options; it asks nothing else
+    except the confirmation words.</p>
   </section>
 
   <section id="log">
@@ -40,8 +76,32 @@
     <button id="btn-clear-log">Clear log</button>
   </section>
 
+  <section id="hierarchy">
+    <h2>5. Check the hierarchy (read-only)</h2>
+    <p>Looks <strong>up</strong> for a senior pair above the folder named in your choices, and
+    <strong>inside</strong> for flat subsidiary pairs, and shows the role each pair declared
+    at install. This changes nothing. (Linux/macOS only for now — the Windows .ps1 draft has no
+    hierarchy-check switch yet.)</p>
+    <button id="btn-hierarchy">Check hierarchy</button>
+    <div id="hierarchy-results" class="mono"></div>
+  </section>
+
+  <section id="machine-scan">
+    <h2>5b. Whole-machine scan (read-only)</h2>
+    <p>Before install and before delete, the scripts scan the whole machine (bounded;
+    system folders excluded, permission errors tolerated) for the top of the hierarchy /
+    port-leasing authority: a verified root pair (<code>.bughub</code> + <code>dbug</code>
+    at the root) outranks everything; otherwise the verified scenario-two outer folder
+    (any name, contents verified, <code>bugworld_project_1</code> marker inside).
+    Run that scan on its own here — it changes nothing.</p>
+    <button id="btn-machine-scan">Run machine scan</button>
+    <div id="machine-scan-results" class="mono"></div>
+  </section>
+
   <section id="health">
-    <h2>4. Check it is running</h2>
+    <h2>6. Check it is running</h2>
+    <p>Root pair first (Orchestrator on the Bugworld year port, unelevated UBI on 2005), then the
+    project pairs (5005/5026, 5105/5126, …), each labelled with its hierarchy role.</p>
     <button id="btn-health">Check health</button>
     <div id="health-results" class="mono"></div>
     <div id="guid-results" class="mono"></div>

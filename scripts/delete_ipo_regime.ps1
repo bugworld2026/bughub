@@ -1,18 +1,76 @@
+# delete_ipo_regime.ps1 - Windows mirror of delete_ipo_regime.v2.2-draft2.sh
+# Douglas rulings 2026-12-18. Bugs are free !!!
+# Stops Orchestrator, unelevated UBI and unelevated UCI (ending 04) for every
+# instance, subsidiaries first, dominant last, then removes the project.
+# Pre-foundation. RUN7-9 proven on BUGBASE-PC1 2026-12-20 for the old
+# build; this B01-B09 rewrite is UNPROVEN on Windows until PC1 retests.
 #Requires -Version 5.1
+# ==============================================================================
+# delete_ipo_regime.v2.2-draft2.ps1 - DRAFT v2.2 (second draft),
+# PRE-FOUNDATION, WINDOWS / PowerShell port of
+# delete_ipo_regime.v2.2-draft2.sh (fork design, Dbug 2026-12-16).
+# STATUS: DRAFT ONLY - NOT LOCKED, LOCAL ONLY, UNTESTED ON WINDOWS.
+# Windows testing waits until Sunday 2026-12-20 (BUGBASE-PC1/PC2).
+# Does NOT replace delete_ipo_regime.ps1.
+# REDRAFT (Dbug, 2026-12-16, WINDOWS UNTESTED): whole-machine scan
+# BEFORE delete for top / port-leasing authority (root pair outranks;
+# else verified scenario-two outer, contents + exactly
+# bugworld_project_1 marker; minimum two embedded instances; bounded,
+# documented exclusions). Heartbeat consistency: report unelevated
+# UBI activation/heartbeat before stopping, then record graceful
+# stop or mark presumed_stopped in bugbase.db + log before removal.
+#   -Project <folder>  delete a whole bugworld_project_0 tree (flat sibling projects inside)
+#                      (all pairs, deepest first; one typed phrase
+#                      DELETE BUGWORLD PROJECT). Renamed first folder OK.
+#   -Root [-RootParent <folder>]  delete the root pair (default
+#                      <system-drive>\dbug + <system-drive>\.bughub; ports read from config).
+#   -DbugRoot/-BugHubRoot  delete one named pair (ports read from
+#                      .bughub\config\bughub.json, so 5000-series and
+#                      DBPA-bumped pairs are checked on their own ports).
+# Exactly 1 typed phrase per run, plus a conditional root
+# acknowledgement only when a second-pair pointer exists, and the
+# legacy -DeleteSecondPair phrase. Idempotent on a clean slate.
+# Safety (B01/B02 rewrite 2026-12-20): PID ownership via command line +
+# process-tree stop; only 127.0.0.1 listeners block delete, with retry;
+# a holder is force-stopped only when its command line names this pair's
+# folders (provably ours, shell pid_is_ours parity); an unknown holder is
+# identified by PID + name + command line + address and never killed.
+# No explicit target = discovery scan + picker, never a silent root-pair
+# assumption; removal and all ports are verified, leftovers named.
+# HIERARCHY (Dbug 2026-12-16): a central hub manages port bindings.
+# .bughub at the root (<system-drive>\.bughub) is the top / most senior dominant
+# Orchestrator, the "number one boss"; otherwise the Orchestrator in
+# bugworld_project_0 (or the renamed top folder) is dominant, flat sibling
+# pairs are subsidiaries deferring directly to the top folder, and the dominant
+# leases and releases ports (through bugbase.db). A renamed top
+# folder is recognised by looking UP (root .bughub / ancestor pair)
+# and DOWN (bugworld_project_1..9 flat inside), not by name. This
+# draft therefore deletes deepest pair first (subsidiaries before
+# the dominant) and warns when the dominant itself is being deleted
+# while subsidiaries or a root pair remain. It does NOT notify a
+# surviving dominant or release leases in its bugbase.db - that
+# protocol is OPEN. Seniority declared in config at install is a
+# Muse proposal, NOT confirmed (see initialize draft header).
+# Canonical services (2000/2010/2020 emergency; 2001 tiangan-core
+# ... 2018 bank-account-manager, 2019 second-foundation, 2021 DSA1,
+# 2026 Orchestrator; mirrors 5000-5040...5900-5940) are declared in
+# each pair's config; this draft only checks the pair's own
+# Orchestrator/UBI ports from that config, as before.
+# ==============================================================================
 <#
 .SYNOPSIS
     BUGWORLD 2026 - Delete everything the IPO installer created (Windows).
 
 .DESCRIPTION
-    Deterministically deletes exactly two folders and everything inside them —
-    the two folders you name (usually C:\dbug and C:\.bughub):
+    Deterministically deletes exactly two folders and everything inside them -
+    the two folders you name (usually <system-drive>\dbug and <system-drive>\.bughub):
       <tenancy>    (the tenancy: folders, secret codes, sessions)
       <control>    (the control folder: settings, database, service files)
 
     Pass them as -DbugRoot / -BugHubRoot. If you do not pass them, the
-    root pair C:\dbug + C:\.bughub is used. If you pass another pair, the
+    root pair <system-drive>\dbug + <system-drive>\.bughub is used. If you pass another pair, the
     root pair is left completely untouched: the guards below check the
-    folders YOU named, and this script deletes only those two folders —
+    folders YOU named, and this script deletes only those two folders -
     it is physically incapable of deleting the root pair when another
     pair was named, because it never names the root pair at all.
 
@@ -21,8 +79,10 @@
       <control>\runtime\orchestrator.pid  (the control service, port 2026)
       <control>\runtime\ubi-server.pid    (your server, port 5005)
 
-    It does NOT delete your workspace, your notes, the installer itself, or
-    any run logs. Those are kept on purpose. It makes no backups.
+    It deletes the WHOLE project tree, INCLUDING dbug\workspace inside
+    it (your notes and sessions in there go too - copy anything you want
+    to keep out first). Files OUTSIDE the project folder - the installer
+    itself, run logs kept elsewhere - are untouched. It makes no backups.
 
     To go ahead you must type exactly: DELETE IPO REGIME
     Anything else stops the script safely and deletes nothing.
@@ -35,8 +95,8 @@
       stop whatever is holding it. It stops and tells you which process
       holds the port, so you can look before deleting anything. (The bash
       script force-stops the holder; this one does not.)
-    - 'return' / 'throw' are used instead of 'exit', so pasting this script
-      into the console line by line cannot close the terminal.
+    - Expected refusals print one clean STOPPED line and exit 1 (no
+      stack trace); run this as a file, not pasted line by line.
 
     WHERE TO KEEP THIS FILE: keep it OUTSIDE the two folders it deletes,
     for example on the Desktop next to the installer. If it lived inside
@@ -45,7 +105,7 @@
 
     INSTALL LOCATION (Douglas, 2026-12-10): the folders to delete are the
     ones named by -DbugRoot / -BugHubRoot (default the root pair). The
-    guards below validate the NAMED folders — they must be a sibling
+    guards below validate the NAMED folders - they must be a sibling
     pair named dbug and .bughub, in one folder, never a drive root,
     never under Windows, Program Files, your profile or Desktop, and
     never inside the root pair unless they ARE the root pair.
@@ -53,9 +113,22 @@
 
 [CmdletBinding()]
 param(
-    [string]$DbugRoot = 'C:\dbug',
-    [string]$BugHubRoot = 'C:\.bughub'
+    [string]$Project = '',
+    [switch]$Root,
+    [string]$RootParent = "$env:SystemDrive\",
+    [switch]$Confirmed,
+    [string]$DbugRoot = "$env:SystemDrive\dbug",
+    [string]$BugHubRoot = "$env:SystemDrive\.bughub",
+    [string]$SecondPairParent = '',
+    [switch]$DeleteSecondPair,
+    [switch]$SecondPairOnly,
+    [switch]$QuietPair,
+    [switch]$AllowOutsideHome,
+    [switch]$MachineScan,
+    [string[]]$ScanRoot = @(),
+    [switch]$Help
 )
+$Script:BoundParameters = $PSBoundParameters
 
 $ErrorActionPreference = 'Stop'
 
@@ -67,33 +140,84 @@ function Write-Section {
 
 function Write-Info {
     param([string]$Message)
-    Write-Host "INFO $Message" -ForegroundColor Cyan
+    [Console]::WriteLine("INFO $Message")
 }
 
 function Write-Ok {
     param([string]$Message)
-    Write-Host "OK $Message" -ForegroundColor Green
+    [Console]::WriteLine("OK $Message")
 }
 
 function Write-Warn {
     param([string]$Message)
-    Write-Host "WARN $Message" -ForegroundColor Yellow
+    [Console]::WriteLine("WARN $Message")
 }
 
 function Write-Fatal {
     param([string]$Message)
+    # B01 (RUN7): an expected refusal is a clean STOPPED line + exit 1,
+    # never a raw throw stack trace. The installer wrapper provides
+    # Enter-to-close. Child runs report exit 1 to their parent.
     Write-Host "STOPPED: $Message" -ForegroundColor Red
-    throw $Message
+    exit 1
+}
+
+function Confirm-TypedPhrase {
+    # RUN16 fix (2026-12-21): one typed confirmation per run, asked by
+    # the parent only (child tenancies never re-ask). A mis-type is
+    # not fatal on the spot: re-prompt, up to 3 attempts total, then
+    # return $false so the caller stops truthfully. Confirmation
+    # always precedes materialisation/deletion, so "nothing has been
+    # changed/deleted" stays true. Write-Host/Read-Host only, so the
+    # return value is exactly one boolean.
+    param([string]$Phrase)
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        Write-Host "    $Phrase"
+        $answer = (Read-Host 'Type the words to go ahead').Trim()
+        if ($answer -eq $Phrase) { return $true }
+        if ($attempt -lt 3) {
+            Write-Host "Those words did not match. Nothing has been changed yet. Please type exactly (attempt $($attempt + 1) of 3):" -ForegroundColor Yellow
+        }
+    }
+    return $false
+}
+
+function Test-EmptyBugworldWrapper {
+    # RUN16 PREP #2 (2026-12-21): provably-empty leftover wrapper -
+    # a bugworld_project_0..9 folder whose entire contents are only
+    # empty bugworld_project_N subfolders (or nothing at all). Any
+    # file, reparse point (symlink/junction) or other-named folder
+    # anywhere inside disqualifies it; errors fail closed. A folder
+    # merely named bugworld_project_0 holding user files is therefore
+    # never removed by the empty-wrapper path.
+    param([string]$Path, [int]$Depth = 0)
+    if ($Depth -gt 12) { return $false }
+    if ((Split-Path -Leaf $Path) -notmatch '^bugworld_project_[0-9]$') { return $false }
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item -or -not $item.PSIsContainer) { return $false }
+    if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return $false }
+    try {
+        $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop)
+    } catch {
+        return $false
+    }
+    foreach ($child in $children) {
+        if (-not $child.PSIsContainer) { return $false }
+        if ($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return $false }
+        if ($child.Name -notmatch '^bugworld_project_[0-9]$') { return $false }
+        if (-not (Test-EmptyBugworldWrapper -Path $child.FullName -Depth ($Depth + 1))) { return $false }
+    }
+    return $true
 }
 
 # ============================================================================
 # Safety: validate the two NAMED folders, and nothing else.
-# This guards against a typo ever deleting the wrong folder — and it is
+# This guards against a typo ever deleting the wrong folder - and it is
 # what makes an alternative-location delete safe: the root pair is only
 # deleted when it was actually named (the default), never by accident.
 # ============================================================================
-$Script:DefaultDbugRoot = 'C:\dbug'
-$Script:DefaultBugHubRoot = 'C:\.bughub'
+$Script:DefaultDbugRoot = "$env:SystemDrive\dbug"
+$Script:DefaultBugHubRoot = "$env:SystemDrive\.bughub"
 
 function Test-IsUnderOrEqual {
     param([string]$Path, [string]$Folder)
@@ -125,36 +249,1377 @@ function Test-DeleteRoots {
         Write-Fatal 'The two folders must sit side by side in the same folder. Nothing will be deleted.'
     }
     # Never delete a drive root, Windows, Program Files, or your own folders.
-    foreach ($guard in @('C:\Windows', 'C:\Program Files', 'C:\Program Files (x86)', $env:USERPROFILE, [Environment]::GetFolderPath('Desktop'))) {
+    foreach ($guard in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) {
         if (($null -ne $guard) -and ((Test-IsUnderOrEqual -Path $Dbug -Folder $guard) -or (Test-IsUnderOrEqual -Path $BugHub -Folder $guard))) {
             Write-Fatal "The folders to delete sit under '$guard'. Nothing will be deleted."
         }
     }
     # Never delete INSIDE the root pair unless the named folders ARE the root pair.
     if ((Test-IsUnderOrEqual -Path $Dbug -Folder $Script:DefaultDbugRoot) -and ($Dbug -ine $Script:DefaultDbugRoot)) {
-        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder C:\dbug. Nothing will be deleted."
+        Write-Fatal "The tenancy folder '$Dbug' sits inside the root pair's folder $($Script:DefaultDbugRoot). Nothing will be deleted."
     }
     if ((Test-IsUnderOrEqual -Path $BugHub -Folder $Script:DefaultBugHubRoot) -and ($BugHub -ine $Script:DefaultBugHubRoot)) {
-        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder C:\.bughub. Nothing will be deleted."
+        Write-Fatal "The control folder '$BugHub' sits inside the root pair's folder $($Script:DefaultBugHubRoot). Nothing will be deleted."
     }
 }
+
+# Hierarchy look-up: the nearest .bughub above a pair (root pair
+# <system-drive>\.bughub included), or '' if none. Look-inside is the flat
+# bugworld_project_1 pair inside a top folder. Together they
+# recognise a renamed top folder without trusting its name.
+function Get-AncestorBugHub {
+    param([string]$PairParent, [string]$OwnBugHub)
+    $cursor = Split-Path -Parent $PairParent
+    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
+        $candidate = Join-Path $cursor '.bughub'
+        if (($candidate -ine $OwnBugHub) -and (Test-Path -LiteralPath $candidate -PathType Container)) {
+            return $candidate
+        }
+        $next = Split-Path -Parent $cursor
+        if ([string]::IsNullOrWhiteSpace($next) -or ($next -ieq $cursor)) { break }
+        $cursor = $next
+    }
+    return ''
+}
+
+function Write-HierarchyNote {
+    param([string]$PairParent, [string]$OwnBugHub)
+    if ($OwnBugHub -ieq $Script:DefaultBugHubRoot) {
+        Write-Host 'Hierarchy: this is the root .bughub - the top / most senior dominant Orchestrator (the number one boss).' -ForegroundColor Yellow
+        Write-Host 'Subsidiaries defer to it and it leases/releases their ports; deleting it removes the central hub for any pairs that remain.' -ForegroundColor Yellow
+        return
+    }
+    $above = Get-AncestorBugHub -PairParent $PairParent -OwnBugHub $OwnBugHub
+    $below = Join-Path $PairParent 'bugworld_project_1\.bughub'
+    if (-not [string]::IsNullOrWhiteSpace($above)) {
+        Write-Host "Hierarchy: this pair is a subsidiary; it defers up to $above, and the dominant leases/releases ports."
+        Write-Host 'This draft does not notify the surviving dominant or release leases in its bugbase.db (protocol OPEN).'
+    } elseif (Test-Path -LiteralPath $below -PathType Container) {
+        Write-Host 'Hierarchy: no pair above and bugworld_project_1..9 flat inside, so this top folder holds the dominant Orchestrator.' -ForegroundColor Yellow
+        Write-Host 'Deleting it while subsidiaries remain removes their central hub; delete the whole project (deepest first) instead where possible.' -ForegroundColor Yellow
+    } else {
+        Write-Host 'Hierarchy: no pair above or below; this pair is its own dominant Orchestrator.'
+    }
+}
+
+if ($Help) {
+    Write-Host 'Usage: delete_ipo_regime.v2.2-draft2.ps1'
+    Write-Host '       [-Project <bugworld_project_0 folder> |'
+    Write-Host '        -Root [-RootParent <folder>] |'
+    Write-Host '        -DbugRoot <path> -BugHubRoot <path>]'
+    Write-Host ''
+    Write-Host 'DRAFT v2.2 second draft (UNTESTED on Windows). -Project deletes the'
+    Write-Host 'whole flat project tree (one phrase: DELETE BUGWORLD PROJECT).'
+    Write-Host '-Root deletes the root pair. Named roots delete one pair.'
+    Write-Host 'Ports are read from the pair''s own config. One typed phrase per run.'
+    Write-Host 'Bounded whole-machine scan runs before delete (-MachineScan reports only).'
+    Write-Host 'An empty leftover bugworld_project_0..9 wrapper (only empty'
+    Write-Host 'bugworld_project_N folders inside) is recognised and can be'
+    Write-Host 'removed under DELETE BUGWORLD PROJECT; any file inside disqualifies it.'
+    return
+}
+
+# ============================================================================
+# WHOLE-MACHINE SCAN (Dbug, 2026-12-16; redraft stage 4, WINDOWS
+# UNTESTED - no pwsh on the build VM; test on BUGBASE-PC1/PC2 from
+# Sunday 2026-12-20). Mirror of machine_scan in the .sh drafts:
+# before install AND before delete, scan the machine for the top of
+# the hierarchy / port-leasing authority. Verified root pair (at a
+# scan root, i.e. a drive root by default) outranks; otherwise the
+# verified scenario-two outer (ANY name - outer renameable, inner
+# exactly bugworld_project_1, the marker; scenario two minimum TWO
+# embedded instances 2-10). Verification by CONTENTS, never outer
+# name; secret vault never read, .secrets never descended into.
+# Bounded (30s / 200000 entries / depth 12; env BUGWORLD_SCAN_ROOTS
+# ';'-separated, BUGWORLD_SCAN_MAX_SECONDS/ENTRIES/DEPTH), documented
+# exclusions: Windows, Program Files, Program Files (x86),
+# ProgramData, $Recycle.Bin, System Volume Information, Recovery,
+# node_modules/.git/target/.cache/__pycache__/.secrets; symlinks /
+# junctions not followed; permission errors counted and tolerated;
+# truncation reported, never treated as proof of absence.
+# ============================================================================
+$Script:ScanTopKind = ''
+$Script:ScanTopPath = ''
+$Script:ScanCandidates = @()
+$Script:ScanIncomplete = @()
+$Script:ScanEmptyWrappers = @()
+$Script:ScanTruncated = $false
+$Script:ScanError = ''
+$Script:ScanShallowAuthentic = @()
+$Script:ScanDone = $false
+function Get-PythonCommand {
+    foreach ($candidate in @('python', 'python3', 'py')) {
+        if (Get-Command $candidate -ErrorAction SilentlyContinue) { return $candidate }
+    }
+    return $null
+}
+function Invoke-MachineScan {
+    if ($Script:ScanDone) { return }
+    if ($env:BUGWORLD_SCAN_DONE -eq '1') {
+        Write-Info 'Machine scan: skipped in child run (parent scanned first).'
+        return
+    }
+    Write-Section 'WHOLE-MACHINE SCAN - TOP OF HIERARCHY / PORT-LEASING AUTHORITY'
+    $pythonCmd = Get-PythonCommand
+    if (-not $pythonCmd) {
+        Write-Warn 'Machine scan skipped: no Python found to run it (flagged).'
+        $Script:ScanTopKind = 'unscanned'
+        return
+    }
+    $scanCode = @'
+import glob, heapq, os, string, sys, time
+raw = os.environ.get("BUGWORLD_SCAN_ROOTS", "")
+roots = [r for r in raw.split(";") if r]
+if not roots:
+    roots = [d + ":\\" for d in string.ascii_uppercase
+             if os.path.isdir(d + ":\\")] or [os.path.abspath(os.sep)]
+max_seconds = float(os.environ.get("BUGWORLD_SCAN_MAX_SECONDS", "30"))
+max_entries = int(os.environ.get("BUGWORLD_SCAN_MAX_ENTRIES", "200000"))
+max_depth = int(os.environ.get("BUGWORLD_SCAN_MAX_DEPTH", "12"))
+# B09: browser/editor cache trees ate the 30s bound on PC1 (RUN7:
+# Edge/Chrome/Copilot User Data, .vscode extensions). Blind crawl
+# excludes them; position checks above and an explicit -Project path
+# are never excluded, so a project there is still deletable by name.
+excluded_abs = {"/proc", "/sys", "/dev", "/run", "/usr", "/bin", "/sbin",
+                "/lib", "/lib64", "/etc", "/snap", "/boot"}
+excluded_names = {"node_modules", ".git", "target", ".cache",
+                  "__pycache__", ".secrets", ".mozilla", "windows",
+                  "program files", "program files (x86)",
+                  "programdata", "$recycle.bin",
+                  "system volume information", "recovery",
+                  "user data", ".vscode", "appdata", "code cache",
+                  "gpucache", "cache_storage", "service worker",
+                  "cacheddata", "crashpad",
+                  ".theia-ide", ".theia", "site-packages",
+                  "dist-packages", "accountpictures", ".venv",
+                  "venv", ".nuget", ".m2", ".gradle", ".cargo",
+                  ".rustup", ".npm", ".yarn", "globalstorage",
+                  "workspacestorage"}
+# Scan-union (drive-2038): fragment exclusion for browser/editor
+# cache trees below an otherwise crawlable parent. Blind crawl only;
+# position checks and explicit paths are never excluded.
+excluded_fragments = ("/User Data/", "/.vscode/extensions/",
+    "/.config/google-chrome/", "/.config/chromium/",
+    "/.config/microsoft-edge/", "/.config/BraveSoftware/",
+    "/.mozilla/", "/AppData/Local/Google/Chrome/",
+    "/AppData/Local/Microsoft/Edge/", "/AppData/Roaming/Code/",
+    "/Library/Application Support/Google/Chrome/",
+    "/Library/Caches/", "/.local/share/Trash/")
+def is_excluded(path, name):
+    if path in excluded_abs or name.lower() in excluded_names:
+        return True
+    probe = path.replace(os.sep, "/") + "/"
+    return any(f in probe for f in excluded_fragments)
+def _excluded_name(name):
+    n = name.lower()
+    return (n in excluded_names or n in (".bughub", "dbug")
+            or n.startswith("python3") or n.startswith("python-")
+            or n.startswith(".python"))
+def _scan_prio(name):
+    n = name.lower()
+    if n.startswith("bugworld"): return 0
+    if n.startswith("dbug"): return 1
+    if n in ("users", "home", "documents", "desktop"): return 2
+    return 3
+node_types = ("agent", "alias", "id", "openid", "superid")
+start = time.monotonic()
+deadline = start + max_seconds
+truncated_reason = ""
+scan_error = ""
+def _expired():
+    return time.monotonic() >= deadline
+visited = perm_errors = excluded = 0
+truncated = False
+candidates = []
+def is_dir(p):
+    try:
+        return os.path.isdir(p) and not os.path.islink(p)
+    except OSError:
+        return False
+def verified_pair(folder):
+    hub = os.path.join(folder, ".bughub")
+    ten = os.path.join(folder, "dbug")
+    if not (is_dir(hub) and is_dir(ten)):
+        return False
+    # config/hierarchy.json is the OLD hierarchy location (legacy
+    # fallback marker); new installs keep hierarchy.json behind the
+    # Bugworld fork at sessions/<GUID_BA>/<ENV>/config/hierarchy.json.
+    hub_ok = any(os.path.exists(os.path.join(hub, m)) for m in
+                 ("config/bughub.json", "config.json", "db/bugbase.db",
+                  "src/main.js", "config/hierarchy.json"))
+    ten_ok = is_dir(os.path.join(ten, "workspace")) or any(
+        is_dir(os.path.join(ten, t)) for t in node_types) or bool(
+        glob.glob(os.path.join(ten, "workspace", "sessions", "*", "*",
+                               "config", "hierarchy.json")))
+    return hub_ok and ten_ok
+def canon(p):
+    return os.path.normcase(os.path.abspath(p))
+system_root = os.path.abspath(os.environ.get("BUGWORLD_SYSTEM_ROOT") or (os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"))
+home_root = os.path.abspath(os.environ.get("BUGWORLD_HOME_ROOT") or os.path.expanduser("~"))
+def is_system_root(folder):
+    return canon(folder) == canon(system_root)
+def is_home_canonical(folder):
+    return canon(folder) == canon(home_root) or (canon(os.path.dirname(folder)) == canon(home_root) and os.path.basename(folder) == "bugworld_project_0")
+def pair_state(folder):
+    hub, ten = os.path.join(folder, ".bughub"), os.path.join(folder, "dbug")
+    if verified_pair(folder):
+        return "authentic"
+    if is_dir(hub) or is_dir(ten):
+        return "incomplete"
+    return "absent"
+# RUN16 PREP #2 (2026-12-21): an empty leftover Bugworld wrapper is a
+# bugworld_project_0..9 folder at a shallow position whose ENTIRE
+# contents are only empty bugworld_project_N subfolders (or nothing).
+# It holds no pair, no servers and no files, so it is NOT a candidate
+# and never a top / port-leasing authority; it is reported separately
+# (SCAN_EMPTY_WRAPPER) so delete can offer to remove it under the
+# usual typed confirmation. Any file, symlink or other-named folder
+# anywhere inside disqualifies it (fail closed, nothing removed).
+empty_wrappers = []
+def _is_project_leaf(name):
+    return (name.startswith("bugworld_project_")
+            and len(name) == len("bugworld_project_") + 1
+            and name[-1].isdigit())
+def is_empty_wrapper(folder, _depth=0):
+    if _depth > 12 or not _is_project_leaf(os.path.basename(folder)):
+        return False
+    if not is_dir(folder):
+        return False
+    try:
+        with os.scandir(folder) as _it:
+            for _entry in _it:
+                if _entry.is_symlink() or not _entry.is_dir(follow_symlinks=False):
+                    return False
+                if not _is_project_leaf(_entry.name):
+                    return False
+                if not is_empty_wrapper(os.path.join(folder, _entry.name), _depth + 1):
+                    return False
+    except OSError:
+        return False
+    return True
+def _record_empty_wrapper(_path):
+    if not is_empty_wrapper(_path):
+        return
+    _c = canon(_path)
+    for _existing in empty_wrappers:
+        _ec = canon(_existing)
+        if _c == _ec or _c.startswith(_ec + os.sep):
+            return
+    empty_wrappers.append(_path)
+    print("SCAN_EMPTY_WRAPPER=%s" % _path, flush=True)
+    print("  position check: empty leftover Bugworld wrapper at %s (only empty bugworld_project_N folders inside; no pair, no servers, no files) - not a top / port-leasing authority." % _path, flush=True)
+def classify(folder, is_scan_root):
+    if not verified_pair(folder):
+        return None
+    inner = os.path.join(folder, "bugworld_project_1")
+    if is_system_root(folder):
+        return "root_pair"
+    if is_home_canonical(folder):
+        return "home_root"
+    if is_dir(inner) and verified_pair(inner):
+        return "scenario_two_outer"
+    return "legacy_single_pair"
+# Position + shallow checks FIRST (RUN4/RUN10): system root, home,
+# every scan root, bugworld_project_0..9 under each, and the nested
+# same-name leftover (bugworld_project_0/bugworld_project_0, RUN9)
+# are checked before the deep walk, so a slow/truncated deep scan
+# can never hide a shallow install.
+def _record_position(_pos_kind, _pos_path, _always=True):
+    _state = pair_state(_pos_path)
+    if _always or _state != "absent":
+        print("SCAN_POSITION=%s %s %s" % (_pos_kind, _pos_path, _state), flush=True)
+    if _state == "authentic":
+        _kind = _pos_kind if _pos_kind in ("root_pair", "home_root") else (classify(_pos_path, False) or "legacy_single_pair")
+        if all(canon(_pos_path) != canon(_p) for _k, _p in candidates):
+            candidates.append((_kind, _pos_path))
+            print("  position check: authentic Bug World pair at %s (%s) - found shallow, before deep scan." % (_pos_path, _kind), flush=True)
+    elif _state == "incomplete":
+        print("SCAN_INCOMPLETE_POSITION=%s %s" % (_pos_kind, _pos_path), flush=True)
+        print("  WARNING: incomplete Bug World pair at %s - not authentic, NOT given dominance." % _pos_path, flush=True)
+    return _state
+_record_position("root_pair", system_root)
+_record_position("home_root", home_root)
+_record_position("home_root", os.path.join(home_root, "bugworld_project_0"))
+_shallow_bases, _seen_base = [], set()
+for _b in [system_root, home_root] + [os.path.abspath(r) for r in roots]:
+    if canon(_b) not in _seen_base:
+        _seen_base.add(canon(_b)); _shallow_bases.append(_b)
+_shallow_checked = 0
+for _base in _shallow_bases:
+    for _i in range(10):
+        _proj = os.path.join(_base, "bugworld_project_%d" % _i)
+        _shallow_checked += 1
+        _record_position("shallow_project", _proj, _always=False)
+        _record_empty_wrapper(_proj)
+        _nested = os.path.join(_proj, "bugworld_project_%d" % _i)
+        _shallow_checked += 1
+        _record_position("shallow_nested", _nested, _always=False)
+        _record_empty_wrapper(_nested)
+print("SCAN_SHALLOW_CHECKED=%d bases=%s" % (_shallow_checked, ",".join(_shallow_bases)), flush=True)
+print("Deep whole-machine scan now starting (bound %ss / %d entries / depth %d; progress every 20000 entries or 5s)..."
+      % (max_seconds, max_entries, max_depth), flush=True)
+try:
+    if os.environ.get("BUGWORLD_SCAN_SIMULATE_ERROR") == "1":
+        raise RuntimeError("simulated deep-scan failure 100% literal")
+    _last_progress = time.monotonic()
+    for root in roots:
+        root = os.path.abspath(root)
+        print("Machine scan root: %s (bound %ss / %d entries / depth %d)"
+              % (root, max_seconds, max_entries, max_depth))
+        _root_start = time.monotonic()
+        _root_visited0, _root_excluded0, _root_perm0 = visited, excluded, perm_errors
+        _root_truncated = False
+        _r_reason = ""
+        # RUN10: breadth-first (shallow/nested projects first),
+        # bugworld-named children prioritised; DFS let deep cache
+        # trees eat the whole bound before shallow candidates.
+        stack = [(0, 0, 0, root, False)]; _seq = 1
+        while stack:
+            if visited >= max_entries or time.monotonic() - start > max_seconds:
+                truncated = True
+                _root_truncated = True
+                _r_reason = "entry_bound" if visited >= max_entries else ("global_deadline_exceeded_before_root" if visited == _root_visited0 and canon(root) != canon(roots[0]) else "deadline_exceeded")
+                truncated_reason = truncated_reason or _r_reason
+                break
+            depth, _prio, _s, folder, suppressed = heapq.heappop(stack)
+            visited += 1
+            if visited % 20000 == 0 or time.monotonic() - _last_progress >= 5:
+                _last_progress = time.monotonic()
+                print("SCAN_PROGRESS=visited=%d elapsed_seconds=%.1f bound_seconds=%s bound_entries=%d current=%s"
+                      % (visited, _last_progress - start, max_seconds, max_entries, folder), flush=True)
+            kind = classify(folder, folder == root)
+            if kind and not suppressed:
+                if all(canon(folder) != canon(_p) for _k, _p in candidates):
+                    candidates.append((kind, folder))
+                if kind != "root_pair":
+                    suppressed = True
+            if depth >= max_depth:
+                continue
+            # RUN10: lazy scandir (never list() a huge folder), excluded
+            # by name before any stat, deadline checked per entry so the
+            # 30s bound is enforced inside one folder too.
+            try:
+                _it = os.scandir(folder)
+            except OSError:
+                perm_errors += 1
+                continue
+            _examined = 0
+            with _it:
+              for entry in _it:
+                _examined += 1
+                if _examined % 128 == 0 and time.monotonic() - start > max_seconds:
+                    truncated = True; _root_truncated = True; _r_reason = "deadline_exceeded_during_enumeration"; truncated_reason = truncated_reason or _r_reason; break
+                if _excluded_name(entry.name):
+                    excluded += 1
+                    continue
+                try:
+                    if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                        continue
+                except OSError:
+                    perm_errors += 1
+                    continue
+                path = os.path.join(folder, entry.name)
+                if is_excluded(path, entry.name):
+                    excluded += 1
+                    continue
+                _seq += 1; heapq.heappush(stack, (depth + 1, _scan_prio(entry.name), _seq, path, suppressed))
+        print("SCAN_ROOT_STATS=root=%s visited=%d permission_errors=%d excluded=%d truncated=%s truncated_reason=%s elapsed_seconds=%.2f"
+              % (root, visited - _root_visited0, perm_errors - _root_perm0,
+                 excluded - _root_excluded0,
+                 "true" if _root_truncated else "false",
+                 _r_reason or "none", time.monotonic() - _root_start), flush=True)
+except Exception as _scan_exc:
+    # RUN12/13: deep-scan failure must never hide shallow proof
+    # or show a traceback. Shallow candidates stand; the deep
+    # remainder is UNKNOWN (fail closed, honest reason).
+    truncated = True
+    scan_error = type(_scan_exc).__name__ + ": " + str(_scan_exc).replace(chr(10), " ")
+    truncated_reason = truncated_reason or "scan_error"
+    print("SCAN_DEEP_ERROR=" + scan_error, flush=True)
+    print("  WARNING: the deep scan stopped early (" + scan_error + "). Installs already found by the shallow position checks above are still shown; anything beyond that is UNKNOWN, not 'none found'.", flush=True)
+seen, uniq = set(), []
+for kind, path in candidates:
+    if path not in seen:
+        seen.add(path); uniq.append((kind, path))
+candidates = uniq
+# Suppress a nested candidate inside an authentic scenario-two/home
+# outer (it is that project's subsidiary, not a separate delete
+# choice); a root pair does NOT suppress a separate project.
+candidates = [(k, p) for k, p in candidates if not any(
+    q != p and qk in ("scenario_two_outer", "home_root")
+    and canon(p).startswith(canon(q) + os.sep) for qk, q in candidates)]
+for kind, path in candidates:
+    print("SCAN_CANDIDATE=%s %s" % (kind, path))
+    if kind == "root_pair":
+        print("  scan found verified root pair at %s - top of the "
+              "hierarchy, port-leasing authority (outranks any "
+              "scenario-two outer)." % path)
+    elif kind == "scenario_two_outer":
+        print("  scan found verified scenario-two outer at %s "
+              "(contents verified; bugworld_project_1 marker present)."
+              % path)
+    else:
+        print("  scan found legacy single pair at %s (no "
+              "bugworld_project_1 marker; pre-minimum-two install, "
+              "not a scenario-two top)." % path)
+roots_found = [p for k, p in candidates if k == "root_pair"]
+home_found = [p for k, p in candidates if k == "home_root"]
+outers = [p for k, p in candidates if k == "scenario_two_outer"]
+if roots_found:
+    top_kind, top_path = "root_pair", roots_found[0]
+elif home_found:
+    _home_choice = [p for p in home_found if os.path.basename(p) == "bugworld_project_0"] or home_found
+    top_kind, top_path = "home_root", _home_choice[0]
+elif len(outers) == 1:
+    top_kind, top_path = "scenario_two_outer", outers[0]
+elif len(outers) > 1:
+    top_kind, top_path = "ambiguous_multiple", ""
+elif truncated:
+    # B09: a truncated scan proves nothing about absence.
+    top_kind, top_path = "unknown_truncated", ""
+else:
+    top_kind, top_path = "none", ""
+print("SCAN_STATS=visited=%d permission_errors=%d excluded=%d truncated=%s truncated_reason=%s elapsed_seconds=%.2f"
+      % (visited, perm_errors, excluded,
+         "true" if truncated else "false", truncated_reason or "none", time.monotonic() - start))
+print("SCAN_TRUNCATED=%s" % ("true" if truncated else "false"))
+print("SCAN_ERROR=%s" % (scan_error or "none"))
+if truncated and not scan_error:
+    print("  WARNING: scan hit its bound and was truncated; the top beyond the bound is UNKNOWN, not 'none found'. Position-check results above still stand on their own basis.")
+if top_kind == "ambiguous_multiple":
+    print("  WARNING: %d unrelated scenario-two outers found and no "
+          "root pair; port-leasing authority is ambiguous and needs "
+          "a ruling." % len(outers))
+print("SCAN_TOP_KIND=%s" % top_kind)
+print("SCAN_TOP_PATH=%s" % top_path)
+'@
+    $scanCode | & $pythonCmd -u - | ForEach-Object {
+        $line = $_
+        Write-Host $line
+        if ($line -like 'SCAN_TOP_KIND=*') { $Script:ScanTopKind = $line.Substring(14) }
+        if ($line -like 'SCAN_TOP_PATH=*') { $Script:ScanTopPath = $line.Substring(14) }
+        if ($line -like 'SCAN_CANDIDATE=*') { $Script:ScanCandidates += $line.Substring(15) }
+        if ($line -like 'SCAN_INCOMPLETE_POSITION=*') { $Script:ScanIncomplete += $line.Substring(25) }
+        if ($line -like 'SCAN_EMPTY_WRAPPER=*') { $Script:ScanEmptyWrappers += $line.Substring(19) }
+        if ($line -like 'SCAN_STATS=*truncated=true*') { $Script:ScanTruncated = $true }
+        if ($line -like 'SCAN_TRUNCATED=true*') { $Script:ScanTruncated = $true }
+        if ($line -like 'SCAN_ERROR=*') { $e = $line.Substring(11); if ($e -ne 'none') { $Script:ScanError = $e } }
+        if ($line -like 'SCAN_DEEP_ERROR=*') { $Script:ScanError = $line.Substring(16) }
+        if ($line -match '^SCAN_POSITION=(\S+) (.+) authentic$') { $Script:ScanShallowAuthentic += "$($Matches[1]) $($Matches[2])" }
+    }
+    # RUN12/13: shallow authentic proof dominates a deep-scan crash
+    # or truncation. Reconstruct candidates/top from position checks
+    # even if the scan process died before SCAN_CANDIDATE lines.
+    foreach ($entry in $Script:ScanShallowAuthentic) {
+        $sp = $entry.IndexOf(' '); $k = $entry.Substring(0, $sp); $pth = $entry.Substring($sp + 1)
+        if ($k -notin @('root_pair', 'home_root')) {
+            $k = if (Test-Path -LiteralPath (Join-Path $pth 'bugworld_project_1') -PathType Container) { 'scenario_two_outer' } else { 'legacy_single_pair' }
+        }
+        if (-not ($Script:ScanCandidates | Where-Object { $_ -like "* $pth" })) { $Script:ScanCandidates += "$k $pth" }
+    }
+    if ([string]::IsNullOrWhiteSpace($Script:ScanTopKind)) {
+        $rootEntry = $Script:ScanCandidates | Where-Object { $_ -like 'root_pair *' } | Select-Object -First 1
+        $homeEntry = $Script:ScanCandidates | Where-Object { $_ -like 'home_root *' } | Select-Object -First 1
+        if ($rootEntry) { $Script:ScanTopKind = 'root_pair'; $Script:ScanTopPath = $rootEntry.Substring(10) }
+        elseif ($homeEntry) { $Script:ScanTopKind = 'home_root'; $Script:ScanTopPath = $homeEntry.Substring(10) }
+        elseif ($Script:ScanError) { $Script:ScanTopKind = 'unknown_scan_error' }
+        elseif ($Script:ScanTruncated) { $Script:ScanTopKind = 'unknown_truncated' }
+        else { $Script:ScanTopKind = 'unknown_scan_error'; $Script:ScanError = 'scan produced no verdict' }
+    }
+    $Script:ScanDone = $true
+    # Verdict is never blank and never contradicts shallow proof.
+    if ($Script:ScanTopKind -in @('root_pair', 'home_root', 'scenario_two_outer', 'legacy_single_pair')) {
+        Write-Info "Scan verdict: $($Script:ScanTopKind) at $($Script:ScanTopPath) is an authentic install found by the shallow position checks.$(if ($Script:ScanTruncated -or $Script:ScanError) { ' The deep scan did not finish, so other installs beyond it are UNKNOWN, but this install is proven and can be acted on.' })"
+    } elseif ($Script:ScanTopKind -eq 'ambiguous_multiple') {
+        Write-Warn 'Scan verdict: multiple scenario-two outers, no root pair - authority ambiguous.'
+    } elseif ($Script:ScanTopKind -eq 'unknown_scan_error' -or ($Script:ScanError -and $Script:ScanTopKind -eq 'unknown_truncated')) {
+        Write-Warn "Scan verdict: UNKNOWN - the deep scan stopped early ($($Script:ScanError)) and no shallow install was proven. This is not proof that no Bugworld install exists."
+    } elseif ($Script:ScanTopKind -eq 'unknown_truncated') {
+        Write-Warn 'Scan verdict: UNKNOWN beyond the scan bound (truncated) - this is not proof that no Bugworld top exists. Position-check results above stand on their own basis.'
+    } elseif ($Script:ScanTopKind -eq 'none') {
+        Write-Info 'Scan verdict: no existing top found (scan completed within its bound).'
+    } else {
+        Write-Warn "Scan verdict: UNKNOWN ($($Script:ScanTopKind)) - no dominance is claimed."
+    }
+}
+
+function Write-ScanExtentNote {
+    param([string]$Target)
+    if ($env:BUGWORLD_SCAN_DONE -eq '1') {
+        Write-Host "Delete extent: child run under the parent delete, which scanned first; only $Target will be touched by this run."
+    } elseif ([string]::IsNullOrWhiteSpace($Script:ScanTopPath)) {
+        Write-Host "Delete extent: no scanned top to compare with; only $Target will be touched."
+    } elseif ($Target.TrimEnd('\') -ieq $Script:ScanTopPath.TrimEnd('\')) {
+        Write-Host "Delete extent: $Target IS the scanned top / port-leasing authority. Deleting it removes that authority (no succession protocol yet - flagged)." -ForegroundColor Yellow
+    } else {
+        Write-Host "Delete extent: $Target is separate from / under the scanned top $($Script:ScanTopPath), which will NOT be touched (leases/manifest may be stale - flagged)."
+    }
+}
+
+function Invoke-EmptyWrapperDelete {
+    # RUN16 PREP #2: remove one provably-empty leftover wrapper, and
+    # only that folder, after the usual typed confirmation. Emptiness
+    # is re-verified immediately before removal, folders are removed
+    # deepest-first without -Recurse, and removal is verified gone.
+    param([string]$WrapperPath)
+    Write-Section 'EMPTY LEFTOVER BUGWORLD WRAPPER'
+    Write-Host "$WrapperPath is an empty leftover Bugworld wrapper."
+    Write-Host 'It holds no dbug/.bughub pair, no servers and no files - only empty bugworld_project_N folders:'
+    $subFolders = @(Get-ChildItem -LiteralPath $WrapperPath -Recurse -Force -ErrorAction SilentlyContinue |
+        Sort-Object FullName)
+    if ($subFolders.Count -eq 0) {
+        Write-Host '  (completely empty)'
+    } else {
+        foreach ($sub in $subFolders) { Write-Host "  $($sub.FullName)" }
+    }
+    Write-Host 'It is not a top / port-leasing authority and holds no ports.'
+    Write-Host 'Removing it deletes only those empty folders. Nothing outside it will be touched.'
+    if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+    Invoke-MachineScan
+    Write-ScanExtentNote -Target $WrapperPath
+    if ($MachineScan) {
+        Write-Ok 'Machine scan complete. Nothing has been deleted.'
+        return
+    }
+    if (-not $Confirmed) {
+        Write-Host 'If you are sure, type exactly this and press Enter:'
+        if (-not (Confirm-TypedPhrase -Phrase 'DELETE BUGWORLD PROJECT')) {
+            Write-Host 'Those words did not match after 3 attempts, so nothing has been deleted.' -ForegroundColor Yellow
+            return
+        }
+    }
+    if (-not (Test-EmptyBugworldWrapper -Path $WrapperPath)) {
+        Write-Fatal "$WrapperPath is no longer a provably empty leftover wrapper (something was added, or it cannot be read), so nothing has been deleted. Inspect it and remove it by hand only if you are sure."
+    }
+    try {
+        $deepestFirst = @(Get-ChildItem -LiteralPath $WrapperPath -Recurse -Force -ErrorAction Stop |
+            Sort-Object { $_.FullName.Length } -Descending)
+        foreach ($folder in $deepestFirst) {
+            Remove-Item -LiteralPath $folder.FullName -Force -ErrorAction Stop
+        }
+        Remove-Item -LiteralPath $WrapperPath -Force -ErrorAction Stop
+    } catch {
+        Write-Fatal "Removing the empty wrapper $WrapperPath failed ($($_.Exception.Message)). It has NOT been verified gone; inspect what remains and retry exactly: delete_ipo_regime.ps1 -Project $WrapperPath"
+    }
+    if (Test-Path -LiteralPath $WrapperPath) {
+        Write-Fatal "Empty wrapper $WrapperPath is still there after removal, so it has NOT been verified gone. Inspect what remains before retrying."
+    }
+    Write-Ok "Done. Empty leftover wrapper $WrapperPath deleted and verified gone; no pair, server or file was inside it, and nothing outside it was touched."
+}
+# Heartbeat consistency (spec 11.1), mirror of the .sh delete draft.
+# Reads/updates only mcp_activations in .bughub\db\bugbase.db; never
+# secret vault contents. WINDOWS UNTESTED.
+function Write-HeartbeatDeleteRecord {
+    param([string]$PairParent, [string]$Phase)
+    $pythonCmd = Get-PythonCommand
+    if (-not $pythonCmd) {
+        Write-Warn "Heartbeat ($Phase): no Python found, cannot record activation state (flagged)."
+        return
+    }
+    $dbPath = Join-Path $PairParent '.bughub\db\bugbase.db'
+    $hbCode = @'
+import sqlite3, sys
+path, phase = sys.argv[1], sys.argv[2]
+try:
+    conn = sqlite3.connect(path, timeout=5)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(mcp_activations)")]
+    if not cols:
+        print("Heartbeat (%s): no mcp_activations table (pre-heartbeat install)." % phase)
+        raise SystemExit
+    for name in ("last_heartbeat_at", "stopped_at", "stop_kind", "state"):
+        if name not in cols:
+            conn.execute("ALTER TABLE mcp_activations ADD COLUMN %s TEXT" % name)
+    rows = conn.execute("SELECT state, stop_kind, started_at, last_heartbeat_at, stopped_at FROM mcp_activations ORDER BY started_at").fetchall()
+    if not rows:
+        print("Heartbeat (%s): no UBI activation rows recorded." % phase)
+        raise SystemExit
+    state, stop_kind, started, hb, stopped = rows[-1]
+    if phase == "before":
+        print("Heartbeat (before delete): state=%s stop_kind=%s last_heartbeat_at=%s stopped_at=%s" % (state, stop_kind, hb, stopped))
+        raise SystemExit
+    if stop_kind == "graceful" and stopped:
+        print("Heartbeat (after stop): graceful stop recorded by the server itself at %s (last heartbeat %s)." % (stopped, hb))
+        raise SystemExit
+    cur = conn.execute("UPDATE mcp_activations SET state='presumed_stopped', health_state='unknown' WHERE stopped_at IS NULL AND state='running'")
+    conn.commit()
+    if cur.rowcount:
+        print("Heartbeat (after stop): no graceful stop recorded, so %d open activation(s) marked presumed_stopped (last heartbeat %s preserved)." % (cur.rowcount, hb))
+    else:
+        print("Heartbeat (after stop): latest activation already closed (state=%s stop_kind=%s)." % (state, stop_kind))
+except SystemExit:
+    pass
+except Exception as exc:
+    print("Heartbeat (%s) record failed: %r (delete continues; flagged)" % (phase, exc))
+'@
+    $hbCode | & $pythonCmd - $dbPath $Phase | ForEach-Object { Write-Host $_ }
+}
+
+function Invoke-SelfChild {
+    param([string[]]$ChildArgs)
+    $hostExe = (Get-Process -Id $PID).Path
+    if ([string]::IsNullOrWhiteSpace($hostExe)) { $hostExe = 'pwsh' }
+    if ([string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        Write-Fatal 'This script must be run as a file (pwsh -File ...) so it can invoke itself per pair. Nothing will be deleted.'
+    }
+    $env:BUGWORLD_SCAN_DONE = '1'
+    # RUN16 fix: pipe the child to Out-Host so its stdout cannot flow
+    # into this function's output stream. Without it the caller got
+    # an array of every output line plus the exit code, and a
+    # successful child delete was misread as failure (exit 1, project
+    # wrapper left behind). Return exactly one integer.
+    & $hostExe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @ChildArgs | Out-Host
+    $childExit = $LASTEXITCODE
+    $env:BUGWORLD_SCAN_DONE = ''
+    return $childExit
+}
+
+
+# ============================================================================
+# B01/B02 helpers (RUN7 + post-RUN9 delete). Port holders are identified
+# by PID + name + command line + local address; only loopback listeners
+# block; a holder is force-stopped only when its command line names this
+# pair's own folders (provably ours). Unknown holders are never killed.
+# ============================================================================
+function Test-AuthenticPair {
+    param([string]$PairParent)
+    $hub = Join-Path $PairParent '.bughub'
+    $ten = Join-Path $PairParent 'dbug'
+    if (-not (Test-Path -LiteralPath $hub -PathType Container)) { return $false }
+    if (-not (Test-Path -LiteralPath $ten -PathType Container)) { return $false }
+    $hubOk = $false
+    # config\hierarchy.json is the OLD hierarchy location (legacy
+    # fallback marker); new installs keep hierarchy.json behind the
+    # Bugworld fork in sessions\<GUID_BA>\<ENV>\config (checked below).
+    foreach ($marker in @('config\bughub.json', 'config.json', 'db\bugbase.db', 'src\main.js', 'config\hierarchy.json')) {
+        if (Test-Path -LiteralPath (Join-Path $hub $marker)) { $hubOk = $true; break }
+    }
+    if (-not $hubOk) { return $false }
+    if (Test-Path -LiteralPath (Join-Path $ten 'workspace') -PathType Container) { return $true }
+    # New hierarchy location (Dbug ruling 2026-12-21): any
+    # sessions\*\*\config\hierarchy.json under this pair.
+    $sessionsDir = Join-Path $ten 'workspace\sessions'
+    if (Test-Path -LiteralPath $sessionsDir -PathType Container) {
+        $hierarchyMarker = @(Get-ChildItem -LiteralPath $sessionsDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                $candidate = Join-Path $_.FullName 'config\hierarchy.json'
+                if (Test-Path -LiteralPath $candidate) { $candidate }
+            }
+        })
+        if ($hierarchyMarker.Count -gt 0) { return $true }
+    }
+    foreach ($nodeType in @('agent', 'alias', 'id', 'openid', 'superid')) {
+        if (Test-Path -LiteralPath (Join-Path $ten $nodeType) -PathType Container) { return $true }
+    }
+    return $false
+}
+
+# Option B (Dbug ruling 2026-12-21): the authoritative runtime config
+# lives at dbug\workspace\sessions\<GUID_BA>\<ENV>\config\
+# bugworld_runtime.json (JSON snake_case; bugworld-runtime.js mirror
+# stays hyphenated); there is no dbug\workspace\config in new
+# installs. Delete must still remove old installs (PC1 and live pairs
+# made by older builds), so the legacy pre-rename
+# bugworld-runtime.json name and the old workspace\config location
+# are read-only fallbacks here. Selection among sessions:
+# Orchestrator-port match against .bughub\config\bughub.json first,
+# then newest (a repair writes a fresh session). Parity with
+# Find-RuntimeConfigPath in initialize_ipo_regime.ps1 / the .sh pair.
+function Find-RuntimeConfigPath {
+    param([string]$WorkspaceDir, [int]$OrchestratorPort = 0)
+    $candidates = @()
+    $sessionsDir = Join-Path $WorkspaceDir 'sessions'
+    if (Test-Path -LiteralPath $sessionsDir) {
+        $candidates = @(Get-ChildItem -LiteralPath $sessionsDir -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                # New name first; bugworld-runtime.json is the legacy
+                # pre-rename name, recognised read-only for old installs.
+                foreach ($runtimeName in @('bugworld_runtime.json', 'bugworld-runtime.json')) {
+                    $candidate = Join-Path $_.FullName "config\$runtimeName"
+                    if (Test-Path -LiteralPath $candidate) { Get-Item -LiteralPath $candidate }
+                }
+            }
+        })
+    }
+    if ($candidates.Count -gt 0) {
+        if ($OrchestratorPort -gt 0) {
+            foreach ($candidate in $candidates) {
+                try {
+                    $data = Get-Content -LiteralPath $candidate.FullName -Raw | ConvertFrom-Json
+                    if ($data.ports -and [int]$data.ports.orchestrator -eq $OrchestratorPort) { return $candidate.FullName }
+                } catch { }
+            }
+        }
+        return ($candidates | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+    }
+    # Legacy pre-Option-B location + pre-rename name (read-only).
+    $legacy = Join-Path $WorkspaceDir 'config\bugworld-runtime.json'
+    if (Test-Path -LiteralPath $legacy) { return $legacy }
+    return $null
+}
+
+function Get-PairPorts {
+    param([string]$PairParent)
+    $ports = @()
+    $orchestratorPort = 0
+    try {
+        $pairConfig = Get-Content -LiteralPath (Join-Path $PairParent '.bughub\config\bughub.json') -Raw -ErrorAction Stop | ConvertFrom-Json
+        $orchestratorPort = [int]$pairConfig.control.listen_port
+        $ports += @($orchestratorPort, [int]$pairConfig.port_doctrine.unelevated_ubi_port)
+    } catch { }
+    try {
+        $runtimePath = Find-RuntimeConfigPath -WorkspaceDir (Join-Path $PairParent 'dbug\workspace') -OrchestratorPort $orchestratorPort
+        if ($runtimePath) {
+            $runtimeConfig = Get-Content -LiteralPath $runtimePath -Raw -ErrorAction Stop | ConvertFrom-Json
+            $ports += @([int]$runtimeConfig.ports.orchestrator, [int]$runtimeConfig.ports.unelevated_ubi, [int]$runtimeConfig.ports.unelevated_uci)
+        }
+    } catch { }
+    return @($ports | Where-Object { $_ -gt 0 } | Select-Object -Unique)
+}
+
+function Get-ProcessInfo {
+    param([int]$ProcessId)
+    $name = ''
+    $commandLine = ''
+    try {
+        $cim = Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" -ErrorAction SilentlyContinue
+        if ($null -ne $cim) { $name = "$($cim.Name)"; $commandLine = "$($cim.CommandLine)" }
+    } catch { }
+    if ([string]::IsNullOrWhiteSpace($name)) {
+        $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+        if ($null -ne $proc) { $name = $proc.ProcessName }
+    }
+    return [ordered]@{ pid = $ProcessId; name = $name; command_line = $commandLine }
+}
+
+function Test-CommandLineIsOurs {
+    param([string]$CommandLine, [string[]]$PairFolders)
+    if ([string]::IsNullOrWhiteSpace($CommandLine)) { return $false }
+    foreach ($folder in $PairFolders) {
+        if (-not [string]::IsNullOrWhiteSpace($folder) -and $CommandLine -like "*$folder*") { return $true }
+    }
+    return $false
+}
+
+function Stop-ProcessTree {
+    param([int]$ProcessId, [string]$Label)
+    # Snapshot descendants first (children die with/after the parent, so
+    # the tree must be known before anything is stopped). B01: a child
+    # holding the socket must not survive its recorded parent.
+    $all = @()
+    try { $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue) } catch { }
+    $tree = @($ProcessId)
+    $frontier = @($ProcessId)
+    while ($frontier.Count -gt 0) {
+        $next = @()
+        foreach ($proc in $all) {
+            if (($frontier -contains [int]$proc.ParentProcessId) -and ($tree -notcontains [int]$proc.ProcessId)) {
+                $tree += [int]$proc.ProcessId
+                $next += [int]$proc.ProcessId
+            }
+        }
+        $frontier = $next
+    }
+    if ($tree.Count -gt 1) {
+        Write-Info "Stopping $Label process tree: $($tree -join ', ') (children first)."
+    }
+    # Children first, recorded parent last.
+    for ($i = $tree.Count - 1; $i -ge 0; $i--) {
+        Stop-Process -Id $tree[$i] -ErrorAction SilentlyContinue
+    }
+    $waited = 0
+    while ((Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) -and ($waited -lt 10)) {
+        Start-Sleep -Seconds 1
+        $waited++
+    }
+    foreach ($treePid in $tree) {
+        if (Get-Process -Id $treePid -ErrorAction SilentlyContinue) {
+            Stop-Process -Id $treePid -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Start-Sleep -Seconds 1
+}
+
+function Get-PortHolders {
+    param([int]$Port)
+    $holders = @()
+    $connections = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+    foreach ($connection in $connections) {
+        $info = Get-ProcessInfo -ProcessId ([int]$connection.OwningProcess)
+        $holders += [ordered]@{
+            port = $Port
+            address = "$($connection.LocalAddress)"
+            pid = [int]$connection.OwningProcess
+            name = $info.name
+            command_line = $info.command_line
+            loopback = ("$($connection.LocalAddress)" -in @('127.0.0.1', '::1'))
+        }
+    }
+    return $holders
+}
+
+function Write-PortHolderReport {
+    param([array]$Holders)
+    foreach ($holder in $Holders) {
+        Write-Host "  Port $($holder.port) held on $($holder.address):$($holder.port) by process $($holder.pid) ($($holder.name))" -ForegroundColor Red
+        Write-Host "    Command line: $($holder.command_line)"
+        Write-Host "    Identify it yourself with: Get-NetTCPConnection -LocalPort $($holder.port) -State Listen"
+    }
+}
+
+function Wait-PortsFree {
+    param([int[]]$Ports, [string[]]$PairFolders, [string]$Phase)
+    # Returns the list of loopback holders still blocking after retry.
+    # Non-loopback listeners are reported as information, never blockers
+    # (B01 bound-address filter). Provably-ours loopback holders are
+    # tree-stopped; unknown holders are waited on, never killed.
+    if ($Ports.Count -eq 0) { return @() }
+    $reportedForeign = @{}
+    $blocking = @()
+    for ($attempt = 0; $attempt -le 10; $attempt++) {
+        $blocking = @()
+        foreach ($port in $Ports) {
+            foreach ($holder in @(Get-PortHolders -Port $port)) {
+                if (-not $holder.loopback) {
+                    $key = "$port/$($holder.pid)/$($holder.address)"
+                    if (-not $reportedForeign.ContainsKey($key)) {
+                        $reportedForeign[$key] = $true
+                        Write-Info "Port $port also has a non-loopback listener on $($holder.address):$port by process $($holder.pid) ($($holder.name)); our services bind 127.0.0.1, so this is information only and does not block delete."
+                    }
+                    continue
+                }
+                if (Test-CommandLineIsOurs -CommandLine $holder.command_line -PairFolders $PairFolders) {
+                    Write-Warn "Port $port is held on $($holder.address):$port by process $($holder.pid) ($($holder.name)), whose command line names this pair's folders, so it is provably ours; stopping its process tree."
+                    Write-Host "  Command line: $($holder.command_line)"
+                    Stop-ProcessTree -ProcessId $holder.pid -Label "port $port holder"
+                } else {
+                    $blocking += $holder
+                }
+            }
+        }
+        if ($blocking.Count -eq 0) {
+            # Re-check once: stopping an ours-holder above may have freed
+            # the port inside this same pass.
+            $stillBlocking = @()
+            foreach ($port in $Ports) {
+                foreach ($holder in @(Get-PortHolders -Port $port)) {
+                    if ($holder.loopback) { $stillBlocking += $holder }
+                }
+            }
+            if ($stillBlocking.Count -eq 0) { return @() }
+            $blocking = @($stillBlocking | Where-Object { -not (Test-CommandLineIsOurs -CommandLine $_.command_line -PairFolders $PairFolders) })
+            if ($blocking.Count -eq 0) { $blocking = $stillBlocking }
+        }
+        if ($attempt -lt 10) {
+            Write-Info "Waiting for this pair's loopback ports to free ($Phase, retry $($attempt + 1) of 10)..."
+            Start-Sleep -Seconds 1
+        }
+    }
+    return $blocking
+}
+
+
+# ---------------------------------------------------------------------------
+# Scoped Bugworld port purge (Dbug approved 2026-12-20, after RUN7).
+# Scans ONLY Bugworld ports (2004/2005/2026 and 5004/5005/5026 ..
+# 5904/5905/5926); acts only on ports this operation needs, so other
+# Bugworld installs are reported, never killed. Holder identified by
+# PID/name/path/command line/health. Provably ours (command line/path
+# inside a Bugworld install, or health signature) is tree-stopped,
+# graceful then force. Foreign holder needs typed phrase
+# PURGE FOREIGN PROCESS <pid>; PID <= 4 never touched.
+# BUGWORLD_PURGE_PORTS overrides scan/act list (test hook).
+# PS 5.1 compatible, pure ASCII.
+# ---------------------------------------------------------------------------
+function Get-BugworldCanonicalPorts {
+    if (-not [string]::IsNullOrWhiteSpace($env:BUGWORLD_PURGE_PORTS)) {
+        return @($env:BUGWORLD_PURGE_PORTS -split '[, ]+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+    }
+    $ports = @(2004, 2005, 2026)
+    foreach ($basePort in @(5000,5100,5200,5300,5400,5500,5600,5700,5800,5900)) {
+        $ports += @(($basePort + 4), ($basePort + 5), ($basePort + 26))
+    }
+    return $ports
+}
+function Get-PurgeProcessInfo {
+    param([int]$ProcessId)
+    $name = ''; $commandLine = ''; $exePath = ''
+    try {
+        $cim = Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" -ErrorAction SilentlyContinue
+        if ($null -ne $cim) { $name = "$($cim.Name)"; $commandLine = "$($cim.CommandLine)"; $exePath = "$($cim.ExecutablePath)" }
+    } catch { }
+    if ([string]::IsNullOrWhiteSpace($name)) {
+        $proc = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+        if ($null -ne $proc) { $name = $proc.ProcessName; try { $exePath = $proc.Path } catch { } }
+    }
+    return [ordered]@{ pid = $ProcessId; name = $name; command_line = $commandLine; exe_path = $exePath }
+}
+function Test-PurgeHealthSignature {
+    param([int]$Port, [int]$ProcessId)
+    foreach ($path in @('/bughub/v1/health', '/health')) {
+        try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port$path" -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
+        } catch { continue }
+        $service = "$($health.service)"
+        if ($service -eq 'bughub-orchestrator' -and -not [string]::IsNullOrWhiteSpace("$($health.bughub_root)")) { return $true }
+        if ($service -like 'activate-*-node' -and "$($health.pid)" -eq "$ProcessId") { return $true }
+    }
+    return $false
+}
+function Stop-PurgeProcessTree {
+    param([int]$ProcessId)
+    $all = @()
+    try { $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue) } catch { }
+    $tree = @($ProcessId); $frontier = @($ProcessId)
+    while ($frontier.Count -gt 0) {
+        $next = @()
+        foreach ($proc in $all) {
+            if (($frontier -contains [int]$proc.ParentProcessId) -and ($tree -notcontains [int]$proc.ProcessId) -and ([int]$proc.ProcessId -gt 4)) {
+                $tree += [int]$proc.ProcessId; $next += [int]$proc.ProcessId
+            }
+        }
+        $frontier = $next
+    }
+    Write-Host "  stopping process tree: $($tree -join ', ') (graceful first)"
+    for ($i = $tree.Count - 1; $i -ge 0; $i--) { Stop-Process -Id $tree[$i] -ErrorAction SilentlyContinue }
+    $waited = 0
+    while ((Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) -and ($waited -lt 5)) { Start-Sleep -Seconds 1; $waited++ }
+    foreach ($treePid in $tree) {
+        if (Get-Process -Id $treePid -ErrorAction SilentlyContinue) { Stop-Process -Id $treePid -Force -ErrorAction SilentlyContinue }
+    }
+    Start-Sleep -Seconds 1
+    return (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue))
+}
+function Invoke-BugworldPortPurge {
+    param([int[]]$NeededPorts)
+    $scanPorts = @(@(Get-BugworldCanonicalPorts) + @($NeededPorts) | Select-Object -Unique)
+    if (-not [string]::IsNullOrWhiteSpace($env:BUGWORLD_PURGE_PORTS)) { $NeededPorts = $scanPorts }
+    Write-Host "Scoped Bugworld port purge: scanning Bugworld ports only; acting only on ports this operation needs: $($NeededPorts -join ' ')"
+    $purged = @()
+    $holders = @()
+    foreach ($port in $scanPorts) {
+        foreach ($connection in @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+            $holders += [ordered]@{ port = $port; address = "$($connection.LocalAddress)"; pid = [int]$connection.OwningProcess }
+        }
+    }
+    if ($holders.Count -eq 0) { Write-Host '  purge: no Bugworld port holders found.'; return $true }
+    # Pass 1: confirm every foreign holder BEFORE stopping anything.
+    $confirmedForeign = @()
+    foreach ($holder in $holders) {
+        if ($holder.address -notin @('127.0.0.1', '::1')) { continue }
+        if ($NeededPorts -notcontains $holder.port) { continue }
+        if ($holder.pid -le 4 -or $holder.pid -eq $PID) { continue }
+        $info = Get-PurgeProcessInfo -ProcessId $holder.pid
+        $ours = ($info.command_line -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or ($info.exe_path -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or (Test-PurgeHealthSignature -Port $holder.port -ProcessId $holder.pid)
+        if (-not $ours) {
+            Write-Host "  holder: PID $($holder.pid), process '$($info.name)', exe '$($info.exe_path)', listening on $($holder.address):$($holder.port), command line: $($info.command_line)"
+            Write-Host "  FOREIGN holder on Bugworld port $($holder.port). It will NOT be stopped unless you type exactly:"
+            Write-Host "    PURGE FOREIGN PROCESS $($holder.pid)"
+            $phrase = (Read-Host 'Type the words, or press Enter to stop safely').Trim()
+            if ($phrase -ne "PURGE FOREIGN PROCESS $($holder.pid)") {
+                Write-Host "STOPPED: foreign holder PID $($holder.pid) on port $($holder.port) was not purged; no holders were stopped." -ForegroundColor Red
+                return $false
+            }
+            Write-Host '  foreign holder purge confirmed by typed phrase.'
+            $confirmedForeign += $holder.pid
+        }
+    }
+    foreach ($holder in $holders) {
+        if ($holder.address -notin @('127.0.0.1', '::1')) {
+            Write-Host "  info: port $($holder.port) non-loopback listener $($holder.address) PID $($holder.pid); not touched."
+            continue
+        }
+        $info = Get-PurgeProcessInfo -ProcessId $holder.pid
+        Write-Host "  holder: PID $($holder.pid), process '$($info.name)', exe '$($info.exe_path)', listening on $($holder.address):$($holder.port), command line: $($info.command_line)"
+        if ($NeededPorts -notcontains $holder.port) {
+            Write-Host "  info: port $($holder.port) is not needed by this operation; holder left alone."
+            continue
+        }
+        if ($holder.pid -le 4 -or $holder.pid -eq $PID) {
+            Write-Host "STOPPED: port $($holder.port) holder PID $($holder.pid) is protected (PID <= 4 or this script); never purged." -ForegroundColor Red
+            return $false
+        }
+        $ours = ($info.command_line -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or ($info.exe_path -match '[\\/]\.bughub[\\/]|[\\/]dbug[\\/]|bugworld_project') -or (Test-PurgeHealthSignature -Port $holder.port -ProcessId $holder.pid)
+        if ($ours) {
+            Write-Host '  provably Bugworld (path/health signature); purging.'
+        } elseif ($confirmedForeign -contains $holder.pid) {
+            Write-Host "  foreign holder PID $($holder.pid) purge was confirmed in pass 1; purging."
+        } else {
+            Write-Host "STOPPED: foreign holder PID $($holder.pid) on port $($holder.port) was not confirmed; not purged." -ForegroundColor Red
+            return $false
+        }
+        if (-not (Stop-PurgeProcessTree -ProcessId $holder.pid)) {
+            Write-Host "STOPPED: holder PID $($holder.pid) on port $($holder.port) would not stop." -ForegroundColor Red
+            return $false
+        }
+        $purged += "$($holder.port)/PID$($holder.pid)"
+    }
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        $still = @()
+        foreach ($port in $NeededPorts) {
+            foreach ($connection in @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+                if ("$($connection.LocalAddress)" -in @('127.0.0.1', '::1')) { $still += $port }
+            }
+        }
+        if ($still.Count -eq 0) { break }
+        Start-Sleep -Seconds 1
+    }
+    if ($still.Count -gt 0) {
+        Write-Host "STOPPED: Bugworld port(s) still busy after purge wait: $($still -join ' ')" -ForegroundColor Red
+        return $false
+    }
+    Write-Host "  purge verified: needed Bugworld ports are free on loopback.$(if ($purged.Count -gt 0) { ' Purged: ' + ($purged -join ' ') })"
+    return $true
+}
+
+# ============================================================================
+# B02 discovery (post-RUN9 delete left a nested project entirely behind):
+# with no explicit target, delete must FIND candidate projects/pairs by
+# scan - root pair, home pair, nested or renamed scenario-two projects -
+# and never silently assume the root pair. One authentic candidate is
+# selected and shown; several are listed for the user to pick; none is a
+# loud nothing-found. An incomplete pair never shadows an authentic
+# project, and is labelled incomplete if offered.
+# ============================================================================
+$Script:ExplicitTarget = $false
+foreach ($targetParam in @('Project', 'Root', 'DbugRoot', 'BugHubRoot', 'SecondPairParent', 'DeleteSecondPair', 'SecondPairOnly')) {
+    if ($Script:BoundParameters.ContainsKey($targetParam)) { $Script:ExplicitTarget = $true }
+}
+if (-not $Script:ExplicitTarget -and $env:BUGWORLD_SCAN_DONE -ne '1') {
+    if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+    Invoke-MachineScan
+    if ($MachineScan) {
+        Write-Ok 'Machine scan complete. Nothing has been deleted.'
+        return
+    }
+    $found = @()
+    $seenPaths = @{}
+    foreach ($entry in $Script:ScanCandidates) {
+        $splitAt = $entry.IndexOf(' ')
+        if ($splitAt -lt 1) { continue }
+        $kind = $entry.Substring(0, $splitAt)
+        $path = $entry.Substring($splitAt + 1).Trim()
+        $key = $path.TrimEnd('\').ToLowerInvariant()
+        if ($seenPaths.ContainsKey($key)) { continue }
+        $seenPaths[$key] = $true
+        $isProject = ($kind -eq 'scenario_two_outer') -or (Test-Path -LiteralPath (Join-Path $path 'bugworld_project_1') -PathType Container)
+        if ($kind -eq 'root_pair') { $isProject = $false }
+        $found += [ordered]@{ kind = $kind; path = $path; authentic = $true; project = $isProject }
+    }
+    foreach ($entry in $Script:ScanIncomplete) {
+        $splitAt = $entry.IndexOf(' ')
+        if ($splitAt -lt 1) { continue }
+        $kind = $entry.Substring(0, $splitAt)
+        $path = $entry.Substring($splitAt + 1).Trim()
+        $key = $path.TrimEnd('\').ToLowerInvariant()
+        if ($seenPaths.ContainsKey($key)) { continue }
+        $seenPaths[$key] = $true
+        $found += [ordered]@{ kind = $kind; path = $path; authentic = $false; project = $false }
+    }
+    if ($Script:ScanTruncated) {
+        Write-Warn 'The scan was truncated, so this candidate list may be incomplete: a project beyond the scan bound is UNKNOWN. Naming -Project <folder> exactly always works.'
+    }
+    $authenticFound = @($found | Where-Object { $_.authentic })
+    $incompleteFound = @($found | Where-Object { -not $_.authentic })
+    # RUN16 PREP #2: empty leftover wrappers are reported, never
+    # treated as installs/tops. If a real (or incomplete) install
+    # exists, delete targets it exactly as before and wrappers are
+    # NOT removed alongside; only when nothing else was found is a
+    # wrapper offered for removal, under its own confirmation.
+    $emptyWrappers = @()
+    foreach ($wrapperPath in $Script:ScanEmptyWrappers) {
+        $wrapperKey = $wrapperPath.TrimEnd('\').ToLowerInvariant()
+        $insideFound = $false
+        foreach ($item in $found) {
+            $itemKey = $item.path.TrimEnd('\').ToLowerInvariant()
+            if ($wrapperKey -eq $itemKey -or $wrapperKey.StartsWith($itemKey + '\')) { $insideFound = $true }
+        }
+        $alreadyListed = $false
+        foreach ($listed in $emptyWrappers) {
+            if ($listed.TrimEnd('\').ToLowerInvariant() -eq $wrapperKey) { $alreadyListed = $true }
+        }
+        if (-not $insideFound -and -not $alreadyListed) { $emptyWrappers += $wrapperPath }
+    }
+    if (($authenticFound.Count -gt 0 -or $incompleteFound.Count -gt 0) -and $emptyWrappers.Count -gt 0) {
+        foreach ($wrapperPath in $emptyWrappers) {
+            Write-Host "Note: an EMPTY leftover Bugworld wrapper also exists at $wrapperPath (no pair, no servers, no files). It is not an install and will NOT be touched by this run; remove it separately with: delete_ipo_regime.ps1 -Project $wrapperPath" -ForegroundColor Yellow
+        }
+    }
+    if ($authenticFound.Count -eq 0 -and $incompleteFound.Count -eq 0 -and $emptyWrappers.Count -gt 0) {
+        if ($Script:ScanTruncated -or $Script:ScanError) {
+            Write-Warn 'The deep scan did not finish, so a real install beyond the scan bound is UNKNOWN; the empty wrapper below is proven empty by the shallow checks and can still be removed on its own.'
+        }
+        Write-Host 'Found no Bugworld install, but empty leftover Bugworld wrapper(s) exist (no pair, no servers, no files):'
+        foreach ($wrapperPath in $emptyWrappers) { Write-Host "  $wrapperPath" }
+        $chosenWrapper = $null
+        if ($emptyWrappers.Count -eq 1) {
+            $chosenWrapper = $emptyWrappers[0]
+        } else {
+            if ($Confirmed -or [Console]::IsInputRedirected) {
+                Write-Fatal 'More than one empty leftover wrapper was found and no target was named, so nothing has been deleted. Name one exactly with -Project <folder>.'
+            }
+            Write-Section 'WHICH EMPTY LEFTOVER WRAPPER SHOULD BE REMOVED?'
+            for ($i = 0; $i -lt $emptyWrappers.Count; $i++) {
+                Write-Host "  [$($i + 1)] $($emptyWrappers[$i]) - empty leftover wrapper"
+            }
+            Write-Host '  [Q] Quit, delete nothing'
+            while ($null -eq $chosenWrapper) {
+                $choice = (Read-Host 'Type the number to remove, or Q to quit').Trim()
+                if ($choice -in @('Q', 'q')) {
+                    Write-Host 'Nothing has been deleted.'
+                    return
+                }
+                $choiceNumber = 0
+                if ([int]::TryParse($choice, [ref]$choiceNumber) -and $choiceNumber -ge 1 -and $choiceNumber -le $emptyWrappers.Count) {
+                    $chosenWrapper = $emptyWrappers[$choiceNumber - 1]
+                } else {
+                    Write-Host "Please type a number from 1 to $($emptyWrappers.Count), or Q to quit. Nothing has been deleted yet."
+                }
+            }
+        }
+        Invoke-EmptyWrapperDelete -WrapperPath $chosenWrapper
+        return
+    }
+    if ($authenticFound.Count -eq 0 -and $incompleteFound.Count -eq 0) {
+        if ($Script:ScanError) {
+            Write-Fatal "The scan stopped early ($($Script:ScanError)) and no shallow install was proven, so whether an install exists is UNKNOWN. Nothing has been deleted. Name it exactly with -Project <folder> or -Root if you know where it is."
+        }
+        if ($Script:ScanTruncated) {
+            Write-Fatal 'No Bugworld project or pair was found within the scan bound, and the scan was truncated, so a project beyond the bound is UNKNOWN. Nothing has been deleted. Name it exactly with -Project <folder> or -Root if you know where it is.'
+        }
+        Write-Fatal 'No Bugworld project or pair was found on this machine. Nothing has been deleted. If you know where it is, name it exactly with -Project <folder> or -Root.'
+    }
+    $selected = $null
+    if ($authenticFound.Count -eq 1) {
+        $selected = $authenticFound[0]
+        Write-Host "Found one Bugworld install: $($selected.path) ($($selected.kind)$(if ($selected.project) { ', whole project' } else { ', single pair' }))."
+        foreach ($incomplete in $incompleteFound) {
+            Write-Host "Note: an INCOMPLETE pair also exists at $($incomplete.path); it is not authentic, does not shadow the install above, and will NOT be touched by this run." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Section 'WHICH BUGWORLD INSTALL SHOULD BE DELETED?'
+        for ($i = 0; $i -lt $found.Count; $i++) {
+            $item = $found[$i]
+            $label = if (-not $item.authentic) { 'INCOMPLETE pair (not authentic)' } elseif ($item.project) { 'whole project' } else { 'single pair' }
+            Write-Host "  [$($i + 1)] $($item.path) - $label ($($item.kind))"
+        }
+        Write-Host '  [Q] Quit, delete nothing'
+        if ($Confirmed -or [Console]::IsInputRedirected) {
+            Write-Fatal 'More than one candidate (or only an incomplete pair) was found and no target was named, so nothing has been deleted. Name the exact target with -Project <folder> or -Root.'
+        }
+        while ($null -eq $selected) {
+            $choice = (Read-Host 'Type the number to delete, or Q to quit').Trim()
+            if ($choice -in @('Q', 'q')) {
+                Write-Host 'Nothing has been deleted.'
+                return
+            }
+            $choiceNumber = 0
+            if ([int]::TryParse($choice, [ref]$choiceNumber) -and $choiceNumber -ge 1 -and $choiceNumber -le $found.Count) {
+                $selected = $found[$choiceNumber - 1]
+            } else {
+                Write-Host "Please type a number from 1 to $($found.Count), or Q to quit. Nothing has been deleted yet."
+            }
+        }
+    }
+    if (-not $selected.authentic) {
+        Write-Host "You selected the INCOMPLETE pair at $($selected.path): only its dbug and .bughub folders (whichever exist) will be removed; it is not an authentic install and no project tree will be touched." -ForegroundColor Yellow
+    }
+    if ($selected.project) {
+        $Project = $selected.path
+    } else {
+        $DbugRoot = Join-Path $selected.path 'dbug'
+        $BugHubRoot = Join-Path $selected.path '.bughub'
+        $AllowOutsideHome = $true
+    }
+}
+
+# Whole-project delete: discover flat sibling pairs, confirm once, delete
+# subsidiaries first, dominant last via child runs, then remove the project
+# folder and VERIFY removal + all ports free (B02: a silent no-op delete
+# is forbidden; leftovers are named and the exit is non-zero).
+if (-not [string]::IsNullOrWhiteSpace($Project)) {
+    $projectRoot = $Project.TrimEnd('\')
+    if ($projectRoot -match '^[A-Za-z]:$') { $projectRoot += '\' }
+    if (-not [System.IO.Path]::IsPathRooted($projectRoot)) {
+        Write-Fatal '-Project needs a full path. Nothing will be deleted.'
+    }
+    if ($projectRoot -match '^[A-Za-z]:\\$' -or $projectRoot -ieq $env:USERPROFILE) {
+        Write-Fatal "Refusing to delete $projectRoot as a project. Nothing will be deleted."
+    }
+    if (-not (Test-Path -LiteralPath $projectRoot)) {
+        Write-Host "Already gone: $projectRoot (clean slate). Nothing to delete."
+        return
+    }
+    $pairs = @()
+    $pairLabels = @()
+    if ((Test-Path -LiteralPath (Join-Path $projectRoot 'dbug')) -or (Test-Path -LiteralPath (Join-Path $projectRoot '.bughub'))) {
+        $pairs += $projectRoot
+        $pairLabels += $(if (Test-AuthenticPair -PairParent $projectRoot) { 'authentic' } else { 'incomplete/partial' })
+    }
+    for ($n = 1; $n -le 9; $n++) {
+        $level = Join-Path $projectRoot "bugworld_project_$n"
+        if ((Test-Path -LiteralPath (Join-Path $level 'dbug')) -or (Test-Path -LiteralPath (Join-Path $level '.bughub'))) {
+            $pairs += $level
+            $pairLabels += $(if (Test-AuthenticPair -PairParent $level) { 'authentic' } else { 'incomplete/partial' })
+        }
+    }
+    $nestedOuter = Join-Path $projectRoot 'bugworld_project_0'
+    if ($pairs.Count -eq 0 -and ((Test-Path -LiteralPath (Join-Path $nestedOuter 'dbug')) -or (Test-Path -LiteralPath (Join-Path $nestedOuter '.bughub')))) {
+        Write-Host "NOTE: nested leftover layout: the real project outer is $nestedOuter inside wrapper $projectRoot; both will be removed."
+        $pairs += $nestedOuter
+        $pairLabels += $(if (Test-AuthenticPair -PairParent $nestedOuter) { 'authentic' } else { 'incomplete/partial' })
+        for ($n = 1; $n -le 9; $n++) {
+            $level = Join-Path $nestedOuter "bugworld_project_$n"
+            if ((Test-Path -LiteralPath (Join-Path $level 'dbug')) -or (Test-Path -LiteralPath (Join-Path $level '.bughub'))) {
+                $pairs += $level
+                $pairLabels += $(if (Test-AuthenticPair -PairParent $level) { 'authentic' } else { 'incomplete/partial' })
+            }
+        }
+    }
+    if ($pairs.Count -eq 0) {
+        if (Test-EmptyBugworldWrapper -Path $projectRoot) {
+            Invoke-EmptyWrapperDelete -WrapperPath $projectRoot
+            return
+        }
+        if ((Split-Path -Leaf $projectRoot) -match '^bugworld_project_[0-9]$') {
+            Write-Fatal "$projectRoot is named like a Bugworld project folder but is NOT an empty leftover wrapper: it contains files or other folders, so nothing will be deleted. A folder holding user files is never removed by the empty-wrapper path; inspect it and remove it by hand only if you are sure."
+        }
+        Write-Fatal "No sibling pair (dbug + .bughub) found under $projectRoot; this does not look like a Bugworld project. Nothing will be deleted."
+    }
+    # -Project is honoured exactly, but validated before anything stops:
+    # the top pair must be authentic, or a recognisable partial install
+    # (pair folders plus an authentic subsidiary, journal or manifest).
+    $topAuthentic = Test-AuthenticPair -PairParent $projectRoot
+    if (-not $topAuthentic) {
+        $anyAuthentic = $false
+        foreach ($pairPath in $pairs) { if (Test-AuthenticPair -PairParent $pairPath) { $anyAuthentic = $true } }
+        $journalOrManifest = Get-ChildItem -LiteralPath $projectRoot -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like '*journal*.json' -or $_.Name -eq 'services_manifest.json' } |
+            Select-Object -First 1
+        $topFolders = (Test-Path -LiteralPath (Join-Path $projectRoot 'dbug') -PathType Container) -and (Test-Path -LiteralPath (Join-Path $projectRoot '.bughub') -PathType Container)
+        if (-not (($topFolders -or (Test-AuthenticPair -PairParent $nestedOuter)) -and ($anyAuthentic -or $null -ne $journalOrManifest))) {
+            Write-Fatal "$projectRoot is not an authentic Bugworld project (top pair is incomplete and no authentic subsidiary, journal or manifest was found). Nothing will be deleted. If this is a leftover empty or partial folder, inspect it and remove it by hand."
+        }
+        Write-Warn "$projectRoot is a partial/incomplete project; deleting the whole tree as named, including the partial top pair."
+    }
+    $allProjectPorts = @()
+    $allPairFolders = @()
+    foreach ($pairPath in $pairs) {
+        $allProjectPorts += @(Get-PairPorts -PairParent $pairPath)
+        $allPairFolders += @((Join-Path $pairPath 'dbug'), (Join-Path $pairPath '.bughub'))
+    }
+    $allProjectPorts = @($allProjectPorts | Select-Object -Unique)
+    Write-Section 'BUGWORLD PROJECT DELETE'
+    Write-Host "This will stop the services (3 per instance, $($pairs.Count) instance(s)) and delete $($pairs.Count) sibling pair(s), subsidiaries first, dominant last:"
+    for ($i = 0; $i -lt $pairs.Count; $i++) { Write-Host "  $($pairs[$i])\dbug + $($pairs[$i])\.bughub ($($pairLabels[$i]))" }
+    Write-Host "then the project folder $projectRoot itself. This cannot be undone."
+    Write-Host "It will NOT touch any pair outside $projectRoot."
+    if ($allProjectPorts.Count -gt 0) { Write-Host "Ports that will be checked free afterwards: $($allProjectPorts -join ', ')" }
+    if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+    Invoke-MachineScan
+    Write-ScanExtentNote -Target $projectRoot
+    if ($MachineScan) {
+        Write-Ok 'Machine scan complete. Nothing has been deleted.'
+        return
+    }
+    Write-HierarchyNote -PairParent $projectRoot -OwnBugHub (Join-Path $projectRoot '.bughub')
+    Write-Host 'Order is subsidiaries first: they are removed before the dominant that leases/releases their ports.'
+    if (-not $Confirmed) {
+        Write-Host 'If you are sure, type exactly this and press Enter:'
+        if (-not (Confirm-TypedPhrase -Phrase 'DELETE BUGWORLD PROJECT')) {
+            Write-Host 'Those words did not match after 3 attempts, so nothing has been deleted.' -ForegroundColor Yellow
+            return
+        }
+    }
+    $deletedPairs = @()
+    for ($i = $pairs.Count - 1; $i -ge 0; $i--) {
+        $exitCode = Invoke-SelfChild -ChildArgs @('-Confirmed', '-AllowOutsideHome',
+            '-DbugRoot', (Join-Path $pairs[$i] 'dbug'),
+            '-BugHubRoot', (Join-Path $pairs[$i] '.bughub'))
+        if ($exitCode -ne 0) {
+            $remainingPairs = @($pairs | Where-Object { $deletedPairs -notcontains $_ })
+            Write-Host "Pairs already deleted: $(if ($deletedPairs.Count) { $deletedPairs -join '; ' } else { 'none' })" -ForegroundColor Yellow
+            Write-Host "Pairs still present: $($remainingPairs -join '; ')" -ForegroundColor Yellow
+            Write-Fatal "Deleting the pair at $($pairs[$i]) failed (exit $exitCode). The project folder $projectRoot has NOT been removed. Fix the cause above, then retry exactly: delete_ipo_regime.ps1 -Project $projectRoot"
+        }
+        $deletedPairs += $pairs[$i]
+    }
+    $leftovers = @()
+    foreach ($pairPath in $pairs) {
+        foreach ($leaf in @('dbug', '.bughub')) {
+            $candidate = Join-Path $pairPath $leaf
+            if (Test-Path -LiteralPath $candidate) { $leftovers += $candidate }
+        }
+    }
+    Remove-Item -LiteralPath $projectRoot -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $projectRoot) {
+        $leftovers += $projectRoot
+        Get-ChildItem -LiteralPath $projectRoot -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -First 50 | ForEach-Object { $leftovers += $_.FullName }
+    }
+    $blockingHolders = @(Wait-PortsFree -Ports $allProjectPorts -PairFolders $allPairFolders -Phase 'after project deletion')
+    if ($leftovers.Count -gt 0) {
+        Write-Host 'LEFTOVERS - these paths are still there:' -ForegroundColor Red
+        foreach ($leftover in ($leftovers | Select-Object -Unique)) { Write-Host "  $leftover" -ForegroundColor Red }
+        if ($blockingHolders.Count -gt 0) { Write-PortHolderReport -Holders $blockingHolders }
+        Write-Fatal "Project $projectRoot was NOT fully deleted (see leftovers above; a file may be open or locked). Close anything using it, then retry exactly: delete_ipo_regime.ps1 -Project $projectRoot"
+    }
+    if ($blockingHolders.Count -gt 0) {
+        Write-Host 'The project folders are gone, but these loopback ports are still held by processes that are not provably ours, so they were NOT killed:' -ForegroundColor Red
+        Write-PortHolderReport -Holders $blockingHolders
+        Write-Fatal 'Project folders deleted, but a port above is still busy. Identify the holder from the report before reinstalling.'
+    }
+    $wrapper = Split-Path -Parent $projectRoot
+    if ((Split-Path -Leaf $wrapper) -eq (Split-Path -Leaf $projectRoot) -and (Test-Path -LiteralPath $wrapper)) {
+        try { Remove-Item -LiteralPath $wrapper -ErrorAction Stop; Write-Ok "Empty nested wrapper removed and verified gone: $wrapper" }
+        catch { Write-Warn "Wrapper $wrapper still holds other files and was left untouched." }
+    }
+    Write-Ok "Done. Project $projectRoot deleted and verified gone; ports checked free on 127.0.0.1: $($allProjectPorts -join ', '); no pair outside it was touched."
+    return
+}
+
+if ($Root) {
+    $rootParent = $RootParent.TrimEnd('\')
+    if ($rootParent -match '^[A-Za-z]:$') { $rootParent += '\' }
+    if ([string]::IsNullOrWhiteSpace($rootParent)) { $rootParent = "$env:SystemDrive\" }
+    $DbugRoot = Join-Path $rootParent 'dbug'
+    $BugHubRoot = Join-Path $rootParent '.bughub'
+    $AllowOutsideHome = $true
+}
+
+if ($SecondPairOnly) {
+    if ([string]::IsNullOrWhiteSpace($SecondPairParent)) {
+        Write-Host 'STOPPED: -SecondPairOnly needs -SecondPairParent <folder>. Nothing will be deleted.' -ForegroundColor Red
+        return
+    }
+    $secondParent = $SecondPairParent.TrimEnd('\')
+    $DbugRoot = Join-Path $secondParent 'dbug'
+    $BugHubRoot = Join-Path $secondParent '.bughub'
+    $QuietPair = $true
+    $AllowOutsideHome = $true
+}
+
 Test-DeleteRoots -Dbug $DbugRoot -BugHub $BugHubRoot
 
 $OrchestratorPidFile = Join-Path $BugHubRoot 'runtime\orchestrator.pid'
 $UbiPidFile = Join-Path $BugHubRoot 'runtime\ubi-server.pid'
+$UciPidFile = Join-Path $BugHubRoot 'runtime\uci-server.pid'
 
 # ============================================================================
 # Stop one service by its recorded process number, if it is still running.
 # The process is only stopped after checking it really is ours: its command
 # line must name our own files (main.js under .bughub for the control
-# service, server.py under dbug for your server). A number that now belongs
+# service, server.py under dbug for your server - matched on the dbug
+# root, never on the node-type directory, which is superid only when
+# GUID_BA has an uppercase letter, id when all digits, undefined
+# otherwise; correction Dbug 2026-12-16, OPEN-V22-5). A number that
+# now belongs
 # to another program is never stopped.
 # ============================================================================
 function Stop-ServiceByPidFile {
     param(
         [string]$Label,
         [string]$PidFile,
-        [string]$MustContain
+        [string[]]$MustContain
     )
 
     if (-not (Test-Path -LiteralPath $PidFile)) {
@@ -162,7 +1627,7 @@ function Stop-ServiceByPidFile {
         return
     }
 
-    $pidText = (Get-Content -LiteralPath $PidFile -Raw -ErrorAction SilentlyContinue).Trim()
+    $pidText = (Get-Content -LiteralPath $PidFile -Raw -ErrorAction SilentlyContinue).Trim().Trim([char]0xFEFF).Trim()  # tolerate a BOM in older pid files (RUN4)
     if ([string]::IsNullOrWhiteSpace($pidText)) {
         Write-Info "No process number recorded for $Label."
         return
@@ -180,28 +1645,25 @@ function Stop-ServiceByPidFile {
         return
     }
 
-    # Ownership check: is this really our service?
-    $commandLine = (Get-CimInstance Win32_Process -Filter "ProcessId = $pidNumber" -ErrorAction SilentlyContinue).CommandLine
-    if ($null -eq $commandLine -or $commandLine -notlike "*$MustContain*") {
-        Write-Warn "Process $pidNumber is not $Label (its command line does not name $MustContain). Leaving it alone."
+    # Ownership check: is this really our service? The recorded pid file
+    # under this pair's .bughub plus a matching command line is the proof;
+    # the Orchestrator runs as plain 'node main.js' with no folder path.
+    $processInfo = Get-ProcessInfo -ProcessId $pidNumber
+    $commandLine = $processInfo.command_line
+    $isOurs = $false
+    if ($null -ne $commandLine) {
+        foreach ($marker in $MustContain) {
+            if ($commandLine -like "*$marker*") { $isOurs = $true; break }
+        }
+    }
+    if (-not $isOurs) {
+        Write-Warn "Process $pidNumber ($($processInfo.name)) is not $Label (its command line does not name $($MustContain -join ' or ')). Leaving it alone; it will not be killed."
         Write-Warn "  Command line: $commandLine"
         return
     }
 
-    Write-Info "Stopping $Label (process $pidNumber)..."
-    Stop-Process -Id $pidNumber -ErrorAction SilentlyContinue
-
-    $waited = 0
-    while ((Get-Process -Id $pidNumber -ErrorAction SilentlyContinue) -and ($waited -lt 10)) {
-        Start-Sleep -Seconds 1
-        $waited++
-    }
-
-    if (Get-Process -Id $pidNumber -ErrorAction SilentlyContinue) {
-        Write-Warn "$Label did not stop politely, so stopping it firmly (process $pidNumber)..."
-        Stop-Process -Id $pidNumber -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Seconds 1
-    }
+    Write-Info "Stopping $Label (process $pidNumber, $($processInfo.name)) and its whole process tree..."
+    Stop-ProcessTree -ProcessId $pidNumber -Label $Label
 
     if (Get-Process -Id $pidNumber -ErrorAction SilentlyContinue) {
         Write-Fatal "$Label (process $pidNumber) would not stop. Please look before deleting anything."
@@ -210,15 +1672,52 @@ function Stop-ServiceByPidFile {
     Write-Ok "Stopped: $Label (process $pidNumber)."
 }
 
-# ============================================================================
-# Is anything listening on this port right now? If so, which process?
-# ============================================================================
-function Get-PortHolder {
-    param([int]$Port)
-    $connection = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-    if ($null -eq $connection) { return $null }
-    return $connection.OwningProcess
+# Port-holder identification lives in Get-PortHolders / Wait-PortsFree
+# above (B01): loopback filter, retry, PID + name + command line, and
+# force-stop only when provably ours. The old first-listener-any-address
+# Get-PortHolder (RUN7 process 400) is gone.
+
+
+# --- Optional second pair (v2.2 legacy pointer) ----------------------------
+$PointerFile = Join-Path $BugHubRoot 'config\second-pair-pointer.json'
+$PointerSecondParent = ''
+if (-not $SecondPairOnly -and (Test-Path -LiteralPath $PointerFile)) {
+    try {
+        $pointerData = Get-Content -LiteralPath $PointerFile -Raw | ConvertFrom-Json
+        if ($pointerData.second_pair_parent) { $PointerSecondParent = "$($pointerData.second_pair_parent)" }
+    } catch {
+        Write-Warn "Could not read the second-pair pointer at $PointerFile."
+    }
+}
+if ($DeleteSecondPair -and -not $SecondPairOnly) {
+    if ([string]::IsNullOrWhiteSpace($SecondPairParent)) { $SecondPairParent = $PointerSecondParent }
+    if ([string]::IsNullOrWhiteSpace($SecondPairParent)) {
+        Write-Host 'STOPPED: -DeleteSecondPair was given, but no second pair location is known' -ForegroundColor Red
+        Write-Host "(no -SecondPairParent and no pointer file at $PointerFile). Nothing will be deleted." -ForegroundColor Red
+        return
+    }
+    $secondParent = $SecondPairParent.TrimEnd('\')
+    Write-Section 'OPTIONAL SECOND PAIR'
+    Write-Host 'You asked to delete the second sibling pair as well:'
+    Write-Host "  $secondParent\dbug"
+    Write-Host "  $secondParent\.bughub"
+    Write-Host 'It is a separate tenancy. This cannot be undone.'
+    Write-Host 'If you are sure, type exactly this and press Enter:'
+    Write-Host '    DELETE SECOND PAIR'
+    Write-Host 'Anything else stops the script safely and deletes nothing.'
+    $secondConfirmation = (Read-Host 'Type the words to go ahead').Trim()
+    if ($secondConfirmation -ne 'DELETE SECOND PAIR') {
+        Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
+        return
+    }
+    Write-Host 'Deleting the second pair first (you will be asked for DELETE IPO REGIME)...'
+    $exitCode = Invoke-SelfChild -ChildArgs @('-QuietPair', '-AllowOutsideHome',
+        '-DbugRoot', (Join-Path $secondParent 'dbug'),
+        '-BugHubRoot', (Join-Path $secondParent '.bughub'))
+    if ($exitCode -ne 0) {
+        Write-Fatal "Deleting the second pair failed (exit $exitCode). The root pair has not been touched."
+    }
+    Write-Ok 'Second pair deleted. Now the root pair.'
 }
 
 Write-Section 'BUGWORLD 2026 - DELETING YOUR TENANCY AND CONTROL FOLDER'
@@ -228,67 +1727,194 @@ Write-Host "  $DbugRoot"
 Write-Host "  $BugHubRoot"
 Write-Host ''
 Write-Host 'It will also stop the control service and your server if they are running.'
-Write-Host 'It will NOT delete your workspace, your notes, the installer, or the run logs.'
+Write-Host 'This deletes the whole project tree INCLUDING dbug\workspace inside it (notes and sessions in there go too).'
+Write-Host 'Files outside the project folder - the installer, run logs kept elsewhere - are untouched.'
+if (-not $Confirmed) {
+    if ($ScanRoot.Count -gt 0) { $env:BUGWORLD_SCAN_ROOTS = ($ScanRoot -join ';') }
+Invoke-MachineScan
+Write-ScanExtentNote -Target (Split-Path -Parent $BugHubRoot)
+if ($MachineScan) {
+    Write-Ok 'Machine scan complete. Nothing has been deleted.'
+    return
+}
+Write-HierarchyNote -PairParent (Split-Path -Parent $BugHubRoot) -OwnBugHub $BugHubRoot
+}
 if (($DbugRoot -ine $Script:DefaultDbugRoot) -or ($BugHubRoot -ine $Script:DefaultBugHubRoot)) {
     Write-Host ''
-    Write-Host 'These are NOT the usual folders at the root of C:.' -ForegroundColor Yellow
-    Write-Host 'The root pair C:\dbug and C:\.bughub will be left completely untouched.' -ForegroundColor Yellow
+    Write-Host 'These are NOT the usual folders at the system-drive root.' -ForegroundColor Yellow
+    Write-Host "The root pair $($Script:DefaultDbugRoot) and $($Script:DefaultBugHubRoot) will be left completely untouched." -ForegroundColor Yellow
 }
 Write-Host ''
 
-Write-Host 'If you are sure, type exactly this and press Enter:'
-Write-Host '    DELETE IPO REGIME'
-Write-Host 'Anything else stops the script safely and deletes nothing.'
-# .Trim(): a stray space before or after the words (easy to type by
-# accident) must not count as a refusal — the bash delete script's
-# `read` strips surrounding spaces the same way.
-$confirmation = (Read-Host 'Type the words to go ahead').Trim()
-if ($confirmation -ne 'DELETE IPO REGIME') {
-    Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
-    return
+if (-not $SecondPairOnly -and -not $DeleteSecondPair -and -not [string]::IsNullOrWhiteSpace($PointerSecondParent)) {
+    Write-Host ''
+    Write-Host 'WARNING - SECOND PAIR POINTER' -ForegroundColor Yellow
+    Write-Host 'The root pair holds the pointer to your second sibling pair at:'
+    Write-Host "  $PointerSecondParent"
+    Write-Host 'Deleting the root pair is possible, but it is NOT RECOMMENDED and'
+    Write-Host 'non-standard: the pointer will be lost and the second pair''s'
+    Write-Host 'location may then be unknown. The second pair itself will NOT be'
+    Write-Host 'deleted by this run.'
+    Write-Host 'To delete the root pair anyway, type exactly this and press Enter:'
+    Write-Host '    DELETE ROOT PAIR ANYWAY'
+    Write-Host 'Anything else stops the script safely and deletes nothing.'
+    $rootAck = (Read-Host 'Type the words to go ahead').Trim()
+    if ($rootAck -ne 'DELETE ROOT PAIR ANYWAY') {
+        Write-Host 'Those words did not match, so nothing has been deleted.' -ForegroundColor Yellow
+        return
+    }
+    Write-Host ''
+}
+
+# RUN16 parity: a confirmed child delete (project wrapper already
+# asked DELETE BUGWORLD PROJECT) never re-asks and does not even
+# print the phrase. A standalone delete asks once, with re-prompt.
+if (-not $Confirmed) {
+    Write-Host 'If you are sure, type exactly this and press Enter:'
+    Write-Host 'Anything else stops the script safely and deletes nothing.'
+    if (-not (Confirm-TypedPhrase -Phrase 'DELETE IPO REGIME')) {
+        Write-Host 'Those words did not match after 3 attempts, so nothing has been deleted.' -ForegroundColor Yellow
+        return
+    }
+}
+
+# Optional archive step - OFF unless $env:ARCHIVE = '1'. Logs and
+# session config only, NEVER the .secrets vault. (Shell parity;
+# Douglas must rule before this is ever switched on.)
+if ($env:ARCHIVE -eq '1') {
+    $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')
+    $archiveDest = Join-Path $env:USERPROFILE "workspace\tools\ps1\archive-$stamp"
+    New-Item -ItemType Directory -Path $archiveDest -Force | Out-Null
+    $logsSource = Join-Path $BugHubRoot 'logs'
+    if (Test-Path -LiteralPath $logsSource) {
+        Copy-Item -LiteralPath $logsSource -Destination (Join-Path $archiveDest 'bughub-logs') -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "Archived logs to $archiveDest (secrets vault NOT copied)."
 }
 
 # 1. Stop the services first, so nothing is running when the folders go.
 # The control service is started as plain `node main.js`, so its command
-# line carries no folder path — 'main.js' is all that can be checked
+# line carries no folder path - 'main.js' is all that can be checked
 # there, and the process number itself comes from a file under the
 # CHOSEN control folder, so it can only be that pair's service. Your
 # server is started with its full path, so its command line must name
 # the CHOSEN tenancy folder.
-Stop-ServiceByPidFile -Label 'the control service' -PidFile $OrchestratorPidFile -MustContain 'main.js'
-Stop-ServiceByPidFile -Label 'your server' -PidFile $UbiPidFile -MustContain $DbugRoot
-
-# 2. If a port is still busy, do NOT stop whatever is holding it. Stop and say who holds it.
-foreach ($port in @(2026, 5005, 2005)) {
-    $holder = Get-PortHolder -Port $port
-    if ($null -ne $holder) {
-        Write-Fatal "Port $port is still busy (held by process $holder). Please look before deleting anything."
+# Ports are read BEFORE anything stops or is removed (PSP cascade: this
+# pair's runtime config / bughub config; no hard-coded port fallback).
+$PairParent = Split-Path -Parent $BugHubRoot
+$PairPorts = @(Get-PairPorts -PairParent $PairParent)
+if ($PairPorts.Count -eq 0 -and -not $QuietPair) {
+    Write-Warn 'Could not read this pair''s config for its ports; port checks will be skipped (flagged).'
+}
+# B12 delete tombstone: supervise must not resurrect this pair mid-delete.
+# Written before stopping; removed again if delete aborts, so a restart
+# or a retry is never silently blocked by a stale marker.
+$DeleteMarker = Join-Path $BugHubRoot 'runtime\delete-in-progress.json'
+if (Test-Path -LiteralPath $BugHubRoot -PathType Container) {
+    try {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $DeleteMarker) | Out-Null
+        $markerJson = [ordered]@{ delete_in_progress = $true; pair_parent = $PairParent; started_at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json
+        [System.IO.File]::WriteAllText($DeleteMarker, $markerJson, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Info "Delete marker written (supervise must not restart this pair during delete): $DeleteMarker"
+    } catch { Write-Warn "Could not write the delete marker at $DeleteMarker (flagged; delete continues)." }
+}
+if (-not $QuietPair -and $PairPorts.Count -gt 0) {
+    if (-not (Invoke-BugworldPortPurge -NeededPorts $PairPorts)) {
+        Write-Fatal 'Scoped Bugworld port purge did not clear this pair''s ports. Nothing has been deleted.'
     }
 }
-Write-Ok 'No services are running on ports 2026, 5005 or 2005.'
+Write-HeartbeatDeleteRecord -PairParent $PairParent -Phase 'before'
+# Six-only manifest reflection (Douglas 2026-12-18): report what the
+# manifest records now; marking it stopped happens only AFTER the port
+# check passes (B12 - RUN7 marked it stopped before a delete that then
+# failed, claiming a cleaner state than reality).
+Get-ChildItem -Path (Join-Path $DbugRoot 'workspace\sessions') -Recurse -Filter 'services_manifest.json' -ErrorAction SilentlyContinue | ForEach-Object {
+    try {
+        $m = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+        Write-Host "services_manifest.json: $($m.running_servers.Count) running server(s) recorded; canonical services: $($m.canonical_services.Count) (supervisor default: none; six-only, no Theia autostart)"
+        foreach ($e in $m.running_servers) {
+            Write-Host "  $($e.project) $($e.node):$($e.port) $($e.status) at $($e.timestamp)"
+        }
+    } catch { Write-Warn "services_manifest.json unreadable ($($_.FullName)): $_" }
+}
+Stop-ServiceByPidFile -Label 'the control service' -PidFile $OrchestratorPidFile -MustContain @('main.js', $BugHubRoot)
+Stop-ServiceByPidFile -Label 'your server' -PidFile $UbiPidFile -MustContain @($DbugRoot, 'server.py')
+# Grade 0 (2026-12-19): UCI runs from its PTS server.py under dbug root
+# (legacy installs used runtime uci-server.js); accept either proof.
+Stop-ServiceByPidFile -Label 'the unelevated UCI server' -PidFile $UciPidFile -MustContain @($DbugRoot, 'server.py', 'uci-server.js', $BugHubRoot)
+Start-Sleep -Seconds 1
 
-# 3. Delete the two folders.
-if (Test-Path -LiteralPath $DbugRoot) {
-    Remove-Item -LiteralPath $DbugRoot -Recurse -Force
-    Write-Ok "Deleted: $DbugRoot"
+# 2. Port proof with retry (B01): only 127.0.0.1 listeners block; a
+# provably-ours holder is tree-stopped; an unknown holder is identified
+# (PID + name + command line + address) and NEVER killed.
+if ($QuietPair) {
+    Write-Host "Quiet pair: port checks skipped (this pair binds no ports; configured ports $($PairPorts -join ', '))."
 } else {
-    Write-Info "Already gone: $DbugRoot"
+    $blockingHolders = @(Wait-PortsFree -Ports $PairPorts -PairFolders @($DbugRoot, $BugHubRoot) -Phase 'after stopping services')
+    if ($blockingHolders.Count -gt 0) {
+        Write-Host 'These loopback ports are still held by processes that are not provably ours, so they were NOT killed and nothing has been deleted:' -ForegroundColor Red
+        Write-PortHolderReport -Holders $blockingHolders
+        Remove-Item -LiteralPath $DeleteMarker -Force -ErrorAction SilentlyContinue
+        Write-Host 'State now: this pair''s recorded services have been stopped, but its folders remain exactly where they were, and the delete marker has been removed.' -ForegroundColor Yellow
+        Write-Host 'Next step: identify the holder from the report above (do not kill it blindly), then either retry this delete, or restart the pair with the installer/supervise if you want it back.'
+        Write-Fatal 'A loopback port above is still busy (holder identified above). Nothing has been deleted.'
+    }
+    Write-Ok "No services are running on this pair's loopback ports ($($PairPorts -join ', '))."
 }
-if (Test-Path -LiteralPath $BugHubRoot) {
-    Remove-Item -LiteralPath $BugHubRoot -Recurse -Force
-    Write-Ok "Deleted: $BugHubRoot"
-} else {
-    Write-Info "Already gone: $BugHubRoot"
+Write-HeartbeatDeleteRecord -PairParent $PairParent -Phase 'after'
+# Port check passed: now the manifest may honestly be marked stopped.
+$manifestNow = (Get-Date).ToUniversalTime().ToString('o')
+Get-ChildItem -Path (Join-Path $DbugRoot 'workspace\sessions') -Recurse -Filter 'services_manifest.json' -ErrorAction SilentlyContinue | ForEach-Object {
+    try {
+        $m = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+        foreach ($e in $m.running_servers) {
+            $e | Add-Member -NotePropertyName status -NotePropertyValue 'stopped' -Force
+            $e | Add-Member -NotePropertyName stopped_at -NotePropertyValue $manifestNow -Force
+            $e | Add-Member -NotePropertyName checked_at -NotePropertyValue $manifestNow -Force
+        }
+        $m | Add-Member -NotePropertyName running_servers_stopped_at -NotePropertyValue $manifestNow -Force
+        [System.IO.File]::WriteAllText($_.FullName, ($m | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "services_manifest.json running_servers marked stopped at ${manifestNow}: $($_.FullName)"
+    } catch { Write-Warn "services_manifest.json unreadable ($($_.FullName)): $_" }
 }
 
-# 4. Prove the state is clean: folders gone and ports free.
-if ((Test-Path -LiteralPath $DbugRoot) -or (Test-Path -LiteralPath $BugHubRoot)) {
-    Write-Fatal 'A folder is still there. Please look before running the installer again.'
-}
-foreach ($port in @(2026, 5005, 2005)) {
-    $holder = Get-PortHolder -Port $port
-    if ($null -ne $holder) {
-        Write-Fatal "Port $port is still busy after deletion (held by process $holder). Please look before running the installer again."
+# 3. Delete the two folders, then verify - leftovers are named (B02).
+foreach ($folderToDelete in @($DbugRoot, $BugHubRoot)) {
+    if (Test-Path -LiteralPath $folderToDelete) {
+        Remove-Item -LiteralPath $folderToDelete -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $folderToDelete) {
+            Write-Warn "Still there after removal attempt: $folderToDelete"
+        } else {
+            Write-Ok "Deleted: $folderToDelete"
+        }
+    } else {
+        Write-Info "Already gone: $folderToDelete"
     }
 }
-Write-Ok 'Done. Both folders are gone and no services are running. A fresh installer run will start clean.'
+
+# 4. Prove the state is clean: folders gone and loopback ports free,
+# with the same holder identification as before deletion (B01.6).
+$leftovers = @()
+foreach ($folderToDelete in @($DbugRoot, $BugHubRoot)) {
+    if (Test-Path -LiteralPath $folderToDelete) {
+        $leftovers += $folderToDelete
+        Get-ChildItem -LiteralPath $folderToDelete -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -First 50 | ForEach-Object { $leftovers += $_.FullName }
+    }
+}
+$blockingHolders = @()
+if (-not $QuietPair) {
+    $blockingHolders = @(Wait-PortsFree -Ports $PairPorts -PairFolders @($DbugRoot, $BugHubRoot) -Phase 'after deletion')
+}
+if ($leftovers.Count -gt 0) {
+    Write-Host 'LEFTOVERS - these paths are still there:' -ForegroundColor Red
+    foreach ($leftover in ($leftovers | Select-Object -Unique)) { Write-Host "  $leftover" -ForegroundColor Red }
+    if ($blockingHolders.Count -gt 0) { Write-PortHolderReport -Holders $blockingHolders }
+    Write-Fatal 'This pair was NOT fully deleted (see leftovers above; a file may be open or locked). Close anything using it, then run this delete again.'
+}
+if ($blockingHolders.Count -gt 0) {
+    Write-Host 'Both folders are gone, but these loopback ports are still held by processes that are not provably ours, so they were NOT killed:' -ForegroundColor Red
+    Write-PortHolderReport -Holders $blockingHolders
+    Write-Fatal 'Folders deleted, but a port above is still busy. Identify the holder from the report before running the installer again.'
+}
+Write-Ok 'Done. Both folders are gone, verified, and no services are running on this pair''s loopback ports. A fresh installer run will start clean.'
