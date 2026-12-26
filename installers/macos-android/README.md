@@ -258,3 +258,17 @@ NOT yet phone-tested (v12 also not yet phone-tested). macOS
 rebuilt to v1.0.0.13 parity (raw + .app.zip, Info.plist 1.0.0.13),
 unsigned/unnotarised, not run on a real Mac. Checksums:
 CHECKSUMS-v1.0.0.13.txt. Embedded RUN20 pair unchanged.
+
+## v1.0.0.14 record (26 Dec 2026)
+
+Douglas phone-tested v13 installed/open, guided terminal visible,
+but display too big and terminal Run button at bottom unreachable.
+v14 layout fix: smaller theme text (13sp), compact header/buttons/
+status, 16dp border padding all round, terminal output capped
+150dp, smaller example buttons, input+Run reachable. All
+functionality kept. Android versionCode 14, permanently signed
+(cert 7d7d0647...ac0be4, apksigner PASS) — overwrite test over
+v13, data should survive, pending Douglas test. APK 10,634,619 B
+sha256 d2182001b391c7cacdac2f4fdeb459cf2227998d7417ed65077ded9950ab9cde.
+macOS v1.0.0.14 parity, unsigned, not run on a real Mac.
+go test ./internal/... PASS, vet clean, RUN20 hashes unchanged.

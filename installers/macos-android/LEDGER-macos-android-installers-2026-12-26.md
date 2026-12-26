@@ -768,3 +768,17 @@ Drive (sizes verified, nothing overwritten):
 - arm64 app.zip https://drive.google.com/file/d/1JZ_njVePlmO3ZlijdP6xCUpXq5oqZaaC/view?usp=drivesdk
 - amd64 app.zip https://drive.google.com/file/d/1joNTK1Yf65BjAh6rG21jJ0bfm69NCyVW/view?usp=drivesdk
 - CHECKSUMS-v1.0.0.13.txt https://drive.google.com/file/d/1m9GoLqPrtB6Uvbc4ieVvNbqmpennFWNh/view?usp=drivesdk
+
+## v1.0.0.14 record (26 Dec 2026)
+
+Douglas phone-tested v13 installed/open, guided terminal visible,
+but display too big and terminal Run button at bottom unreachable.
+v14 layout fix: smaller theme text (13sp), compact header/buttons/
+status, 16dp border padding all round, terminal output capped
+150dp, smaller example buttons, input+Run reachable. All
+functionality kept. Android versionCode 14, permanently signed
+(cert 7d7d0647...ac0be4, apksigner PASS) — overwrite test over
+v13, data should survive, pending Douglas test. APK 10,634,619 B
+sha256 d2182001b391c7cacdac2f4fdeb459cf2227998d7417ed65077ded9950ab9cde.
+macOS v1.0.0.14 parity, unsigned, not run on a real Mac.
+go test ./internal/... PASS, vet clean, RUN20 hashes unchanged.

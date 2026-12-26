@@ -1,0 +1,12 @@
+BUGWORLD installers v1.0.0.14 — checksums (26 Dec 2026)
+Android v1.0.0.14 layout fix (smaller display, border padding, terminal Run reachable), permanently signed, overwrite over v13 pending Douglas test; macOS v1.0.0.14 unsigned, not run on a real Mac.
+Android signer certificate SHA-256: 7d7d0647d369fb5618242c6d7482d91a93bf77dfcb74d19d36e2684678ac0be4 (CN=BUGWORLD, O=DBUG Productions)
+Bugs are free !!!
+
+d2182001b391c7cacdac2f4fdeb459cf2227998d7417ed65077ded9950ab9cde  BUGWORLD-Android-v14-target36.apk (10634619 B)
+d694a140516365e9ddec6645fcf54cb6487bdec1b5f0a88405cc82c2a88283bb  BUGWORLD-Setup-macOS-arm64-v1.0.0.14 (3592578 B)
+826ee506347a2127566d942533e6e79ef220cb7682d9f3b6cedaac97cdaf13d7  BUGWORLD-Setup-macOS-amd64-v1.0.0.14 (3630576 B)
+efe5430c23fd8d1fd1674d2320756548915f1302c8286d51d97c1fad4c4319b5  BUGWORLD-macOS-arm64-v1.0.0.14.app.zip (2362611 B)
+da03c7159f427623aa8c3ec855507f7eb3e55cff9e7bfbfb32c5a576cb4bd9c1  BUGWORLD-macOS-amd64-v1.0.0.14.app.zip (2435245 B)
+3ff101a5d8f83fc251cb48c72f567e5cbf1a36d270c184cefe1da0520cefa68d  initialize_ipo_regime.v2.2-draft2.sh (584421 B)
+9e774ce5c3d1ff2ce3071daa11e03f9feae14bb9dce7c994371641d5b1075738  delete_ipo_regime.v2.2-draft2.sh (99977 B)

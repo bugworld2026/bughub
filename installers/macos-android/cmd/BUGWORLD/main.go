@@ -35,6 +35,9 @@ func main() {
 		w.Option(app.Title("BUGWORLD"))
 		th := material.NewTheme()
 		th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
+		// v14 layout (Douglas phone feedback): smaller overall
+		// display so everything, incl. terminal Run, is reachable.
+		th.TextSize = 13
 		var installBtn, startBtn, stopBtn, deleteBtn widget.Clickable
 		// Username + ENV questions, as on Linux/Windows. Defaults
 		// match the desktop proofs; both editable, free text.
@@ -104,7 +107,7 @@ func main() {
 		outList.ScrollToEnd = true
 
 		var view uintptr
-		status := "Ready. Scenario two, stage two background running: answer the username and ENV questions, then Materialise creates bugworld_project_0 (dominant) and _1 (subsidiary) in app storage and records your answers in the manifest. Start servers runs the six localhost servers inside the app (Orchestrator, UBI, UCI for each instance) and keeps them running in the background with a notification, even with the app closed to the home screen or the screen off. Dashboards are localhost only. Guided terminal (added v1.0.0.12): a guided terminal below — safe commands to explore your Bugworld. Sideloaded APK. Bugs are free !!!"
+		status := "Ready. Scenario two: Materialise creates bugworld_project_0 (dominant) and _1 (subsidiary), recording username/ENV in the manifest. Start servers runs six localhost servers (Orchestrator, UBI, UCI x2) in the background with a notification. Guided terminal below. Bugs are free !!!"
 		var ops op.Ops
 		for {
 			switch e := w.Event().(type) {
@@ -191,48 +194,58 @@ func main() {
 						for i := from; i < to; i++ {
 							i := i
 							children = append(children,
-								layout.Flexed(1, material.Button(th, &exampleBtns[i], examples[i]).Layout),
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									b := material.Button(th, &exampleBtns[i], examples[i])
+									b.Inset = layout.UniformInset(unit.Dp(5))
+									b.TextSize = 11
+									return b.Layout(gtx)
+								}),
 								layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout))
 						}
 						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, children...)
 					}
 				}
+				btn := func(c *widget.Clickable, label string) layout.Widget {
+					b := material.Button(th, c, label)
+					b.Inset = layout.UniformInset(unit.Dp(7))
+					return b.Layout
+				}
 				sections := []layout.Widget{
-					material.H5(th, "BUGWORLD").Layout,
-					material.Body2(th, "Version 1.0.0.13, Android target SDK 36").Layout,
-					spacer(16),
-					material.Body1(th, "Username").Layout,
+					material.H6(th, "BUGWORLD").Layout,
+					material.Body2(th, "Version 1.0.0.14, Android target SDK 36").Layout,
+					spacer(8),
+					material.Body2(th, "Username").Layout,
 					material.Editor(th, &usernameEd, "Username").Layout,
-					spacer(12),
-					material.Body1(th, "ENV (environment variable — any characters, any length)").Layout,
+					spacer(6),
+					material.Body2(th, "ENV (any characters, any length)").Layout,
 					func(gtx layout.Context) layout.Dimensions {
 						// Cap the editor height so a long ENV wraps
 						// and scrolls inside its box instead of
 						// pushing the buttons off screen.
-						if max := gtx.Dp(unit.Dp(96)); gtx.Constraints.Max.Y > max {
+						if max := gtx.Dp(unit.Dp(52)); gtx.Constraints.Max.Y > max {
 							gtx.Constraints.Max.Y = max
 						}
 						return material.Editor(th, &envEd, "ENV").Layout(gtx)
 					},
-					spacer(16),
-					material.Button(th, &installBtn, "Materialise Bugworld").Layout,
+					spacer(8),
+					btn(&installBtn, "Materialise Bugworld"),
 					material.Body2(th, "Creates your Bugworld — then explore it with terminal: ls").Layout,
-					spacer(12),
-					material.Button(th, &startBtn, "Start servers").Layout,
+					spacer(6),
+					btn(&startBtn, "Start servers"),
 					material.Body2(th, "Six localhost servers — see them with terminal: ports").Layout,
-					spacer(12),
-					material.Button(th, &stopBtn, "Stop servers").Layout,
-					spacer(12),
-					material.Button(th, &deleteBtn, "Delete marked structure").Layout,
-					spacer(16),
-					material.Body1(th, status).Layout,
-					spacer(20),
-					material.H6(th, "Guided terminal").Layout,
+					spacer(6),
+					btn(&stopBtn, "Stop servers"),
+					spacer(6),
+					btn(&deleteBtn, "Delete marked structure"),
+					spacer(8),
+					material.Body2(th, status).Layout,
+					spacer(10),
+					material.Body1(th, "Guided terminal").Layout,
 					material.Body2(th, "Safe commands inside your Bugworld only — no real shell. Type help.").Layout,
 					spacer(8),
 					func(gtx layout.Context) layout.Dimensions {
-						gtx.Constraints.Min.Y = gtx.Dp(unit.Dp(240))
-						gtx.Constraints.Max.Y = gtx.Dp(unit.Dp(240))
+						gtx.Constraints.Min.Y = gtx.Dp(unit.Dp(150))
+						gtx.Constraints.Max.Y = gtx.Dp(unit.Dp(150))
 						return material.List(th, &outList).Layout(gtx, len(termLines),
 							func(gtx layout.Context, i int) layout.Dimensions {
 								lbl := material.Body2(th, termLines[i])
@@ -248,17 +261,20 @@ func main() {
 					func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal,
 							Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(material.Body1(th, term.Prompt()).Layout),
+							layout.Rigid(material.Body2(th, term.Prompt()).Layout),
 							layout.Flexed(1, material.Editor(th, &cmdEd, "type a command, e.g. ls").Layout),
 							layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
-							layout.Rigid(material.Button(th, &runBtn, "Run").Layout),
+							layout.Rigid(btn(&runBtn, "Run")),
 						)
 					},
-					spacer(24),
+					spacer(16),
 				}
-				material.List(th, &pageList).Layout(gtx, len(sections),
-					func(gtx layout.Context, i int) layout.Dimensions {
-						return sections[i](gtx)
+				layout.UniformInset(unit.Dp(16)).Layout(gtx,
+					func(gtx layout.Context) layout.Dimensions {
+						return material.List(th, &pageList).Layout(gtx, len(sections),
+							func(gtx layout.Context, i int) layout.Dimensions {
+								return sections[i](gtx)
+							})
 					})
 				e.Frame(gtx.Ops)
 			}
