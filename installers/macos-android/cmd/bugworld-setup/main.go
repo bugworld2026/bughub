@@ -16,7 +16,7 @@ import (
 	"bugworld/installers/internal/run20scripts"
 )
 
-const version = "1.0.0.12"
+const version = "1.0.0.13"
 
 func dashboardURLs(offset int) string {
 	var b strings.Builder

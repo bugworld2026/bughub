@@ -225,3 +225,36 @@ Android v12 APK: 10,626,425 B, sha256
 Drive: https://drive.google.com/file/d/1JBJABfaJu7droxOm2g_9wX19agA-QXet/view?usp=drivesdk
 Checksums: CHECKSUMS-v1.0.0.12.txt. Terminal options:
 docs/terminal-options-2026-12-26.md.
+
+## Permanent Android signing key (26 Dec 2026)
+
+A permanent release signing keystore now exists for BUGWORLD
+(org.bugworld.setup): RSA 4096, alias bugworld,
+CN=BUGWORLD, O=DBUG Productions, valid 10,000 days.
+Certificate SHA-256 fingerprint:
+7D:7D:06:47:D3:69:FB:56:18:24:2C:6D:74:82:D9:1A:93:BF:77:DF:CB:74:D1:9D:36:E2:68:46:78:AC:0B:E4
+
+Keystore/passwords are private local custody only, outside any
+repo; an encrypted backup (AES-256-CBC, PBKDF2, 4,304 B) is on the
+dbugproductions@gmail.com Drive:
+https://drive.google.com/file/d/1Gjq0Rqo5ME_ErSzj_397LrkB9wcwlGWd/view?usp=drivesdk
+Test signing of a throwaway v12 copy verified against this
+fingerprint; test copy deleted. One last uninstall is needed moving
+from debug-signed builds to the first permanently signed build;
+thereafter updates should overwrite in place.
+
+## Update 2026-12-26: Android v1.0.0.13 first permanently signed
+
+Same guided terminal as v12; versionCode 13 / versionName
+1.0.0.13, targetSdk 36. First build signed with the permanent
+release key (CN=BUGWORLD, O=DBUG Productions, certificate
+SHA-256 7d7d0647d369fb5618242c6d7482d91a93bf77dfcb74d19d36e2684678ac0be4;
+apksigner verify v1/v2/v3 PASS, zipalign OK). One last uninstall
+from debug-signed builds, then updates should overwrite in place.
+APK 10,630,523 B, sha256
+881e8105f254dc526fc765ec5c40df42aa79ed9ef4a5d39d086eb04573da2773.
+Drive: https://drive.google.com/file/d/1lAzXizaQ9kcKo1hR8FddgqcBC-rdiYtr/view?usp=drivesdk
+NOT yet phone-tested (v12 also not yet phone-tested). macOS
+rebuilt to v1.0.0.13 parity (raw + .app.zip, Info.plist 1.0.0.13),
+unsigned/unnotarised, not run on a real Mac. Checksums:
+CHECKSUMS-v1.0.0.13.txt. Embedded RUN20 pair unchanged.

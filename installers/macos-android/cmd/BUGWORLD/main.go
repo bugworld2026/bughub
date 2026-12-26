@@ -104,7 +104,7 @@ func main() {
 		outList.ScrollToEnd = true
 
 		var view uintptr
-		status := "Ready. Scenario two, stage two background running: answer the username and ENV questions, then Materialise creates bugworld_project_0 (dominant) and _1 (subsidiary) in app storage and records your answers in the manifest. Start servers runs the six localhost servers inside the app (Orchestrator, UBI, UCI for each instance) and keeps them running in the background with a notification, even with the app closed to the home screen or the screen off. Dashboards are localhost only. New in v1.0.0.12: a guided terminal below — safe commands to explore your Bugworld. Sideloaded APK. Bugs are free !!!"
+		status := "Ready. Scenario two, stage two background running: answer the username and ENV questions, then Materialise creates bugworld_project_0 (dominant) and _1 (subsidiary) in app storage and records your answers in the manifest. Start servers runs the six localhost servers inside the app (Orchestrator, UBI, UCI for each instance) and keeps them running in the background with a notification, even with the app closed to the home screen or the screen off. Dashboards are localhost only. Guided terminal (added v1.0.0.12): a guided terminal below — safe commands to explore your Bugworld. Sideloaded APK. Bugs are free !!!"
 		var ops op.Ops
 		for {
 			switch e := w.Event().(type) {
@@ -199,7 +199,7 @@ func main() {
 				}
 				sections := []layout.Widget{
 					material.H5(th, "BUGWORLD").Layout,
-					material.Body2(th, "Version 1.0.0.12, Android target SDK 36").Layout,
+					material.Body2(th, "Version 1.0.0.13, Android target SDK 36").Layout,
 					spacer(16),
 					material.Body1(th, "Username").Layout,
 					material.Editor(th, &usernameEd, "Username").Layout,

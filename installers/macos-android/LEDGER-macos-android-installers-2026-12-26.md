@@ -704,3 +704,67 @@ Android v12 APK: 10,626,425 B, sha256
 Drive: https://drive.google.com/file/d/1JBJABfaJu7droxOm2g_9wX19agA-QXet/view?usp=drivesdk
 Checksums: CHECKSUMS-v1.0.0.12.txt. Terminal options:
 docs/terminal-options-2026-12-26.md.
+
+Result 2026-12-26: bughub v1.0.0.12 source pushed main commit
+bfa9d0d3952f8c95ca310129100b79308755d9eb (24 text files under
+installers/macos-android/, incl. internal/terminal + tests,
+docs/terminal-options-2026-12-26.md, CHECKSUMS-v1.0.0.12.txt),
+read back verified (all 24 remote sizes match staged).
+https://github.com/bugworld2026/bughub/commit/bfa9d0d3952f8c95ca310129100b79308755d9eb
+No Release created in this step (browser step handled elsewhere).
+Android v12 guided terminal NOT yet phone-tested; macOS v12
+unverified on a real Mac. This result line is local-only.
+
+## Permanent Android signing key (26 Dec 2026)
+
+Douglas approved generating a permanent release signing keystore for
+BUGWORLD (org.bugworld.setup), with an encrypted backup on the
+dbugproductions@gmail.com Drive.
+
+- RSA 4096, alias bugworld, DN CN=BUGWORLD, O=DBUG Productions,
+  validity 10,000 days (until 13 May 2054).
+- Certificate SHA-256 fingerprint:
+  7D:7D:06:47:D3:69:FB:56:18:24:2C:6D:74:82:D9:1A:93:BF:77:DF:CB:74:D1:9D:36:E2:68:46:78:AC:0B:E4
+- Keystore and passwords are held only in a private local directory
+  outside any repo/shared folder (mode 700, files mode 600). No
+  keystore, password or passphrase is in this repo, GitHub, the
+  journal, or Drive in raw form.
+- Encrypted backup (AES-256-CBC, PBKDF2) on Drive, 4,304 B:
+  BUGWORLD-signing-keystore-encrypted-backup-2026-12-26.bin
+  https://drive.google.com/file/d/1Gjq0Rqo5ME_ErSzj_397LrkB9wcwlGWd/view?usp=drivesdk
+  Decrypt round-trip verified locally before upload; only the
+  encrypted file was uploaded.
+- Test signing verified: a throwaway copy of the v12 APK was signed
+  with the new key, apksigner verify passed (v1/v2/v3 true) with
+  signer certificate SHA-256 digest matching the fingerprint above;
+  the test copy was deleted and published nowhere.
+- One last uninstall is still needed moving from the debug-signed
+  builds to the first permanently signed build; after that, updates
+  with a bumped versionCode should overwrite in place, preserving
+  app data. Future Android builds must use this key.
+
+## v1.0.0.13 record (26 Dec 2026)
+
+Douglas directed a new build to test the permanent signing key,
+pushed to both GitHub locations plus Drive. Android v1.0.0.13 =
+v12 guided terminal, versionCode 13, versionName 1.0.0.13,
+targetSdk 36, first permanently signed build: apksigner verify
+PASS v1/v2/v3, signer CN=BUGWORLD, O=DBUG Productions, cert
+SHA-256 7d7d0647d369fb5618242c6d7482d91a93bf77dfcb74d19d36e2684678ac0be4,
+zipalign OK, aapt2 badging org.bugworld.setup / BUGWORLD /
+five permissions. go test ./internal/... PASS, go vet clean,
+embedded RUN20 hashes unchanged
+(3ff101a5...a68d / 9e774ce5...5738).
+APK 10,630,523 B, sha256
+881e8105f254dc526fc765ec5c40df42aa79ed9ef4a5d39d086eb04573da2773.
+One last uninstall from debug-signed builds, then overwrites.
+NOT yet phone-tested; v12 also not yet phone-tested.
+macOS v1.0.0.13 parity raw + .app.zip (Info.plist 1.0.0.13),
+unsigned/unnotarised, not run on a real Mac.
+Drive (sizes verified, nothing overwritten):
+- APK https://drive.google.com/file/d/1lAzXizaQ9kcKo1hR8FddgqcBC-rdiYtr/view?usp=drivesdk
+- macOS arm64 https://drive.google.com/file/d/1y4cBCJoMmzQ9yBZgtut-qZE-3E6I6uKp/view?usp=drivesdk
+- macOS amd64 https://drive.google.com/file/d/1jDXU5YDcM9pfXS4JEuVihsCuW9oGY1XN/view?usp=drivesdk
+- arm64 app.zip https://drive.google.com/file/d/1JZ_njVePlmO3ZlijdP6xCUpXq5oqZaaC/view?usp=drivesdk
+- amd64 app.zip https://drive.google.com/file/d/1joNTK1Yf65BjAh6rG21jJ0bfm69NCyVW/view?usp=drivesdk
+- CHECKSUMS-v1.0.0.13.txt https://drive.google.com/file/d/1m9GoLqPrtB6Uvbc4ieVvNbqmpennFWNh/view?usp=drivesdk
