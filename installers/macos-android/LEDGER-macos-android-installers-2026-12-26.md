@@ -467,3 +467,153 @@ folder with sizes matching local (APK 10,466,681; macOS raw
 3,592,498 / 3,618,208; app zips 2,321,119 / 2,392,289; ledger v9
 copy 25,350). Earlier files in the folder unchanged. Links in
 MIA's report. This line is local-only; Drive ledger copy predates it.
+
+## Update 2026-12-26 (MIA, GitHub source push)
+
+Douglas ruled the installer source belongs inside
+bugworld2026/bughub (not bugworldorg: year-agnostic org with
+annually dated repos nested inside; Bugworld 2026 work is the
+foundation for Bugworld 2027; bughub = installation work, dbug =
+new-user scaffolding). Source pushed to main at
+installers/macos-android/ (17 text files: Go/Java source, embedded
+RUN20 pair byte-for-byte, go.mod/go.sum, README with honest status
++ Drive links/checksums, this ledger, Apache-2.0 LICENSE,
+.gitignore, docs/gogio-patch.md). Commit
+e692dfe7074d05f2dd74788e642cbb3ab8f38d62, read back verified.
+Excluded: binaries/APK/.app zips and Bugball PNGs (snapshot push is
+UTF-8 text only) — binaries to go up as GitHub Release assets via
+the browser so they are downloadable from bugworld2026, per
+Douglas's ruling; dist/, test sandboxes and logs excluded.
+
+## Update 2026-12-26 (MIA, v1.0.0.10 smaller Bugball icon)
+
+Douglas compared home-screen screenshots: v9 BUGWORLD icon ball
+fills the square (white only in four corners), too cramped; his
+DBUG NETWORK icon (smaller blue ball, white all round, dignified
+next to Azure) looks better, ball could be slightly bigger than
+that. Ruling: rebuild everything for the icon change.
+appicon.png regenerated: Bugball 502px = 49% of 1024 canvas
+(was 666px/65%), transparent foreground, white adaptive
+background via patched gogio; expected launcher render ~69% of
+icon width (v9 ~92%, DBUG NETWORK ~62%). Preview:
+cmd/BUGWORLD/icon-preview-v10.png. macOS .icns regenerated with
+ball 69% on white. Version bumped 1.0.0.10 everywhere (Android
+versionCode 10, in-app text, macOS --version/help/menu,
+.app Info.plist). Nothing else changed; foreground service,
+servers, embedded RUN20 pair unchanged (hashes verified
+3ff101a5...a68d / 9e774ce5...5738).
+
+- dist/BUGWORLD-Android-v10-target36.apk — 10,409,337 B
+  sha256 926ffe05377575038cf130565626a1913aa8dc846f7fbd725c7725a884dbc5d7
+  org.bugworld.setup, versionCode 10, versionName 1.0.0.10,
+  label BUGWORLD, minSdk 16, targetSdk 36, arm+arm64,
+  apksigner PASS debug CN=android, fresh cert
+  a93096a3b48a134d7a984bcc89dbc4c8f43a40a650ef1ab99f128dad52b2ca98
+  (uninstall v9 before installing v10, Materialise again after).
+- dist/BUGWORLD-Setup-macOS-arm64-v1.0.0.10 — 3,592,546 B, Mach-O arm64
+  sha256 b95eda3893142b98c930581cf4d7b599673f207589f2994d40add42ff7a922d9
+- dist/BUGWORLD-Setup-macOS-amd64-v1.0.0.10 — 3,630,544 B, Mach-O x86_64
+  sha256 fc8b549b8c7094a2dab5be310dc475b55b362a736d8085a6d705d847bddcb514
+- dist/BUGWORLD-macOS-arm64-v1.0.0.10.app.zip — 2,362,358 B
+  sha256 d781ec1c96458b516f76698446b0a9fdb9671e86069e4c62774254ee6459c6e8
+- dist/BUGWORLD-macOS-amd64-v1.0.0.10.app.zip — 2,434,318 B
+  sha256 44be8d16131f1ef604dac0159aa05344cf10c84dba85c35569d9236cb26d6995
+
+Verification: go test ./internal/... PASS, go vet clean;
+aapt2 badging label/version/targetSdk/permissions correct;
+identical Linux build sandbox proof (scenario two,
+--port-offset 20000, bounded --scan-root, --no-open): install
+exit 0, six servers responding on 25026/25005/25004 +
+25126/25105/25104, printed dashboard URLs correct; delete
+exit 0, project verified gone, all six ports free.
+v10 NOT yet phone-tested; macOS still unsigned, NOT run on a
+real Mac. Drive upload + GitHub source push follow; GitHub
+Release v10 to be created via browser after.
+
+## Update 2026-12-26 (MIA, v1.0.0.11 username + ENV questions)
+
+Douglas directed adding the Linux/Windows username and ENV
+questions to Android; scenario one not appropriate for Android,
+scenario two stays fixed. ENV ruling: as open as possible, any
+length within reason (may look like a long API key); suggested
+alphabet 62++ (a-z, 0-9, A-Z, dash 63rd, underscore 64th) but
+NOT a constraint — ?, =, % etc allowed. Implementation: two
+text fields above Materialise, prefilled username "x", ENV "0",
+editable, no Filter/MaxLen; ENV editor wraps graphemes and is
+height-capped so long values scroll in-box. Materialise stores
+username+env verbatim in manifest JSON (both instances'
+services_manifest.json and the root marker) via
+materialise.InstallWithIdentity; Install() keeps x/0 defaults
+for macOS. Status confirms answers, display-truncated at 60
+runes, full value in manifest. Icon, foreground service,
+servers, embedded RUN20 pair unchanged. macOS unchanged at
+v1.0.0.10 this round. GitHub push HELD at Douglas's word — no
+push/release.
+
+- dist/BUGWORLD-Android-v11-target36.apk — 10,487,161 B
+  sha256 2a7539a449bcf2616d8accf1c626b2b212653b3f7f2cac2d8503ef5c79e15f07
+  org.bugworld.setup, versionCode 11, versionName 1.0.0.11,
+  label BUGWORLD, minSdk 16, targetSdk 36, arm+arm64,
+  apksigner PASS debug CN=android, fresh cert
+  8c48abc5f153ea09fc215ab85a299e1d5c9af9c3cb9101eceedfec3f7970626d
+  (uninstall v10 before installing v11, Materialise again after).
+
+Verification: go test ./internal/... PASS (incl. new
+materialise tests: verbatim long ENV with ?=% stored in all
+three manifests; x/0 defaults), go vet ./internal/... clean,
+gofmt clean; aapt2 badging label/version/targetSdk/permissions
+correct; embedded RUN20 hashes unchanged
+3ff101a5...a68d / 9e774ce5...5738. v11 NOT yet phone-tested.
+Drive upload of APK + this ledger as new v11 copy follows,
+alongside existing files, nothing overwritten.
+Upload completed 2026-12-26: APK (10,487,161 B) and ledger v11
+copy (30,963 B) present in Drive folder alongside earlier files,
+sizes matching local, nothing overwritten. This line is
+local-only; Drive ledger copy predates it.
+
+## Update 2026-12-26 (MIA, phone proofs + macOS v1.0.0.11 + three records)
+
+Phone proofs after the sections above: v1.0.0.10 installed/open,
+Materialise + Start servers PASS ~16:52 GMT; Douglas approved
+the smaller-Bugball icon ("solved the problem of what it should
+look like"). v1.0.0.11 phone-proven ~17:09 GMT: Username x /
+ENV 0 fields shown, Materialise stored them, six servers
+running. ENV alphabet named by Douglas: FSC62++ BUGWORLD
+Alphabet (a-z, 0-9, A-Z, dash 63rd, underscore 64th), suggested
+not a constraint on Android.
+
+Three records ruling: Douglas wants the day's work in
+(1) dbugproductions@gmail.com Drive, (2) bugworld2026/bughub
+(earlier hold lifted), (3) dated journal bugworldorg/2026
+projects/journal/2026-12-26/ (separate agent; journal commit
+cc497073a85884a4695dd792a333ead63b203da0 recorded by MIA).
+
+macOS rebuilt to v1.0.0.11 parity at Douglas's direction:
+version stamp/help/menu + .app Info.plist 1.0.0.11, smaller
+Bugball icon retained, username/ENV questions already in the
+embedded RUN20 scripts. Honest ENV discrepancy: the proven
+RUN20 script enforces FSC62++ for desktop ENV (it is part of
+paths; any length, spaces stripped) — wrapper help now states
+this and the FSC62++ suggestion; Android ENV remains fully
+open (manifest-only). Embedded RUN20 pair unchanged
+(3ff101a5...a68d / 9e774ce5...5738). Go 1.23.4.
+
+- dist/BUGWORLD-Setup-macOS-arm64-v1.0.0.11 — 3,592,578 B, Mach-O arm64
+  sha256 41b41b3dd8a873ac0a0c086032722816c3cf398268ab96d47bd5dda74d731cf5
+- dist/BUGWORLD-Setup-macOS-amd64-v1.0.0.11 — 3,630,576 B, Mach-O x86_64
+  sha256 8f10772d185c402f1c730e0ba72acdc3e6fad41dd741662c9425dea8d2ac3573
+- dist/BUGWORLD-macOS-arm64-v1.0.0.11.app.zip — 2,362,577 B
+  sha256 79344ca9527c74e77e0fd899a441846db1c01a5e6fa52797786e26b7c50d5146
+- dist/BUGWORLD-macOS-amd64-v1.0.0.11.app.zip — 2,435,160 B
+  sha256 0d4e696b3d1ef5242cdc47613621f264a774c1c5bb0945e83fd1e7de48ba08fa
+
+Verification: identical Linux build sandbox proof (scenario
+two, --port-offset 20000, bounded --scan-root, --no-open):
+install exit 0, six servers responding on 25026/25005/25004 +
+25126/25105/25104, printed URLs correct; delete exit 0 (after
+DELETE BUGWORLD PROJECT confirmation), project verified gone,
+all six ports free. macOS unsigned/unnotarised, NOT run on a
+real Mac. Drive upload (macOS v11 x4, source snapshot zip,
+ledger) and bughub source push + Release v1.0.0.11-installers
+follow under the three-records ruling; result lines may postdate
+copies of this ledger.

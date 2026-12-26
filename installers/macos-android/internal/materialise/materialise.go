@@ -22,17 +22,25 @@ type Instance struct {
 }
 
 type Manifest struct {
-	Product   string     `json:"product"`
-	Version   string     `json:"version"`
-	CreatedAt string     `json:"created_at"`
-	Scenario  string     `json:"scenario"`
+	Product   string `json:"product"`
+	Version   string `json:"version"`
+	CreatedAt string `json:"created_at"`
+	Scenario  string `json:"scenario"`
+	// Username and ENV are the new user's answers, stored verbatim.
+	// Douglas's ruling 2026-12-26: ENV as open as possible — any
+	// characters (62++ suggested, not a constraint; ?, =, % etc
+	// welcome) and any length within reason (may look like a long
+	// API key). No validation is applied here.
+	Username  string     `json:"username"`
+	ENV       string     `json:"env"`
 	Note      string     `json:"note"`
 	Instances []Instance `json:"instances"`
 }
 
-func manifest() Manifest {
+func manifest(username, env string) Manifest {
 	m := Manifest{Product: "BUGWORLD", Version: "macos-android-first-instance-2026-12-26",
 		CreatedAt: time.Now().UTC().Format(time.RFC3339), Scenario: "scenario_two_two_instances",
+		Username: username, ENV: env,
 		Note: "Structure materialised only; six servers NOT started by this installer. Bugs are free !!!"}
 	for i, role := range []string{"dominant", "subsidiary"} {
 		var in Instance
@@ -46,8 +54,15 @@ func manifest() Manifest {
 	return m
 }
 
+// Install materialises with the desktop-proof defaults (username
+// "x", ENV "0"). InstallWithIdentity stores the given answers
+// verbatim, with no character or length validation.
 func Install(root string) (string, error) {
-	m := manifest()
+	return InstallWithIdentity(root, "x", "0")
+}
+
+func InstallWithIdentity(root, username, env string) (string, error) {
+	m := manifest(username, env)
 	data, _ := json.MarshalIndent(m, "", "  ")
 	for _, in := range m.Instances {
 		for _, sub := range []string{".bughub/config", ".bughub/db", "dbug/team", "dbug/group", "dbug/forum", "dbug/space", "dbug/cassette", "dbug/channel", "dbug/workspace/docs"} {

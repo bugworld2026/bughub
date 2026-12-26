@@ -1,0 +1,11 @@
+BUGWORLD installers v1.0.0.11 — checksums (26 Dec 2026)
+Android v1.0.0.11 phone-proven; macOS v1.0.0.11 unsigned, not run on a real Mac.
+Bugs are free !!!
+
+2a7539a449bcf2616d8accf1c626b2b212653b3f7f2cac2d8503ef5c79e15f07  BUGWORLD-Android-v11-target36.apk (10487161 B)
+41b41b3dd8a873ac0a0c086032722816c3cf398268ab96d47bd5dda74d731cf5  BUGWORLD-Setup-macOS-arm64-v1.0.0.11 (3592578 B)
+8f10772d185c402f1c730e0ba72acdc3e6fad41dd741662c9425dea8d2ac3573  BUGWORLD-Setup-macOS-amd64-v1.0.0.11 (3630576 B)
+79344ca9527c74e77e0fd899a441846db1c01a5e6fa52797786e26b7c50d5146  BUGWORLD-macOS-arm64-v1.0.0.11.app.zip (2362577 B)
+0d4e696b3d1ef5242cdc47613621f264a774c1c5bb0945e83fd1e7de48ba08fa  BUGWORLD-macOS-amd64-v1.0.0.11.app.zip (2435160 B)
+3ff101a5d8f83fc251cb48c72f567e5cbf1a36d270c184cefe1da0520cefa68d  internal/run20scripts/initialize_ipo_regime.v2.2-draft2.sh (584421 B, embedded RUN20)
+9e774ce5c3d1ff2ce3071daa11e03f9feae14bb9dce7c994371641d5b1075738  internal/run20scripts/delete_ipo_regime.v2.2-draft2.sh (99977 B, embedded RUN20)
