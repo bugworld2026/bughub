@@ -16,7 +16,7 @@ import (
 	"bugworld/installers/internal/run20scripts"
 )
 
-const version = "1.0.0.11"
+const version = "1.0.0.12"
 
 func dashboardURLs(offset int) string {
 	var b strings.Builder
@@ -62,6 +62,8 @@ dash 63rd, underscore 64th), any length. Note: on desktop ENV is
 part of paths, so the proven RUN20 script enforces FSC62++;
 Android stores ENV in the manifest only, so there it is fully
 open to any characters.
+Note: the guided terminal added in v1.0.0.12 is an Android
+learning feature; on macOS you already have a real Terminal.
 
 Scenario two, six localhost servers (dashboards):
 %sLocalhost only. They keep running in the background after install.

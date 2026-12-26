@@ -175,3 +175,53 @@ NOT run on a real Mac; Gatekeeper will warn.
   sha256 79344ca9527c74e77e0fd899a441846db1c01a5e6fa52797786e26b7c50d5146
 - BUGWORLD-macOS-amd64-v1.0.0.11.app.zip — 2,435,160 B
   sha256 0d4e696b3d1ef5242cdc47613621f264a774c1c5bb0945e83fd1e7de48ba08fa
+
+## Update 2026-12-26: Android v1.0.0.12 guided terminal
+
+Douglas directed building the terminal inside our own application
+(stage B of the learning path). The Android app now has a guided
+terminal panel: scrollable output, command input with Run button
+(Enter also runs), and tappable examples (help, ls,
+tree bugworld_project_0, manifest, ports, lessons). Buttons above
+show their terminal equivalents (Materialise → ls, Start servers
+→ ports).
+
+Safe allowlisted commands only, implemented in Go
+(internal/terminal) against the app-private Bugworld sandbox:
+help, ls, pwd, cd, cat (32 KB cap, binary refused), tree
+(depth/item capped), ports, status, manifest, echo, clear,
+whoami, lessons. No real shell, no exec of arbitrary binaries,
+no network; shell metacharacters rejected; path traversal,
+absolute paths outside virtual /Bugworld, and symlink escapes
+blocked (tested).
+
+Honest limit: this terminal alone cannot install Python or
+TypeScript dependencies — that needs embedded runtimes / a
+userland, a later stage (docs/terminal-options-2026-12-26.md).
+
+Android v12 APK 10,626,425 B, sha256
+2d9b32c67e6d4df3d8e71a2ea83173a44a5509264f81ae01a4afa21ba681f50a;
+versionCode 12, targetSdk 36, icon/foreground service/servers
+unchanged. NOT yet phone-tested. macOS rebuilt to v1.0.0.12
+parity (version stamp/help/menu + .app Info.plist; wrapper
+functionally unchanged, help notes the terminal is an Android
+learning feature), unsigned, not run on a real Mac.
+
+## v1.0.0.12 record (26 Dec 2026)
+
+Status: Android v1.0.0.12 guided terminal is NOT yet phone-tested.
+macOS v1.0.0.12 is unsigned/unnotarised and unverified on a real Mac
+(not run on a real Mac).
+
+IPO context: IPO = Initial Probationary Onboarding, the
+pre-foundation substrate. The first foundation built on it is the
+first set of nine canonical Bugworld services, including the
+unelevated UBI and UCI already met in the IPO regime. Android is
+scenario two only (no naked sibling pair, which is unavailable on
+Android), with two enforced sets: project_0 and project_1.
+
+Android v12 APK: 10,626,425 B, sha256
+2d9b32c67e6d4df3d8e71a2ea83173a44a5509264f81ae01a4afa21ba681f50a.
+Drive: https://drive.google.com/file/d/1JBJABfaJu7droxOm2g_9wX19agA-QXet/view?usp=drivesdk
+Checksums: CHECKSUMS-v1.0.0.12.txt. Terminal options:
+docs/terminal-options-2026-12-26.md.
