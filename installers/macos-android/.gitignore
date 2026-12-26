@@ -1,0 +1,22 @@
+# Binaries are Release assets / Drive downloads, never repo history
+dist/
+*.apk
+*.apk.idsig
+*.app.zip
+*.zip
+BUGWORLD-Setup-*
+BUGWORLD-macOS-*
+*.exe
+# Test sandboxes and logs
+test-sandbox/
+test-sandbox-*/
+*.log
+# Local Bugworld trees and config
+bugworld_project_*/
+.bughub/
+dbug/
+# Signing material must never be committed
+*.keystore
+*.jks
+*.pem
+*.key
