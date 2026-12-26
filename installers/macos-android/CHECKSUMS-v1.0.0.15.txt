@@ -1,0 +1,12 @@
+BUGWORLD installers v1.0.0.15 — checksums (26 Dec 2026)
+Android v1.0.0.15 adds terminal Copy output button, permanently signed; overwrite over v14 is the test (overwrite not yet proven, v13 was manually uninstalled). v14 phone-proven layout/Materialise/ls/servers/ports 19:30-19:35 GMT. macOS v1.0.0.15 unsigned, not run on a real Mac.
+Android signer certificate SHA-256: 7d7d0647d369fb5618242c6d7482d91a93bf77dfcb74d19d36e2684678ac0be4 (CN=BUGWORLD, O=DBUG Productions)
+Bugs are free !!!
+
+dfcd4ce0c9490a6f8930b00bab42e7dc6f115fc7de72ecc683d6ebd1142e47e1  BUGWORLD-Android-v15-target36.apk (10634619 B)
+a145b00d0745cc88c8076221fc07f558d63096efa95462d0417ddd38493d8ca6  BUGWORLD-Setup-macOS-arm64-v1.0.0.15 (3592578 B)
+430d7dc33f2252d010dfdff3c603a568f5e468afef773eb645fe58fe17b17eb7  BUGWORLD-Setup-macOS-amd64-v1.0.0.15 (3630576 B)
+88637ab80865173fbbbd9a722c840f0e329ded68d77d342a5add719bf41b5b37  BUGWORLD-macOS-arm64-v1.0.0.15.app.zip (2362614 B)
+fe1a2b9883e2d17d2896ce7e57427116aa8518dbf830f71cc9854b13039defa0  BUGWORLD-macOS-amd64-v1.0.0.15.app.zip (2435244 B)
+3ff101a5d8f83fc251cb48c72f567e5cbf1a36d270c184cefe1da0520cefa68d  initialize_ipo_regime.v2.2-draft2.sh (584421 B)
+9e774ce5c3d1ff2ce3071daa11e03f9feae14bb9dce7c994371641d5b1075738  delete_ipo_regime.v2.2-draft2.sh (99977 B)

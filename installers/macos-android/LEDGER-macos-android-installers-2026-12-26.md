@@ -782,3 +782,18 @@ v13, data should survive, pending Douglas test. APK 10,634,619 B
 sha256 d2182001b391c7cacdac2f4fdeb459cf2227998d7417ed65077ded9950ab9cde.
 macOS v1.0.0.14 parity, unsigned, not run on a real Mac.
 go test ./internal/... PASS, vet clean, RUN20 hashes unchanged.
+
+## v1.0.0.15 record (26 Dec 2026)
+
+v14 phone-proven 19:30-19:35 GMT: layout fits one screen with
+border padding and Run reachable, Materialise succeeded, terminal
+ls listed both projects + marker, six servers running, ports
+listed all six. Overwrite NOT yet proven: Douglas manually
+uninstalled v13 before v14. v15 adds a Copy output button by the
+terminal (Gio clipboard write, feedback "Copied"); installing v15
+over v14 is the overwrite test. Android versionCode 15,
+permanently signed (cert 7d7d0647...ac0be4, apksigner PASS).
+APK 10,634,619 B sha256
+dfcd4ce0c9490a6f8930b00bab42e7dc6f115fc7de72ecc683d6ebd1142e47e1.
+macOS v1.0.0.15 parity, unsigned, not run on a real Mac.
+go test ./internal/... PASS, vet clean, RUN20 hashes unchanged.

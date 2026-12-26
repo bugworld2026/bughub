@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"gioui.org/app"
 	"gioui.org/font/gofont"
+	"gioui.org/io/clipboard"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
@@ -74,7 +76,8 @@ func main() {
 		var cmdEd widget.Editor
 		cmdEd.SingleLine = true
 		cmdEd.Submit = true
-		var runBtn widget.Clickable
+		var runBtn, copyBtn widget.Clickable
+		copyLabel := "Copy output"
 		examples := []string{"help", "ls", "tree bugworld_project_0",
 			"manifest", "ports", "lessons"}
 		exampleBtns := make([]widget.Clickable, len(examples))
@@ -84,6 +87,7 @@ func main() {
 			"Try: lessons",
 		}
 		runCommand := func(line string) {
+			copyLabel = "Copy output"
 			line = strings.TrimSpace(line)
 			if line == "" {
 				return
@@ -165,6 +169,11 @@ func main() {
 						status = "Marked Bugworld structure deleted."
 					}
 				}
+				if copyBtn.Clicked(gtx) {
+					gtx.Execute(clipboard.WriteCmd{Type: "application/text",
+						Data: io.NopCloser(strings.NewReader(strings.Join(termLines, "\n")))})
+					copyLabel = "Copied"
+				}
 				if runBtn.Clicked(gtx) {
 					runCommand(cmdEd.Text())
 					cmdEd.SetText("")
@@ -212,7 +221,7 @@ func main() {
 				}
 				sections := []layout.Widget{
 					material.H6(th, "BUGWORLD").Layout,
-					material.Body2(th, "Version 1.0.0.14, Android target SDK 36").Layout,
+					material.Body2(th, "Version 1.0.0.15, Android target SDK 36").Layout,
 					spacer(8),
 					material.Body2(th, "Username").Layout,
 					material.Editor(th, &usernameEd, "Username").Layout,
@@ -257,6 +266,8 @@ func main() {
 					exampleRow(0, 3),
 					spacer(8),
 					exampleRow(3, 6),
+					spacer(8),
+					btn(&copyBtn, copyLabel),
 					spacer(8),
 					func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal,
