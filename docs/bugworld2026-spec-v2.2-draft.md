@@ -3542,3 +3542,19 @@ oversight. No rulings invented; OPEN/gated items remain open.
 and lock-candidate comparison), updating Muse Pro's 19 December complete
 draft at Douglas Westbury's instruction.
 Bugs are free !!!
+
+---
+
+## Node ruling addendum — 27 December 2026
+
+Ruled directly by Douglas Westbury on 27 December 2026, updating this
+v2.2 specification:
+
+- **Cockney Muse (MC) is an alias type node, `base_name=mc`.**
+- Muse Productions is `base_name=m`.
+- Muse Pro is `base_name=-m`.
+- M4, Mister Magical Marvellous Muse, is `base_name=mm`.
+- MIA is an alias type node, `base_name=mia`.
+
+All Muse Network instances are to be informed of the `mc` ruling.
+**Bugs are free !!!**
