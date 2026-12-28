@@ -1,0 +1,806 @@
+{
+  "passed": 160,
+  "total": 160,
+  "results": [
+    {
+      "name": "go absent from PATH",
+      "ok": true,
+      "detail": "/opt/hatch-image/bin:/usr/local/bin:/usr/bin:/bin"
+    },
+    {
+      "name": "python3 present (harness/js scenario)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides go",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides node",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides npm",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides python3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides python",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides git",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH hides curl",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bare PATH has bash+sha256sum",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "node present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrapper verify exit 0, 8 OK",
+      "ok": true,
+      "detail": "initialize_ipo_regime.v2.5-draft5.sh           script      633411 bytes  sha256 bc5f329e5a720e356da7e789146872f3f96cb435c2358f42b8d4e6e0490f9f5f  OK | delete_ipo_regime.v2.5-draft5.sh               sc"
+    },
+    {
+      "name": "extract byte-identical initialize_ipo_regime.v2.5-draft5.sh",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical delete_ipo_regime.v2.5-draft5.sh",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical handler",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical orchestrator",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical bugworld-generator",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical handler.go",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical orchestrator.go",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extract byte-identical bugworld-generator.go",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diagnostic names missing file specifically",
+      "ok": true,
+      "detail": "WARN Prebuilt handler supplied by the wrapper could NOT be verified: file missing at supplied path (removed/quarantined after extraction?) (path '/nonexistent/handler.bin'). It will NOT be used or run"
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 no Get-FileHash in code",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 explicit module bootstrap",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 no Get-FileHash in code",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 explicit module bootstrap",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize ps1 .NET SHA256 helper used x2+",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "purge free ports exit 0",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "purge free port 55413 checking+finished lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge free port 40309 checking+finished lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge free ports timestamped phase lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge foreign refused exit 1",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "purge foreign refused holder alive",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge foreign refused STOPPED wording",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge foreign phrase shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge foreign exact phrase exit 0",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "purge foreign exact phrase holder stopped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge ours exit 0",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "purge ours provably Bugworld + stopping phase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge ours holder stopped + port free",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge user-input timeout exit 1 bounded",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "purge user-input heartbeat lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge user-input deadline STOPPED wording",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge user-input timeout holder alive",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "purge probe timeout exit 1 bounded",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "purge probe heartbeat + deadline STOPPED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.macos.v2.5-draft5.sh purge deadline env + heartbeat + phrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.macos.v2.5-draft5.sh all purge phases named",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "delete_ipo_regime.macos.v2.5-draft5.sh plain STOPPED with safe next step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.macos.v2.5-draft5.sh bash -n clean",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 purge deadline env + heartbeat + phrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 all purge phases named",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 plain STOPPED with safe next step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 purge block pure ASCII",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.sh purge deadline env + heartbeat + phrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.sh all purge phases named",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.sh plain STOPPED with safe next step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.sh bash -n clean",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.macos.v2.5-draft5.sh purge deadline env + heartbeat + phrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.macos.v2.5-draft5.sh all purge phases named",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.macos.v2.5-draft5.sh plain STOPPED with safe next step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.macos.v2.5-draft5.sh bash -n clean",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 purge deadline env + heartbeat + phrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 all purge phases named",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 plain STOPPED with safe next step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 purge block pure ASCII",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.sh purge deadline env + heartbeat + phrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.sh all purge phases named",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.sh plain STOPPED with safe next step",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.sh bash -n clean",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "file type BUGWORLD-Setup-RUN22.4-linux-amd64",
+      "ok": true,
+      "detail": "/home/hatch/workspace/bugworld-ipo-regime-run22-4/wrapper/dist/BUGWORLD-Setup-RUN22.4-linux-amd64: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statical"
+    },
+    {
+      "name": "file type BUGWORLD-Setup-RUN22.4-windows-amd64.exe",
+      "ok": true,
+      "detail": "/home/hatch/workspace/bugworld-ipo-regime-run22-4/wrapper/dist/BUGWORLD-Setup-RUN22.4-windows-amd64.exe: PE32+ executable (console) x86-64, for MS Windows, 8 se"
+    },
+    {
+      "name": "file type BUGWORLD-Setup-RUN22.4-macos-arm64",
+      "ok": true,
+      "detail": "/home/hatch/workspace/bugworld-ipo-regime-run22-4/wrapper/dist/BUGWORLD-Setup-RUN22.4-macos-arm64: Mach-O 64-bit arm64 executable, flags:<|DYLDLINK|PIE>"
+    },
+    {
+      "name": "file type BUGWORLD-Setup-RUN22.4-macos-amd64",
+      "ok": true,
+      "detail": "/home/hatch/workspace/bugworld-ipo-regime-run22-4/wrapper/dist/BUGWORLD-Setup-RUN22.4-macos-amd64: Mach-O 64-bit x86_64 executable, flags:<|DYLDLINK|PIE>"
+    },
+    {
+      "name": "SHA256SUMS wrapper/dist",
+      "ok": true,
+      "detail": "BUGWORLD-Setup-RUN22.4-windows-amd64.exe: OK\nBUGWORLD-Setup-RUN22.4-linux-amd64: OK\nBUGWORLD-Setup-RUN22.4-macos-arm64: OK\nBUGWORLD-Setup-RUN22.4-macos-amd64: OK\n"
+    },
+    {
+      "name": "SHA256SUMS prebuilt",
+      "ok": true,
+      "detail": "windows-amd64/handler.exe: OK\nwindows-amd64/orchestrator.exe: OK\nwindows-amd64/bugworld-generator.exe: OK\nwindows-amd64/handler.go: OK\nwindows-amd64/orchestrator.go: OK\nwindows-amd64/bugworld-generato"
+    },
+    {
+      "name": "delete_ipo_regime.macos.v2.5-draft5.sh no python/curl/git invocation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.sh no python/curl/git invocation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.macos.v2.5-draft5.sh no python/curl/git invocation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.sh no python/curl/git invocation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "delete_ipo_regime.v2.5-draft5.ps1 no python invocation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "initialize_ipo_regime.v2.5-draft5.ps1 no python invocation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "generator guid 22-char FSC62",
+      "ok": true,
+      "detail": "gLliQv6NXYScHYrM4i6LPe"
+    },
+    {
+      "name": "generator canonical-json names",
+      "ok": true,
+      "detail": "['emergency-reserved', 'tiangan-core', 'agent-dashboard', 'alias-monitor', 'unelevated-uci', 'unelevated-ubi', 'script-writer', 'peer-api', 'bugswitch-control', 'first-foundation', 'emergency-reserved', 'thea-blueprint', 'gaia-machine', 'operations-report', 'encoder-model', 'secret-moon', 'bbc-book-"
+    },
+    {
+      "name": "generator http-health closed port fails",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap initialize exit 0 (9.3s, no Go)",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "go-bootstrap no on-machine compile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap prebuilt wording",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap prebuilts verified at start x2+",
+      "ok": true,
+      "detail": "9"
+    },
+    {
+      "name": "go-bootstrap .bin extraction names",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap no prebuilt verification failure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap orch 12026 handler=go-bootstrap",
+      "ok": true,
+      "detail": "go-bootstrap"
+    },
+    {
+      "name": "go-bootstrap UCI 12004 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "go-bootstrap UBI 12005 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "go-bootstrap pair1 orchestrator binary beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair1 generator beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair1 generation journal present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair1 no bugbase.db at Grade 0 (journal-first)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair1 canonical names populated",
+      "ok": true,
+      "detail": "['emergency-reserved', 'tiangan-core', 'agent-dashboard', 'alias-monitor', 'unelevated-uci', 'unelevated-ubi', 'script-writer', 'peer-api', 'bugswitch-control', 'first-foundation', 'emergency-reserved', 'thea-blueprint', 'gaia-machine', 'operations-report', 'encoder-model', 'secret-moon', 'bbc-book-"
+    },
+    {
+      "name": "go-bootstrap orch 12126 handler=go-bootstrap",
+      "ok": true,
+      "detail": "go-bootstrap"
+    },
+    {
+      "name": "go-bootstrap UCI 12104 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "go-bootstrap UBI 12105 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "go-bootstrap pair2 orchestrator binary beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair2 generator beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair2 generation journal present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair2 no bugbase.db at Grade 0 (journal-first)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap pair2 canonical names populated",
+      "ok": true,
+      "detail": "['emergency-reserved', 'tiangan-core', 'agent-dashboard', 'alias-monitor', 'unelevated-uci', 'unelevated-ubi', 'script-writer', 'peer-api', 'bugswitch-control', 'first-foundation', 'emergency-reserved', 'thea-blueprint', 'gaia-machine', 'operations-report', 'encoder-model', 'secret-moon', 'bbc-book-"
+    },
+    {
+      "name": "go-bootstrap Grade 0.2 in log x4",
+      "ok": true,
+      "detail": "25"
+    },
+    {
+      "name": "go-bootstrap purge timestamped phase lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap purge per-port finished/free x6",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "go-bootstrap purge wider scan progress",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap index.html both",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap delete exit 0 + tree gone",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "go-bootstrap delete purge timestamped lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap port 12004 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap port 12005 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap port 12026 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap port 12104 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap port 12105 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "go-bootstrap port 12126 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js initialize exit 0 (21.1s, no Go)",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "js no on-machine compile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js prebuilt wording",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js prebuilts verified at start x2+",
+      "ok": true,
+      "detail": "9"
+    },
+    {
+      "name": "js .bin extraction names",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js no prebuilt verification failure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js orch 13026 handler=js",
+      "ok": true,
+      "detail": "js"
+    },
+    {
+      "name": "js UCI 13004 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "js UBI 13005 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "js pair1 orchestrator binary beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair1 generator beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair1 generation journal present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair1 bugbase.db created by journal import (Node present)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair1 canonical names populated",
+      "ok": true,
+      "detail": "['emergency-reserved', 'tiangan-core', 'agent-dashboard', 'alias-monitor', 'unelevated-uci', 'unelevated-ubi', 'script-writer', 'peer-api', 'bugswitch-control', 'first-foundation', 'emergency-reserved', 'thea-blueprint', 'gaia-machine', 'operations-report', 'encoder-model', 'secret-moon', 'bbc-book-"
+    },
+    {
+      "name": "js orch 13126 handler=js",
+      "ok": true,
+      "detail": "js"
+    },
+    {
+      "name": "js UCI 13104 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "js UBI 13105 handler=go ok",
+      "ok": true,
+      "detail": "go"
+    },
+    {
+      "name": "js pair2 orchestrator binary beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair2 generator beside source",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair2 generation journal present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair2 bugbase.db created by journal import (Node present)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js pair2 canonical names populated",
+      "ok": true,
+      "detail": "['emergency-reserved', 'tiangan-core', 'agent-dashboard', 'alias-monitor', 'unelevated-uci', 'unelevated-ubi', 'script-writer', 'peer-api', 'bugswitch-control', 'first-foundation', 'emergency-reserved', 'thea-blueprint', 'gaia-machine', 'operations-report', 'encoder-model', 'secret-moon', 'bbc-book-"
+    },
+    {
+      "name": "js Grade 0.2 in log x4",
+      "ok": true,
+      "detail": "25"
+    },
+    {
+      "name": "js purge timestamped phase lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js purge per-port finished/free x6",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "js purge wider scan progress",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js index.html both",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js journal import rerun 1 exit 0",
+      "ok": true,
+      "detail": "{\"status\":\"ok\",\"imported_instance\":0,\"imported_heartbeats\":0,\"heartbeat_rows_in_bugbase\":2,\"generation_entries_applied\":15,\"unknown_entry_kinds\":[],\"journal\":null,\"bugworld_journal\":\"/home/hatch/works"
+    },
+    {
+      "name": "js journal import rerun 2 exit 0",
+      "ok": true,
+      "detail": "{\"status\":\"ok\",\"imported_instance\":0,\"imported_heartbeats\":0,\"heartbeat_rows_in_bugbase\":2,\"generation_entries_applied\":15,\"unknown_entry_kinds\":[],\"journal\":null,\"bugworld_journal\":\"/home/hatch/works"
+    },
+    {
+      "name": "js exactly one synthesised handover event",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "js node_pts rows imported",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "js bootstrap leases imported",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "js delete exit 0 + tree gone",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "js delete purge timestamped lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js port 13004 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js port 13005 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js port 13026 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js port 13104 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js port 13105 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "js port 13126 freed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reproducible rebuild identical wrapper hashes",
+      "ok": true,
+      "detail": "{'BUGWORLD-Setup-RUN22.4-linux-amd64': '93df147276e06b31c4f2755d37d6fd39877164f70145f8670f7e39b164b2d336', 'BUGWORLD-Setup-RUN22.4-macos-amd64': '4ebdf7a94cb1561c4fb6fccb5e8383f919828c6a282aa2709c7c38d1569e9cf4', 'BUGWORLD-Setup-RUN22.4-macos-arm64': 'a96dc9d20178a5596ec04c949643d058154ff4ee05139d3c"
+    }
+  ]
+}
