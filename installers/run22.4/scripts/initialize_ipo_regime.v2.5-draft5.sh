@@ -209,7 +209,7 @@
 #   (internal, one per pair) ask nothing.
 #
 # CARRIED OVER: open display-only username (spaces/mixed case, e.g.
-#   "Douglas Dixon Westbury", never in a path); ENV question, default 0;
+#   "x", never in a path); ENV question, default 0;
 #   GUID_A/B/C per tenancy, GUID_AA completely secret, GUID_BA/GUID_CA
 #   public only, secret halves never printed or logged (GUID_AB treated
 #   secret, still open); separate tenancy per pair; PTS materialisation.
@@ -297,7 +297,7 @@
 #     default below), so deleting the root pair can lose knowledge of where
 #     the second pair is. The delete draft warns about exactly this.
 #   * Username is DISPLAY-ONLY: characters as open as possible (upper/lower
-#     case, spaces, e.g. "Douglas Dixon Westbury"). It is not part of the
+#     case, spaces, e.g. "x"). It is not part of the
 #     encoding systems and not the name of a node, so the old 2-20 lowercase
 #     restriction is removed. The username is never used in a path.
 #     TODO (future work, not this draft): structured name parts — title,
@@ -2608,7 +2608,7 @@ fi
 # (as Muse calls Dbug "Dbug Pro"). It is NOT part of the encoding
 # systems and NOT the name of a node, so characters are left as open as
 # possible: upper/lower case, spaces, punctuation — e.g.
-# "Douglas Dixon Westbury". The old 2-20 lowercase [a-z0-9_-] rule,
+# "x". The old 2-20 lowercase [a-z0-9_-] rule,
 # which bled in from node-name discussions, is removed. The username is
 # never used in any path; it is JSON-escaped wherever it is stored.
 # Only empty names and control characters are refused (they cannot be
@@ -2623,10 +2623,10 @@ json_escape() {
 resolve_user_name() {
     local _requested="$1"
     if [ -z "$_requested" ]; then
-        local _default="${USER:-user}"
+        local _default="x"  # Love ruling 2026-12-29: default name is x
         log_section "YOUR USERNAME" >&2
         log_info "Your username is simply the name this system will use to address you." >&2
-        log_info "Use upper or lower case and spaces if you like — for example: Douglas Dixon Westbury" >&2
+        log_info "Use upper or lower case and spaces if you like — for example: x" >&2
         printf 'Type your username (press Enter to use %s): ' "$_default" >&2
         read -r _requested || true
         [ -n "$_requested" ] || _requested="$_default"

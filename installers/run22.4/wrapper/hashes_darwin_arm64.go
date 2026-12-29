@@ -10,7 +10,7 @@
 package main
 
 const (
-	expectedInitScriptSHA256      = "7a0a3cc1737168fbedee75652a52fb96b46673f5f5ec5aa02cc405a9cbf15665" // initialize_ipo_regime.macos.v2.5-draft5.sh
+	expectedInitScriptSHA256      = "e9b210f1356c81688c82f6be284fa35c94e0edbf56c6ac6f65ea4239355d2b50" // initialize_ipo_regime.macos.v2.5-draft5.sh
 	expectedDeleteScriptSHA256    = "7bb53b7ecafa6b8a85c188e3df0cb2ac38e2284b240835805b91fff4d316c0de" // delete_ipo_regime.macos.v2.5-draft5.sh
 	expectedHandlerSHA256         = "9794c8c1b39dc65c7fbaa57b7c2969e79f7dd549f577540790d9b5cfe12d891b" // handler (darwin/arm64)
 	expectedOrchestratorSHA256    = "e4a5a05fbddb764b6ba8479b36f975eccb31c61f19b1b70d9ce0830b727116f7" // orchestrator (darwin/arm64)

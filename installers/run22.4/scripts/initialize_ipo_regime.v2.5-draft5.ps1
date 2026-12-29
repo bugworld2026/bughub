@@ -2149,16 +2149,15 @@ if ($Script:AlreadyInstalled) { return }
 # ---------------------------------------------------------------------------
 function Resolve-UserName {
     # v2.2: DISPLAY-ONLY. Open characters (upper/lower case, spaces,
-    # punctuation - e.g. "Douglas Dixon Westbury"); never used in a
+    # punctuation - e.g. "x"); never used in a
     # path; not part of the encoding systems, not a node name. Only
     # empty names, control characters and >256 chars are refused.
     param([string]$Requested)
     if ([string]::IsNullOrWhiteSpace($Requested)) {
-        $default = $env:USERNAME
-        if ([string]::IsNullOrWhiteSpace($default)) { $default = 'user' }
+        $default = 'x'  # Love ruling 2026-12-29: default name is x
         Write-Section 'YOUR USERNAME'
         Write-Info 'Your username is simply the name this system will use to address you.'
-        Write-Info 'Use upper or lower case and spaces if you like - for example: Douglas Dixon Westbury'
+        Write-Info 'Use upper or lower case and spaces if you like - for example: x'
         $Requested = Read-Host "Type your username (press Enter to use $default)"
         if ([string]::IsNullOrWhiteSpace($Requested)) { $Requested = $default }
     }
@@ -4318,7 +4317,7 @@ function Set-RestrictedAcl {
         # out empty / truncated and icacls receives only "(OI)(CI)F"
         # (or an empty string for files). The $() subexpression ends
         # the variable reference before the colon, so icacls receives
-        # e.g. "dbugx:(OI)(CI)F" whole. Do NOT write $env:USERNAME:
+        # e.g. "x:(OI)(CI)F" whole. Do NOT write $env:USERNAME:
         # again here - always use $($env:USERNAME):.
         if ($Directory) {
             $icaclsOut = & icacls $Path /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" 2>&1

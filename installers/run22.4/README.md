@@ -52,3 +52,15 @@ current APK (see earlier releases). No new APK is included here.
 
 Candidate `canonical_services` names remain candidates pending
 Love/Dbug rulings. Bugs are free !!!
+
+## Cleanup note (2026-12-29)
+
+At Love's ruling, Love's full name no longer appears as an example in
+terminal log output or script comments (example is now `x`), and the
+default name is **x** rather than the OS username, so
+`dbug_display_name` is `dbug_x` and `admin_display_name` is `admin_x`.
+The underscore ensures these cannot be confused with the name of a
+node: in BUGWORLD terminology a node name never includes an
+underscore. This is the only behaviour change; cleaned binaries
+differ from the 2026-12-28 Windows-tested build and are published as
+a new cleaned release, with the original release left in place.

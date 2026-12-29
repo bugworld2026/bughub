@@ -10,7 +10,7 @@
 package main
 
 const (
-	expectedInitScriptSHA256      = "d5de4e74e9bcad587de14ad365e02d6c0e6200cccacb41eef6f968e9e3d92b91" // initialize_ipo_regime.v2.5-draft5.ps1
+	expectedInitScriptSHA256      = "31e7d1d1ed2b1899164b6b92729c4b671a8711c967ef138c648e26d13ca53f5c" // initialize_ipo_regime.v2.5-draft5.ps1
 	expectedDeleteScriptSHA256    = "2539e8d36cbbe0bf8aa718646e73e3f7798f0a85b6c08560c9e5dfb5292e2119" // delete_ipo_regime.v2.5-draft5.ps1
 	expectedHandlerSHA256         = "312ce0dda5ad7f6282e274840f1f746344f62bd81bec22fcc97229ab23634204" // handler.exe (windows/amd64)
 	expectedOrchestratorSHA256    = "726343617b616bdc4d2b5c7ddcfa59f6466d80f564f4b3cdca8a3149e33abf44" // orchestrator.exe (windows/amd64)
