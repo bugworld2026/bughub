@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
+	_ "embed"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,11 +22,20 @@ import (
 	"gioui.org/io/clipboard"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
+
+// Original bugball only (Douglas/MC ruling 2026-12-29): this is
+// cmd/BUGWORLD/bugball.png, SHA-256
+// a7a9381798829219990d3037945c2d35c57957219e7e587432bcda615f0aed92.
+// No drawn stand-in. The launcher icon is unchanged.
+//
+//go:embed bugball.png
+var bugballPNG []byte
 
 func root() string {
 	if d, err := os.UserHomeDir(); err == nil && d != "" {
@@ -41,6 +54,15 @@ func main() {
 		// display so everything, incl. terminal Run, is reachable.
 		th.TextSize = 13
 		var installBtn, startBtn, stopBtn, deleteBtn widget.Clickable
+		// v16 GUI: buttons first, plain words first. Scenario two
+		// is the default; scenario one is offered with a plain
+		// warning and is not materialised in the Android sandbox.
+		var scenarioTwoBtn, scenarioOneBtn widget.Clickable
+		scenarioTwo := true
+		var bugballOp paint.ImageOp
+		if img, _, err := image.Decode(bytes.NewReader(bugballPNG)); err == nil {
+			bugballOp = paint.NewImageOp(img)
+		}
 		// Username + ENV questions, as on Linux/Windows. Defaults
 		// match the desktop proofs; both editable, free text.
 		// ENV ruling (Douglas, 2026-12-26): as open as possible —
@@ -111,7 +133,7 @@ func main() {
 		outList.ScrollToEnd = true
 
 		var view uintptr
-		status := "Ready. Scenario two: Materialise creates bugworld_project_0 (dominant) and _1 (subsidiary), recording username/ENV in the manifest. Start servers runs six localhost servers (Orchestrator, UBI, UCI x2) in the background with a notification. Guided terminal below. Bugs are free !!!"
+		status := "Ready. Scenario two is chosen (recommended). Tap Materialise Bugworld to create your BUGWORLD nest, then Start servers. The guided terminal below is a peer to the buttons — same Bugworld, words instead of taps. Bugs are free !!!"
 		var ops op.Ops
 		for {
 			switch e := w.Event().(type) {
@@ -126,7 +148,18 @@ func main() {
 				}
 			case app.FrameEvent:
 				gtx := app.NewContext(&ops, e)
-				if installBtn.Clicked(gtx) {
+				if scenarioTwoBtn.Clicked(gtx) {
+					scenarioTwo = true
+					status = "Scenario two chosen (recommended, the default). One BUGWORLD nest: bugworld_project_0 (ports 5026/5005/5004) and bugworld_project_1 (5126/5105/5104). Tap Materialise Bugworld."
+				}
+				if scenarioOneBtn.Clicked(gtx) {
+					scenarioTwo = false
+					status = "Scenario one warning: the raw sibling pair (.bughub + dbug at root, ports 2026/2005/2004) may be impossible or inadvisable on some filesystems — in the Android sandbox it cannot be materialised safely here, and on a VM root it would be deleted when the VM is replaced. This app will not pretend otherwise: choose scenario two to materialise on this phone."
+				}
+				installClicked := installBtn.Clicked(gtx)
+				if installClicked && !scenarioTwo {
+					status = "Not materialised: scenario one cannot safely materialise in the Android sandbox in this app. Tap “Scenario two (recommended)” above, then Materialise Bugworld. Nothing was changed."
+				} else if installClicked {
 					username, env := usernameEd.Text(), envEd.Text()
 					if _, err := materialise.InstallWithIdentity(root(), username, env); err != nil {
 						status = "Install failed: " + err.Error()
@@ -219,9 +252,38 @@ func main() {
 					b.Inset = layout.UniformInset(unit.Dp(7))
 					return b.Layout
 				}
+				scenarioTwoLabel := "Scenario two (recommended)"
+				scenarioOneLabel := "Scenario one (read the warning)"
+				if scenarioTwo {
+					scenarioTwoLabel = "✓ Scenario two (recommended)"
+				} else {
+					scenarioOneLabel = "✓ Scenario one (read the warning)"
+				}
 				sections := []layout.Widget{
+					func(gtx layout.Context) layout.Dimensions {
+						// Original bugball, generously sized but
+						// capped so controls stay reachable.
+						gtx.Constraints.Min.X = gtx.Dp(unit.Dp(84))
+						gtx.Constraints.Max.X = gtx.Dp(unit.Dp(84))
+						gtx.Constraints.Min.Y = gtx.Dp(unit.Dp(84))
+						gtx.Constraints.Max.Y = gtx.Dp(unit.Dp(84))
+						return widget.Image{Src: bugballOp, Fit: widget.Contain, Scale: 0.21}.Layout(gtx)
+					},
 					material.H6(th, "BUGWORLD").Layout,
-					material.Body2(th, "Version 1.0.0.15, Android target SDK 36").Layout,
+					material.Body2(th, "Version 1.0.0.16, Android target SDK 36").Layout,
+					spacer(6),
+					material.Body1(th, "Welcome to BUGWORLD").Layout,
+					material.Body2(th, "Buttons first, plain words first. Tap a button to make your BUGWORLD, start its core services, or stop them. Further down, the guided terminal does the same things in words — buttons and terminal are peers. BUGSWITCH and BUGWORLD are each one word. Bugs are free !!!").Layout,
+					spacer(8),
+					material.Body1(th, "Your BUGWORLD nest").Layout,
+					material.Body2(th, "One nest holds 2–10 BUGWORLD instances. The first two are always made here: bugworld_project_0 and bugworld_project_1. Core services are always on — there are no toggles to switch them off. Default name x, shown as dbug_x and admin_x.").Layout,
+					spacer(8),
+					material.Body1(th, "Choose how your BUGWORLD sits").Layout,
+					btn(&scenarioTwoBtn, scenarioTwoLabel),
+					material.Body2(th, "The safe default on this phone. Ports: project_0 Orchestrator 5026, UBI 5005, UCI 5004; project_1 Orchestrator 5126, UBI 5105, UCI 5104. In the BUGWORLD model the Orchestrator year ports move to 5027 and 5127 on 2027-02-06.").Layout,
+					spacer(6),
+					btn(&scenarioOneBtn, scenarioOneLabel),
+					material.Body2(th, "Warning: scenario one is the raw sibling pair (.bughub + dbug at root, ports 2026/2005/2004). It may be impossible or inadvisable on some filesystems — it cannot be materialised safely in the Android sandbox here, and on a VM root it would be deleted when the VM is replaced.").Layout,
 					spacer(8),
 					material.Body2(th, "Username").Layout,
 					material.Editor(th, &usernameEd, "Username").Layout,

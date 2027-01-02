@@ -1,0 +1,9 @@
+BUGWORLD installers v1.0.0.16 — checksums (29 Dec 2026)
+Android v1.0.0.16 adds the GUI: original bugball header, buttons first / plain words first, scenario two default with scenario one offered plus plain Android-sandbox warning, BUGWORLD nest wording, guided terminal retained as a peer with Copy output. Permanently signed. Phone test complete 2 Jan 2027: Douglas installed over v1.0.0.15 without uninstalling, GUI/Materialise/guided terminal/Copy output/Start six servers/Stop all worked, Auto Blocker back ON afterwards, and he directed recording v16 in the three places (Drive, bugworld2026/bughub, dated journal). macOS remains v1.0.0.15, unsigned, not run on a real Mac; no macOS v16 exists.
+Android signer certificate SHA-256: 7d7d0647d369fb5618242c6d7482d91a93bf77dfcb74d19d36e2684678ac0be4 (CN=BUGWORLD, O=DBUG Productions)
+Bugs are free !!!
+
+8d15065e775ef487d090806150657e8a7c80d6f892caa8f68a4579d0119b77cb  BUGWORLD-Android-v16-target36.apk (10868091 B)
+a7a9381798829219990d3037945c2d35c57957219e7e587432bcda615f0aed92  cmd/BUGWORLD/bugball.png (original bugball, embedded in-app)
+3ff101a5d8f83fc251cb48c72f567e5cbf1a36d270c184cefe1da0520cefa68d  initialize_ipo_regime.v2.2-draft2.sh (584421 B, unchanged)
+9e774ce5c3d1ff2ce3071daa11e03f9feae14bb9dce7c994371641d5b1075738  delete_ipo_regime.v2.2-draft2.sh (99977 B, unchanged)

@@ -287,3 +287,28 @@ APK 10,634,619 B sha256
 dfcd4ce0c9490a6f8930b00bab42e7dc6f115fc7de72ecc683d6ebd1142e47e1.
 macOS v1.0.0.15 parity, unsigned, not run on a real Mac.
 go test ./internal/... PASS, vet clean, RUN20 hashes unchanged.
+
+## v1.0.0.16 record (29 Dec 2026) — local only, not yet phone-tested
+
+Douglas chose: build v1.0.0.16, then record it in the three
+places after he phone-tests it. Android v16 adds the GUI:
+original bugball header (cmd/BUGWORLD/bugball.png, sha256
+a7a93817...aed92), buttons first / plain words first, BUGWORLD
+nest wording (2–10, first two enforced, core services always
+on, default x shown as dbug_x/admin_x), scenario two default
+with scenario one offered plus a plain warning that the raw
+sibling pair cannot be materialised safely in the Android
+sandbox here. Guided terminal retained as a peer with Copy
+output. Proven scenario-two materialise/servers/terminal flow
+unchanged. Nest 3–10, first-instance rename, display names and
+the 2027-02-06 Orchestrator year-port note are wording/model
+only in v16; see LEDGER-macos-android-installers-2026-12-29-v16.md.
+Android versionCode 16, versionName 1.0.0.16, targetSdk 36,
+permanently signed (cert 7d7d0647...ac0be4, apksigner PASS
+v1/v2/v3, zipalign OK). APK 10,868,091 B sha256
+8d15065e775ef487d090806150657e8a7c80d6f892caa8f68a4579d0119b77cb.
+go test ./internal/... PASS, vet clean, RUN20 hashes unchanged.
+NOT yet phone-tested: install straight over v1.0.0.15, do not
+uninstall. NOT recorded on Drive, GitHub or journal yet — the
+three records happen only after Douglas's phone test and word.
+macOS unchanged at v1.0.0.15, unsigned, not run on a real Mac.
